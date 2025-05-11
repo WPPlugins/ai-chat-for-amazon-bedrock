@@ -3,7 +3,7 @@
  * Plugin Name: AI Chat for Amazon Bedrock
  * Plugin URI: https://github.com/noteflow-ai/ai-chat-for-amazon-bedrock
  * Description: Integrate Amazon Bedrock AI models into your WordPress site for AI-powered chat functionality.
- * Version: 1.0.6
+ * Version: 1.0.7
  * Author: Glay
  * Author URI: https://github.com/noteflow-ai
  * License: GPL-2.0+
@@ -22,7 +22,7 @@ if ( ! defined( 'WPINC' ) ) {
 /**
  * Currently plugin version.
  */
-define( 'AI_CHAT_BEDROCK_VERSION', '1.0.6' );
+define( 'AI_CHAT_BEDROCK_VERSION', '1.0.7' );
 define( 'AI_CHAT_BEDROCK_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'AI_CHAT_BEDROCK_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
 
