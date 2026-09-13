@@ -3,7 +3,7 @@ Contributors: glay, glayguo
 Tags: amazon bedrock, claude, chatbot, mcp, mcp-server
 Requires at least: 6.4
 Tested up to: 7.1
-Stable tag: 1.3.0
+Stable tag: 1.4.0
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -120,6 +120,21 @@ Tool use is governed by a policy layer:
 * Every call is recorded in an audit log with the tool, round, outcome, duration and parameter key names. Parameter values, tool output and chat content are never stored.
 
 The built-in WordPress MCP routes are read-only and return published, non-sensitive content only.
+
+= One-click connection with OAuth =
+
+Instead of copying tokens, AI clients can connect with OAuth 2.1: paste the MCP endpoint into the client, sign in to WordPress, and approve the request. The client never receives a WordPress password.
+
+* Discovery: `/.well-known/oauth-authorization-server` and `/.well-known/oauth-protected-resource`
+* Dynamic client registration, so no manual client setup is needed
+* PKCE with S256 is mandatory, and redirect targets must be HTTPS or loopback
+* Authorization codes are single use and short lived
+* Access tokens last one hour; refresh tokens rotate, and reusing a rotated token revokes the connection
+* Access and refresh tokens are stored only as hashes
+* Each connection acts as the approving WordPress user and inherits that account's permissions
+* Connections are listed in the MCP settings and can be revoked individually or all at once
+
+OAuth is disabled by default. Approving a connection requires the capability configured for MCP tools.
 
 = Connect an AI client to this site =
 
@@ -245,6 +260,14 @@ No. Amazon Bedrock and AWS are trademarks of Amazon.com, Inc. or its affiliates.
 
 == Changelog ==
 
+= 1.4.0 =
+* Added an OAuth 2.1 authorization server so MCP clients can connect by signing in to WordPress and approving, with no token copying.
+* Added authorization server and protected resource discovery documents at the standard well-known paths.
+* Added dynamic client registration, mandatory PKCE S256, single-use authorization codes, and HTTPS or loopback redirect validation.
+* Added bearer token authentication for the MCP endpoint, with hashed token storage, one-hour access tokens and rotating refresh tokens.
+* Revoked a connection automatically when a rotated refresh token is reused.
+* Added a connected clients list in the MCP settings with individual and bulk revocation.
+
 = 1.3.0 =
 * Rebuilt the built-in WordPress MCP server on JSON-RPC 2.0 over Streamable HTTP, so standard MCP clients can now connect; the previous custom routes could not be used by any MCP client.
 * Added `initialize` with protocol-version negotiation, `tools/list`, `tools/call`, `ping`, batch requests and notification handling.
@@ -303,6 +326,9 @@ No. Amazon Bedrock and AWS are trademarks of Amazon.com, Inc. or its affiliates.
 * Initial release.
 
 == Upgrade Notice ==
+
+= 1.4.0 =
+Optional OAuth connections for AI clients are available and disabled by default. Enable them in the MCP settings if you want clients such as Claude Desktop to connect by signing in and approving. Existing Application Password access is unchanged.
 
 = 1.3.0 =
 The built-in WordPress MCP endpoint now speaks standard MCP JSON-RPC at /wp-json/ai-chat-bedrock/v1/mcp and works with MCP clients using a WordPress Application Password. Authentication is still required by default. If the endpoint returns 404, save your permalink settings once.

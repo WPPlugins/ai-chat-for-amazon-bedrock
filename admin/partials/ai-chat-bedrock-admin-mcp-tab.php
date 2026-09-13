@@ -69,6 +69,74 @@ $mcp_client = class_exists( 'AI_Chat_Bedrock_MCP_Client' ) ? new AI_Chat_Bedrock
 			<div class="ai-chat-bedrock-modal-content"><button type="button" class="ai-chat-bedrock-modal-close" aria-label="<?php esc_attr_e( 'Close', 'ai-chat-for-amazon-bedrock' ); ?>">&times;</button><h3 id="aicfab-mcp-tools-title"><?php esc_html_e( 'MCP tools', 'ai-chat-for-amazon-bedrock' ); ?></h3><div id="ai-chat-bedrock-mcp-tools-list"></div></div>
 		</div>
 
+		<h2><?php esc_html_e( 'Connect AI clients (OAuth)', 'ai-chat-for-amazon-bedrock' ); ?></h2>
+		<p class="description"><?php esc_html_e( 'Let clients such as Claude Desktop connect by pasting the MCP URL, signing in to WordPress and approving. No WordPress password is shared with the client, and access can be revoked here at any time.', 'ai-chat-for-amazon-bedrock' ); ?></p>
+		<?php $oauth = class_exists( 'AI_Chat_Bedrock_OAuth' ) ? new AI_Chat_Bedrock_OAuth() : null; ?>
+		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+			<?php wp_nonce_field( 'ai_chat_bedrock_oauth_settings' ); ?>
+			<input type="hidden" name="action" value="ai_chat_bedrock_save_oauth">
+			<table class="form-table" role="presentation">
+				<tr>
+					<th scope="row"><label for="aicfab_oauth_enabled"><?php esc_html_e( 'OAuth connections', 'ai-chat-for-amazon-bedrock' ); ?></label></th>
+					<td>
+						<label><input type="checkbox" id="aicfab_oauth_enabled" name="oauth_enabled" value="1" <?php checked( AI_Chat_Bedrock_OAuth::enabled() ); ?>> <?php esc_html_e( 'Allow AI clients to connect with OAuth', 'ai-chat-for-amazon-bedrock' ); ?></label>
+						<p class="description"><?php esc_html_e( 'Requires HTTPS in practice: clients only accept HTTPS redirect targets, and WordPress requires HTTPS for application passwords.', 'ai-chat-for-amazon-bedrock' ); ?></p>
+					</td>
+				</tr>
+				<tr>
+					<th scope="row"><?php esc_html_e( 'MCP endpoint', 'ai-chat-for-amazon-bedrock' ); ?></th>
+					<td><code><?php echo esc_html( rest_url( AI_Chat_Bedrock_WP_MCP_Server::NAMESPACE_V1 . '/mcp' ) ); ?></code></td>
+				</tr>
+				<tr>
+					<th scope="row"><?php esc_html_e( 'Discovery', 'ai-chat-for-amazon-bedrock' ); ?></th>
+					<td>
+						<code><?php echo esc_html( home_url( '/.well-known/oauth-authorization-server' ) ); ?></code><br>
+						<code><?php echo esc_html( home_url( '/.well-known/oauth-protected-resource' ) ); ?></code>
+					</td>
+				</tr>
+			</table>
+			<?php submit_button( __( 'Save connection settings', 'ai-chat-for-amazon-bedrock' ) ); ?>
+		</form>
+
+		<?php $grants = $oauth ? $oauth->grant_summaries() : array(); ?>
+		<h3><?php esc_html_e( 'Connected AI clients', 'ai-chat-for-amazon-bedrock' ); ?></h3>
+		<?php if ( empty( $grants ) ) : ?>
+			<p class="aicfab-tool-log-empty"><?php esc_html_e( 'No AI clients are connected.', 'ai-chat-for-amazon-bedrock' ); ?></p>
+		<?php else : ?>
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+				<?php wp_nonce_field( 'ai_chat_bedrock_oauth_revoke' ); ?>
+				<input type="hidden" name="action" value="ai_chat_bedrock_revoke_oauth">
+				<table class="widefat striped">
+					<thead>
+						<tr>
+							<th scope="col"><?php esc_html_e( 'Client', 'ai-chat-for-amazon-bedrock' ); ?></th>
+							<th scope="col"><?php esc_html_e( 'Acts as', 'ai-chat-for-amazon-bedrock' ); ?></th>
+							<th scope="col"><?php esc_html_e( 'Connected', 'ai-chat-for-amazon-bedrock' ); ?></th>
+							<th scope="col"><?php esc_html_e( 'Access token', 'ai-chat-for-amazon-bedrock' ); ?></th>
+							<th scope="col"><?php esc_html_e( 'Revoke', 'ai-chat-for-amazon-bedrock' ); ?></th>
+						</tr>
+					</thead>
+					<tbody>
+						<?php foreach ( $grants as $grant ) : ?>
+							<tr>
+								<td><?php echo esc_html( $grant['client'] ); ?></td>
+								<td><?php echo esc_html( $grant['user'] ); ?></td>
+								<td><?php echo esc_html( $grant['created'] ? wp_date( 'Y-m-d H:i', $grant['created'] ) : '—' ); ?></td>
+								<td class="aicfab-status aicfab-status-<?php echo $grant['active'] ? 'pass' : 'warn'; ?>">
+									<?php echo esc_html( $grant['active'] ? __( 'Active', 'ai-chat-for-amazon-bedrock' ) : __( 'Expired, refreshable', 'ai-chat-for-amazon-bedrock' ) ); ?>
+								</td>
+								<td><label><input type="checkbox" name="revoke[]" value="<?php echo esc_attr( $grant['id'] ); ?>"> <?php esc_html_e( 'Revoke', 'ai-chat-for-amazon-bedrock' ); ?></label></td>
+							</tr>
+						<?php endforeach; ?>
+					</tbody>
+				</table>
+				<p>
+					<?php submit_button( __( 'Revoke selected', 'ai-chat-for-amazon-bedrock' ), 'secondary', 'submit', false ); ?>
+					<button type="submit" name="revoke_all" value="1" class="button"><?php esc_html_e( 'Revoke all connections', 'ai-chat-for-amazon-bedrock' ); ?></button>
+				</p>
+			</form>
+		<?php endif; ?>
+
 		<h2><?php esc_html_e( 'Tool policy', 'ai-chat-for-amazon-bedrock' ); ?></h2>
 		<p class="description"><?php esc_html_e( 'Tools that appear to change data are blocked until you allow them here. Read-only tools are allowed by default.', 'ai-chat-for-amazon-bedrock' ); ?></p>
 		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">

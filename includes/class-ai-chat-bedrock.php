@@ -49,6 +49,7 @@ class AI_Chat_Bedrock {
 		require_once $base . 'includes/class-ai-chat-bedrock-mcp-client.php';
 		require_once $base . 'includes/class-ai-chat-bedrock-mcp-integration.php';
 		require_once $base . 'includes/class-ai-chat-bedrock-wp-mcp-server.php';
+		require_once $base . 'includes/class-ai-chat-bedrock-oauth.php';
 		$this->loader = new AI_Chat_Bedrock_Loader();
 	}
 
@@ -103,6 +104,11 @@ class AI_Chat_Bedrock {
 	private function init_wp_mcp_server() {
 		if ( get_option( 'ai_chat_bedrock_enable_mcp', false ) ) {
 			new AI_Chat_Bedrock_WP_MCP_Server();
+
+			$oauth = new AI_Chat_Bedrock_OAuth();
+			$this->loader->add_action( 'rest_api_init', $oauth, 'register_routes' );
+			$this->loader->add_filter( 'do_parse_request', $oauth, 'maybe_handle_root_request' );
+			$this->loader->add_filter( 'determine_current_user', $oauth, 'authenticate_bearer', 20 );
 		}
 	}
 

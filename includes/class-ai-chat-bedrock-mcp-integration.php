@@ -23,6 +23,8 @@ class AI_Chat_Bedrock_MCP_Integration {
 		$loader->add_action( 'wp_ajax_ai_chat_bedrock_get_mcp_servers', $this, 'ajax_get_mcp_servers' );
 		$loader->add_action( 'wp_ajax_ai_chat_bedrock_discover_mcp_tools', $this, 'ajax_discover_mcp_tools' );
 		$loader->add_action( 'admin_post_ai_chat_bedrock_save_tool_policy', $this, 'handle_save_tool_policy' );
+		$loader->add_action( 'admin_post_ai_chat_bedrock_save_oauth', $this, 'handle_save_oauth' );
+		$loader->add_action( 'admin_post_ai_chat_bedrock_revoke_oauth', $this, 'handle_revoke_oauth' );
 		$loader->add_filter( 'ai_chat_bedrock_message_payload', $this, 'add_mcp_tools_to_payload', 10, 2 );
 		$loader->add_filter( 'ai_chat_bedrock_process_response', $this, 'process_mcp_tool_calls', 10, 2 );
 	}
@@ -251,6 +253,42 @@ class AI_Chat_Bedrock_MCP_Integration {
 		update_option( 'ai_chat_bedrock_mcp_log_enabled', ! empty( $_POST['mcp_log_enabled'] ), false );
 
 		wp_safe_redirect( add_query_arg( 'aicfab-policy', 'saved', admin_url( 'admin.php?page=ai-chat-for-amazon-bedrock-mcp' ) ) );
+		exit;
+	}
+
+	/**
+	 * Save the OAuth connection settings.
+	 */
+	public function handle_save_oauth() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'Permission denied.', 'ai-chat-for-amazon-bedrock' ), '', array( 'response' => 403 ) );
+		}
+		check_admin_referer( 'ai_chat_bedrock_oauth_settings' );
+
+		update_option( 'ai_chat_bedrock_oauth_enabled', ! empty( $_POST['oauth_enabled'] ), false );
+		wp_safe_redirect( add_query_arg( 'aicfab-oauth', 'saved', admin_url( 'admin.php?page=ai-chat-for-amazon-bedrock-mcp' ) ) );
+		exit;
+	}
+
+	/**
+	 * Revoke one or more OAuth connections.
+	 */
+	public function handle_revoke_oauth() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'Permission denied.', 'ai-chat-for-amazon-bedrock' ), '', array( 'response' => 403 ) );
+		}
+		check_admin_referer( 'ai_chat_bedrock_oauth_revoke' );
+
+		$oauth = new AI_Chat_Bedrock_OAuth();
+		if ( ! empty( $_POST['revoke_all'] ) ) {
+			$oauth->revoke_all();
+		} elseif ( isset( $_POST['revoke'] ) && is_array( $_POST['revoke'] ) ) {
+			foreach ( wp_unslash( $_POST['revoke'] ) as $id ) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+				$oauth->revoke_grant( sanitize_text_field( (string) $id ) );
+			}
+		}
+
+		wp_safe_redirect( add_query_arg( 'aicfab-oauth', 'revoked', admin_url( 'admin.php?page=ai-chat-for-amazon-bedrock-mcp' ) ) );
 		exit;
 	}
 
