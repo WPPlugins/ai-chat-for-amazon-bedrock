@@ -3,7 +3,7 @@ Contributors: glay, glayguo
 Tags: amazon bedrock, claude, chatbot, mcp, mcp-server
 Requires at least: 6.4
 Tested up to: 7.1
-Stable tag: 1.5.0
+Stable tag: 1.6.0
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -120,6 +120,16 @@ Tool use is governed by a policy layer:
 * Every call is recorded in an audit log with the tool, round, outcome, duration and parameter key names. Parameter values, tool output and chat content are never stored.
 
 The built-in WordPress MCP routes are read-only and return published, non-sensitive content only.
+
+= Multiple chats with profiles =
+
+One installation can serve several chats. Each profile has its own key and can override the model, system prompt, title, welcome message, token limit, temperature, request limit, guest access, grounding and passage count. Anything left empty inherits the main settings.
+
+Use a profile with the shortcode or the block:
+
+`[ai_chat_bedrock profile="support"]`
+
+Profile keys arriving from a page, block or chat request are always validated against the stored profiles, so an unknown or crafted key falls back to the main settings and can never unlock guest access. Requests are rate limited per profile, and up to ten profiles can be stored.
 
 = Editor assistant =
 
@@ -268,6 +278,13 @@ No. Amazon Bedrock and AWS are trademarks of Amazon.com, Inc. or its affiliates.
 
 == Changelog ==
 
+= 1.6.0 =
+* Added named chat profiles so one site can run several chats with their own model, prompt, presentation, guest access, grounding and limits.
+* Added a Chat Profiles admin screen with per-profile shortcodes, and a profile attribute for the chat block and shortcode.
+* Validated profile keys from untrusted input against the stored profiles, so an unknown key falls back to the main settings and cannot unlock guest access.
+* Applied rate limiting per profile instead of one shared bucket.
+* Allowed the Bedrock client to receive per-request model, token and temperature overrides while access flags stay server-side.
+
 = 1.5.0 =
 * Added an optional block editor assistant with improve, shorten, expand, summarize, title suggestion and translate actions; suggestions are never saved automatically.
 * Added an optional conversation log with a 200-entry cap, configurable retention from 1 to 90 days, per-user deletion and one-click clearing.
@@ -341,6 +358,9 @@ No. Amazon Bedrock and AWS are trademarks of Amazon.com, Inc. or its affiliates.
 * Initial release.
 
 == Upgrade Notice ==
+
+= 1.6.0 =
+Adds optional chat profiles. Existing chats keep using the main settings, and no profile exists until you create one.
 
 = 1.5.0 =
 Adds an optional editor assistant and an optional conversation log. Both are disabled by default and no chat content is stored unless you enable logging and disclose it to your visitors.

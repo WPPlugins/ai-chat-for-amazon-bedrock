@@ -18,9 +18,13 @@ class AI_Chat_Bedrock_AWS {
 	private $credential_error;
 	private $debug;
 
-	public function __construct() {
+	private $overrides = array();
+
+	public function __construct( $overrides = array() ) {
+		$this->overrides     = is_array( $overrides ) ? $overrides : array();
 		$options             = get_option( 'ai_chat_bedrock_settings', array() );
 		$options             = is_array( $options ) ? $options : array();
+		$options             = array_merge( $options, $this->overrides );
 		$this->region        = isset( $options['aws_region'] ) ? sanitize_key( $options['aws_region'] ) : 'us-east-1';
 		$this->access_key    = '';
 		$this->secret_key    = '';
@@ -89,6 +93,7 @@ class AI_Chat_Bedrock_AWS {
 
 		$options     = get_option( 'ai_chat_bedrock_settings', array() );
 		$options     = is_array( $options ) ? $options : array();
+		$options     = array_merge( $options, $this->overrides );
 		$model_id    = isset( $options['model_id'] ) ? sanitize_text_field( $options['model_id'] ) : 'anthropic.claude-3-haiku-20240307-v1:0';
 		$max_tokens  = max( 100, min( 4000, isset( $options['max_tokens'] ) ? absint( $options['max_tokens'] ) : 1000 ) );
 		$temperature = max( 0, min( 1, isset( $options['temperature'] ) ? (float) $options['temperature'] : 0.7 ) );

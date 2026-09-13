@@ -33,6 +33,7 @@ class AI_Chat_Bedrock_Stream {
 					'message' => array( 'required' => true, 'type' => 'string' ),
 					'history' => array( 'required' => false, 'type' => 'string' ),
 					'nonce'   => array( 'required' => true, 'type' => 'string' ),
+					'profile' => array( 'required' => false, 'type' => 'string' ),
 				),
 			)
 		);
@@ -49,16 +50,18 @@ class AI_Chat_Bedrock_Stream {
 		if ( ! wp_verify_nonce( $nonce, 'ai_chat_bedrock_nonce' ) ) {
 			return new WP_Error( 'aicfab_bad_nonce', __( 'Security check failed.', 'ai-chat-for-amazon-bedrock' ), array( 'status' => 403 ) );
 		}
-		if ( ! AI_Chat_Bedrock_Security::can_use_chat() ) {
+		$profile = AI_Chat_Bedrock_Profiles::sanitize_key( (string) $request->get_param( 'profile' ) );
+		$options = AI_Chat_Bedrock_Profiles::resolve( $profile );
+
+		if ( ! AI_Chat_Bedrock_Security::can_use_chat( $options ) ) {
 			return new WP_Error( 'aicfab_forbidden', __( 'Please sign in to use the chat.', 'ai-chat-for-amazon-bedrock' ), array( 'status' => 401 ) );
 		}
 		if ( ! AI_Chat_Bedrock_Chat_Request::streaming_enabled() ) {
 			return new WP_Error( 'aicfab_streaming_disabled', __( 'Streaming is disabled on this site.', 'ai-chat-for-amazon-bedrock' ), array( 'status' => 409 ) );
 		}
 
-		$options = get_option( 'ai_chat_bedrock_settings', array() );
-		$limit   = isset( $options['rate_limit_per_minute'] ) ? absint( $options['rate_limit_per_minute'] ) : 5;
-		if ( ! AI_Chat_Bedrock_Security::check_rate_limit( 'chat', max( 1, min( 60, $limit ) ) ) ) {
+		$limit = isset( $options['rate_limit_per_minute'] ) ? absint( $options['rate_limit_per_minute'] ) : 5;
+		if ( ! AI_Chat_Bedrock_Security::check_rate_limit( 'chat-' . ( '' !== $profile ? $profile : 'default' ), max( 1, min( 60, $limit ) ) ) ) {
 			return new WP_Error( 'aicfab_rate_limited', __( 'Too many requests. Please wait a minute and try again.', 'ai-chat-for-amazon-bedrock' ), array( 'status' => 429 ) );
 		}
 		return true;
@@ -71,8 +74,8 @@ class AI_Chat_Bedrock_Stream {
 	 * @return void
 	 */
 	public function stream( $request ) {
-		$options = get_option( 'ai_chat_bedrock_settings', array() );
-		$options = is_array( $options ) ? $options : array();
+		$profile = AI_Chat_Bedrock_Profiles::sanitize_key( (string) $request->get_param( 'profile' ) );
+		$options = AI_Chat_Bedrock_Profiles::resolve( $profile );
 		$built   = AI_Chat_Bedrock_Chat_Request::build( $request->get_param( 'message' ), (string) $request->get_param( 'history' ), $options );
 
 		$this->send_headers();
@@ -82,7 +85,7 @@ class AI_Chat_Bedrock_Stream {
 			$this->finish();
 		}
 
-		$aws  = new AI_Chat_Bedrock_AWS();
+		$aws  = new AI_Chat_Bedrock_AWS( AI_Chat_Bedrock_Profiles::overrides_for_client( $options ) );
 		$emit = function ( $delta ) {
 			$this->send_event( 'delta', array( 'text' => (string) $delta ) );
 		};

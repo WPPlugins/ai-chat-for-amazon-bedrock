@@ -35,6 +35,7 @@ class AI_Chat_Bedrock {
 		require_once $base . 'includes/class-ai-chat-bedrock-aws.php';
 		require_once $base . 'includes/class-ai-chat-bedrock-models.php';
 		require_once $base . 'includes/class-ai-chat-bedrock-diagnostics.php';
+		require_once $base . 'includes/class-ai-chat-bedrock-profiles.php';
 		require_once $base . 'includes/class-ai-chat-bedrock-chat-request.php';
 		require_once $base . 'includes/class-ai-chat-bedrock-retrieval.php';
 		require_once $base . 'includes/class-ai-chat-bedrock-abilities.php';
@@ -71,6 +72,8 @@ class AI_Chat_Bedrock {
 		$this->loader->add_action( 'wp_ajax_ai_chat_bedrock_refresh_models', $admin, 'ajax_refresh_models' );
 		$this->loader->add_action( 'wp_ajax_ai_chat_bedrock_run_diagnostics', $admin, 'ajax_run_diagnostics' );
 		$this->loader->add_action( 'admin_post_ai_chat_bedrock_clear_conversations', $admin, 'handle_clear_conversations' );
+		$this->loader->add_action( 'admin_post_ai_chat_bedrock_save_profile', $admin, 'handle_save_profile' );
+		$this->loader->add_action( 'admin_post_ai_chat_bedrock_delete_profile', $admin, 'handle_delete_profile' );
 
 		$diagnostics = new AI_Chat_Bedrock_Diagnostics();
 		$this->loader->add_filter( 'site_status_tests', $diagnostics, 'register_site_health_tests' );

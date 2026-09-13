@@ -84,7 +84,7 @@ class AI_Chat_Bedrock_Public {
 		$attributes = is_array( $attributes ) ? $attributes : array();
 		$atts       = array();
 
-		foreach ( array( 'title', 'placeholder', 'width', 'height' ) as $key ) {
+		foreach ( array( 'profile', 'title', 'placeholder', 'width', 'height' ) as $key ) {
 			if ( isset( $attributes[ $key ] ) && '' !== trim( (string) $attributes[ $key ] ) ) {
 				$atts[ $key ] = sanitize_text_field( (string) $attributes[ $key ] );
 			}
@@ -98,9 +98,12 @@ class AI_Chat_Bedrock_Public {
 		wp_enqueue_style( $this->plugin_name );
 		wp_enqueue_script( $this->plugin_name );
 
-		$options = get_option( 'ai_chat_bedrock_settings', array() );
-		$atts    = shortcode_atts(
+		$requested = isset( $atts['profile'] ) ? AI_Chat_Bedrock_Profiles::sanitize_key( $atts['profile'] ) : '';
+		$options   = AI_Chat_Bedrock_Profiles::resolve( $requested );
+		$profile   = isset( $options['profile'] ) ? $options['profile'] : '';
+		$atts      = shortcode_atts(
 			array(
+				'profile'     => $profile,
 				'title'       => isset( $options['chat_title'] ) ? $options['chat_title'] : __( 'Chat with AI', 'ai-chat-for-amazon-bedrock' ),
 				'placeholder' => __( 'Type your message here…', 'ai-chat-for-amazon-bedrock' ),
 				'button_text' => __( 'Send', 'ai-chat-for-amazon-bedrock' ),
@@ -111,8 +114,9 @@ class AI_Chat_Bedrock_Public {
 			$atts,
 			'ai_chat_bedrock'
 		);
-		$atts['width']  = $this->sanitize_dimension( $atts['width'], '100%' );
-		$atts['height'] = $this->sanitize_dimension( $atts['height'], '500px' );
+		$atts['width']   = $this->sanitize_dimension( $atts['width'], '100%' );
+		$atts['height']  = $this->sanitize_dimension( $atts['height'], '500px' );
+		$atts['profile'] = AI_Chat_Bedrock_Profiles::sanitize_key( isset( $atts['profile'] ) ? $atts['profile'] : '' );
 
 		ob_start();
 		include plugin_dir_path( __FILE__ ) . 'partials/ai-chat-bedrock-public-display.php';
@@ -126,13 +130,15 @@ class AI_Chat_Bedrock_Public {
 		if ( ! check_ajax_referer( 'ai_chat_bedrock_nonce', 'nonce', false ) ) {
 			wp_send_json_error( array( 'message' => __( 'Security check failed.', 'ai-chat-for-amazon-bedrock' ) ), 403 );
 		}
-		if ( ! AI_Chat_Bedrock_Security::can_use_chat() ) {
+		$profile = isset( $_POST['profile'] ) ? AI_Chat_Bedrock_Profiles::sanitize_key( wp_unslash( $_POST['profile'] ) ) : '';
+		$options = AI_Chat_Bedrock_Profiles::resolve( $profile );
+
+		if ( ! AI_Chat_Bedrock_Security::can_use_chat( $options ) ) {
 			wp_send_json_error( array( 'message' => __( 'Please sign in to use the chat.', 'ai-chat-for-amazon-bedrock' ) ), 401 );
 		}
 
-		$options = get_option( 'ai_chat_bedrock_settings', array() );
-		$limit   = isset( $options['rate_limit_per_minute'] ) ? absint( $options['rate_limit_per_minute'] ) : 5;
-		if ( ! AI_Chat_Bedrock_Security::check_rate_limit( 'chat', max( 1, min( 60, $limit ) ) ) ) {
+		$limit = isset( $options['rate_limit_per_minute'] ) ? absint( $options['rate_limit_per_minute'] ) : 5;
+		if ( ! AI_Chat_Bedrock_Security::check_rate_limit( 'chat-' . ( '' !== $profile ? $profile : 'default' ), max( 1, min( 60, $limit ) ) ) ) {
 			wp_send_json_error( array( 'message' => __( 'Too many requests. Please wait a minute and try again.', 'ai-chat-for-amazon-bedrock' ) ), 429 );
 		}
 
@@ -145,7 +151,7 @@ class AI_Chat_Bedrock_Public {
 			wp_send_json_error( array( 'message' => $built->get_error_message() ), $status );
 		}
 
-		$aws      = new AI_Chat_Bedrock_AWS();
+		$aws      = new AI_Chat_Bedrock_AWS( AI_Chat_Bedrock_Profiles::overrides_for_client( $options ) );
 		$response = AI_Chat_Bedrock_Tool_Runner::run( $aws, $built['messages'], $built['message'] );
 
 		if ( ! empty( $response['success'] ) ) {

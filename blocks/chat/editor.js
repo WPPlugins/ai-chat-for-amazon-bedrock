@@ -23,6 +23,14 @@
 					PanelBody,
 					{ title: __( 'Chat settings', 'ai-chat-for-amazon-bedrock' ), initialOpen: true },
 					el( TextControl, {
+						label: __( 'Chat profile key', 'ai-chat-for-amazon-bedrock' ),
+						help: __( 'Leave empty to use the site default settings.', 'ai-chat-for-amazon-bedrock' ),
+						value: attributes.profile,
+						onChange: function ( value ) {
+							setAttributes( { profile: value } );
+						}
+					} ),
+					el( TextControl, {
 						label: __( 'Title', 'ai-chat-for-amazon-bedrock' ),
 						help: __( 'Leave empty to use the title from the plugin settings.', 'ai-chat-for-amazon-bedrock' ),
 						value: attributes.title,

@@ -43,6 +43,7 @@
         const $clear = $container.find('.ai-chat-bedrock-clear');
         const $form = $container.find('.ai-chat-bedrock-form');
         const $usage = $container.find('.ai-chat-bedrock-usage');
+        const profile = String($container.attr('data-profile') || '');
         let history = [];
         let pending = false;
 
@@ -133,7 +134,8 @@
                     action: 'ai_chat_bedrock_message',
                     nonce: params.nonce,
                     message: message,
-                    history: JSON.stringify(requestHistory)
+                    history: JSON.stringify(requestHistory),
+                    profile: profile
                 }
             }).done(function (response) {
                 $typing.remove();
@@ -244,6 +246,9 @@
             body.set('message', message);
             body.set('history', JSON.stringify(requestHistory));
             body.set('nonce', params.nonce);
+            if (profile) {
+                body.set('profile', profile);
+            }
 
             return window.fetch(params.stream_url, {
                 method: 'POST',

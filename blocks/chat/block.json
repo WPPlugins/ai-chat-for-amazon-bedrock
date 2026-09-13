@@ -17,6 +17,10 @@
 		}
 	},
 	"attributes": {
+		"profile": {
+			"type": "string",
+			"default": ""
+		},
 		"title": {
 			"type": "string",
 			"default": ""

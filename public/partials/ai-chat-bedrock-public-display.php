@@ -3,12 +3,12 @@
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
-$options         = get_option( 'ai_chat_bedrock_settings', array() );
-$options         = is_array( $options ) ? $options : array();
+$profile         = isset( $atts['profile'] ) ? AI_Chat_Bedrock_Profiles::sanitize_key( $atts['profile'] ) : '';
+$options         = AI_Chat_Bedrock_Profiles::resolve( $profile );
 $welcome_message = isset( $options['welcome_message'] ) ? $options['welcome_message'] : __( 'Hello! How can I help you today?', 'ai-chat-for-amazon-bedrock' );
 $message_id      = wp_unique_id( 'aicfab-message-' );
 ?>
-<div class="ai-chat-bedrock-container" style="width: <?php echo esc_attr( $atts['width'] ); ?>;">
+<div class="ai-chat-bedrock-container" data-profile="<?php echo esc_attr( $profile ); ?>" style="width: <?php echo esc_attr( $atts['width'] ); ?>;">
 	<div class="ai-chat-bedrock-header"><h3><?php echo esc_html( $atts['title'] ); ?></h3></div>
 	<div class="ai-chat-bedrock-messages" style="height: <?php echo esc_attr( $atts['height'] ); ?>;" aria-live="polite" aria-atomic="false">
 		<div class="ai-chat-bedrock-welcome-message">

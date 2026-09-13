@@ -111,12 +111,15 @@ class AI_Chat_Bedrock_Security {
 	 *
 	 * @return bool
 	 */
-	public static function can_use_chat() {
+	public static function can_use_chat( $options = null ) {
 		if ( is_user_logged_in() ) {
 			return true;
 		}
 
-		$options = get_option( 'ai_chat_bedrock_settings', array() );
+		if ( ! is_array( $options ) ) {
+			$options = get_option( 'ai_chat_bedrock_settings', array() );
+			$options = is_array( $options ) ? $options : array();
+		}
 		return ! empty( $options['allow_public_chat'] );
 	}
 
