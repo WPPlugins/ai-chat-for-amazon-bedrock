@@ -1,21 +1,159 @@
 <?php
-/** Admin overview. */
+/** Dashboard view. */
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
+if ( ! current_user_can( 'manage_options' ) ) {
+	return;
+}
+
+$options     = get_option( 'ai_chat_bedrock_settings', array() );
+$options     = is_array( $options ) ? $options : array();
+$credentials = AI_Chat_Bedrock_AWS_Credentials::describe( $options );
+$regions     = AI_Chat_Bedrock_Models::regions();
+$region      = isset( $options['aws_region'] ) ? (string) $options['aws_region'] : '';
+$model       = isset( $options['model_id'] ) ? (string) $options['model_id'] : '';
+$streaming   = ( ! isset( $options['enable_streaming'] ) || 'off' !== $options['enable_streaming'] ) && AI_Chat_Bedrock_AWS::streaming_supported();
+$mcp_enabled = (bool) get_option( 'ai_chat_bedrock_enable_mcp', false );
+$today       = AI_Chat_Bedrock_Usage::today_totals();
+$week        = AI_Chat_Bedrock_Usage::totals( 7 );
+$daily_limit = AI_Chat_Bedrock_Usage::daily_limit( $options );
+
+$settings_url    = admin_url( 'admin.php?page=ai-chat-for-amazon-bedrock-settings' );
+$test_url        = admin_url( 'admin.php?page=ai-chat-for-amazon-bedrock-test' );
+$mcp_url         = admin_url( 'admin.php?page=ai-chat-for-amazon-bedrock-mcp' );
+$diagnostics_url = admin_url( 'admin.php?page=ai-chat-for-amazon-bedrock-diagnostics' );
+
+$steps = array(
+	array(
+		'done'  => $credentials['configured'],
+		'label' => __( 'Connect AWS credentials', 'ai-chat-for-amazon-bedrock' ),
+		'help'  => $credentials['configured'] ? $credentials['message'] : __( 'Use wp-config.php constants, an IAM role, or encrypted settings.', 'ai-chat-for-amazon-bedrock' ),
+		'url'   => $settings_url,
+	),
+	array(
+		'done'  => isset( $regions[ $region ] ) && '' !== $model,
+		'label' => __( 'Choose a region and model', 'ai-chat-for-amazon-bedrock' ),
+		'help'  => isset( $regions[ $region ] ) && '' !== $model ? $regions[ $region ] . ' · ' . $model : __( 'Enable model access in your AWS account, then select the model here.', 'ai-chat-for-amazon-bedrock' ),
+		'url'   => $settings_url,
+	),
+	array(
+		'done'  => $today['requests'] > 0 || $week['requests'] > 0,
+		'label' => __( 'Send a test message', 'ai-chat-for-amazon-bedrock' ),
+		'help'  => __( 'Verify the model responds before publishing the chat.', 'ai-chat-for-amazon-bedrock' ),
+		'url'   => $test_url,
+	),
+	array(
+		'done'  => false,
+		'label' => __( 'Publish the chat', 'ai-chat-for-amazon-bedrock' ),
+		'help'  => __( 'Insert the Amazon Bedrock Chat block, or use the [ai_chat_bedrock] shortcode.', 'ai-chat-for-amazon-bedrock' ),
+		'url'   => admin_url( 'post-new.php?post_type=page' ),
+	),
+);
 ?>
-<div class="wrap">
+<div class="wrap aicfab-dashboard">
 	<h1><?php echo esc_html( get_admin_page_title() ); ?></h1>
-	<div class="ai-chat-bedrock-admin-content">
-		<h2><?php esc_html_e( 'AI Chat for Amazon Bedrock', 'ai-chat-for-amazon-bedrock' ); ?></h2>
-		<p><?php esc_html_e( 'Add a rate-limited Amazon Bedrock chat to WordPress with optional, authenticated MCP tools.', 'ai-chat-for-amazon-bedrock' ); ?></p>
-		<ol>
-			<li><?php esc_html_e( 'Configure least-privilege AWS credentials and select a model.', 'ai-chat-for-amazon-bedrock' ); ?></li>
-			<li><?php esc_html_e( 'Test the chat while signed in.', 'ai-chat-for-amazon-bedrock' ); ?></li>
-			<li><?php esc_html_e( 'Add [ai_chat_bedrock] to a page.', 'ai-chat-for-amazon-bedrock' ); ?></li>
-			<li><?php esc_html_e( 'Enable guest access only after reviewing AWS budgets and rate limits.', 'ai-chat-for-amazon-bedrock' ); ?></li>
-		</ol>
-		<p><a class="button button-primary" href="<?php echo esc_url( admin_url( 'admin.php?page=' . $this->plugin_name . '-settings' ) ); ?>"><?php esc_html_e( 'Configure settings', 'ai-chat-for-amazon-bedrock' ); ?></a> <a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=' . $this->plugin_name . '-test' ) ); ?>"><?php esc_html_e( 'Test chat', 'ai-chat-for-amazon-bedrock' ); ?></a></p>
-		<p><a href="https://docs.aws.amazon.com/bedrock/latest/userguide/security-iam.html" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Amazon Bedrock IAM documentation', 'ai-chat-for-amazon-bedrock' ); ?></a></p>
+	<p class="aicfab-lede"><?php esc_html_e( 'Connect WordPress to Amazon Bedrock with your own AWS account. Streaming answers, least-privilege credentials, and optional MCP tools.', 'ai-chat-for-amazon-bedrock' ); ?></p>
+
+	<div class="aicfab-cards">
+		<div class="aicfab-card">
+			<h2><?php esc_html_e( 'Credentials', 'ai-chat-for-amazon-bedrock' ); ?></h2>
+			<p class="aicfab-pill <?php echo $credentials['configured'] ? 'is-good' : 'is-bad'; ?>">
+				<?php echo esc_html( $credentials['configured'] ? __( 'Connected', 'ai-chat-for-amazon-bedrock' ) : __( 'Not configured', 'ai-chat-for-amazon-bedrock' ) ); ?>
+			</p>
+			<p class="aicfab-card-detail"><?php echo esc_html( $credentials['message'] ); ?></p>
+		</div>
+
+		<div class="aicfab-card">
+			<h2><?php esc_html_e( 'Model', 'ai-chat-for-amazon-bedrock' ); ?></h2>
+			<p class="aicfab-pill <?php echo '' !== $model ? 'is-good' : 'is-warn'; ?>">
+				<?php echo esc_html( '' !== $model ? __( 'Selected', 'ai-chat-for-amazon-bedrock' ) : __( 'Not selected', 'ai-chat-for-amazon-bedrock' ) ); ?>
+			</p>
+			<p class="aicfab-card-detail"><?php echo esc_html( '' !== $model ? $model : __( 'Choose a Bedrock model in the settings.', 'ai-chat-for-amazon-bedrock' ) ); ?></p>
+			<p class="aicfab-card-detail"><?php echo esc_html( isset( $regions[ $region ] ) ? $regions[ $region ] : __( 'No region selected', 'ai-chat-for-amazon-bedrock' ) ); ?></p>
+		</div>
+
+		<div class="aicfab-card">
+			<h2><?php esc_html_e( 'Streaming', 'ai-chat-for-amazon-bedrock' ); ?></h2>
+			<p class="aicfab-pill <?php echo $streaming ? 'is-good' : 'is-warn'; ?>">
+				<?php echo esc_html( $streaming ? __( 'Enabled', 'ai-chat-for-amazon-bedrock' ) : __( 'Buffered', 'ai-chat-for-amazon-bedrock' ) ); ?>
+			</p>
+			<p class="aicfab-card-detail">
+				<?php echo esc_html( $streaming ? __( 'Answers appear as they are generated.', 'ai-chat-for-amazon-bedrock' ) : __( 'Answers appear when generation finishes.', 'ai-chat-for-amazon-bedrock' ) ); ?>
+			</p>
+		</div>
+
+		<div class="aicfab-card">
+			<h2><?php esc_html_e( 'MCP tools', 'ai-chat-for-amazon-bedrock' ); ?></h2>
+			<p class="aicfab-pill <?php echo $mcp_enabled ? 'is-good' : 'is-neutral'; ?>">
+				<?php echo esc_html( $mcp_enabled ? __( 'Enabled', 'ai-chat-for-amazon-bedrock' ) : __( 'Disabled', 'ai-chat-for-amazon-bedrock' ) ); ?>
+			</p>
+			<p class="aicfab-card-detail"><?php esc_html_e( 'Server-side tool execution with per-tool policy and an audit log.', 'ai-chat-for-amazon-bedrock' ); ?></p>
+		</div>
+
+		<div class="aicfab-card aicfab-card-usage">
+			<h2><?php esc_html_e( 'Usage today', 'ai-chat-for-amazon-bedrock' ); ?></h2>
+			<div class="aicfab-metrics">
+				<div><span class="aicfab-metric"><?php echo esc_html( number_format_i18n( $today['requests'] ) ); ?></span><span class="aicfab-metric-label"><?php esc_html_e( 'requests', 'ai-chat-for-amazon-bedrock' ); ?></span></div>
+				<div><span class="aicfab-metric"><?php echo esc_html( number_format_i18n( $today['input_tokens'] ) ); ?></span><span class="aicfab-metric-label"><?php esc_html_e( 'input tokens', 'ai-chat-for-amazon-bedrock' ); ?></span></div>
+				<div><span class="aicfab-metric"><?php echo esc_html( number_format_i18n( $today['output_tokens'] ) ); ?></span><span class="aicfab-metric-label"><?php esc_html_e( 'output tokens', 'ai-chat-for-amazon-bedrock' ); ?></span></div>
+			</div>
+			<p class="aicfab-card-detail">
+				<?php
+				if ( $daily_limit > 0 ) {
+					printf(
+						/* translators: 1: requests today, 2: daily request limit, 3: requests in the last seven days. */
+						esc_html__( 'Daily limit: %1$d of %2$d used. Last 7 days: %3$d requests.', 'ai-chat-for-amazon-bedrock' ),
+						(int) $today['requests'],
+						(int) $daily_limit,
+						(int) $week['requests']
+					);
+				} else {
+					printf(
+						/* translators: %d: requests in the last seven days. */
+						esc_html__( 'No plugin-side daily limit. Last 7 days: %d requests.', 'ai-chat-for-amazon-bedrock' ),
+						(int) $week['requests']
+					);
+				}
+				?>
+			</p>
+		</div>
+	</div>
+
+	<div class="aicfab-columns">
+		<div class="aicfab-panel">
+			<h2><?php esc_html_e( 'Quick start', 'ai-chat-for-amazon-bedrock' ); ?></h2>
+			<ol class="aicfab-steps">
+				<?php foreach ( $steps as $index => $step ) : ?>
+					<li class="<?php echo $step['done'] ? 'is-done' : ''; ?>">
+						<span class="aicfab-step-index" aria-hidden="true"><?php echo esc_html( $step['done'] ? '✓' : (string) ( $index + 1 ) ); ?></span>
+						<span class="aicfab-step-body">
+							<a href="<?php echo esc_url( $step['url'] ); ?>"><?php echo esc_html( $step['label'] ); ?></a>
+							<span class="aicfab-step-help"><?php echo esc_html( $step['help'] ); ?></span>
+						</span>
+					</li>
+				<?php endforeach; ?>
+			</ol>
+			<p>
+				<a class="button button-primary" href="<?php echo esc_url( $settings_url ); ?>"><?php esc_html_e( 'Open settings', 'ai-chat-for-amazon-bedrock' ); ?></a>
+				<a class="button" href="<?php echo esc_url( $diagnostics_url ); ?>"><?php esc_html_e( 'Run diagnostics', 'ai-chat-for-amazon-bedrock' ); ?></a>
+				<a class="button" href="<?php echo esc_url( $test_url ); ?>"><?php esc_html_e( 'Test chat', 'ai-chat-for-amazon-bedrock' ); ?></a>
+			</p>
+		</div>
+
+		<div class="aicfab-panel">
+			<h2><?php esc_html_e( 'Add the chat to a page', 'ai-chat-for-amazon-bedrock' ); ?></h2>
+			<p><?php esc_html_e( 'Insert the Amazon Bedrock Chat block in the editor, or paste this shortcode:', 'ai-chat-for-amazon-bedrock' ); ?></p>
+			<p><code>[ai_chat_bedrock]</code></p>
+			<p><?php esc_html_e( 'Optional attributes: title, placeholder, width, height.', 'ai-chat-for-amazon-bedrock' ); ?></p>
+			<h2><?php esc_html_e( 'Security defaults', 'ai-chat-for-amazon-bedrock' ); ?></h2>
+			<ul class="aicfab-list">
+				<li><?php esc_html_e( 'Guest chat stays disabled until you enable it.', 'ai-chat-for-amazon-bedrock' ); ?></li>
+				<li><?php esc_html_e( 'Requests are rate limited per visitor.', 'ai-chat-for-amazon-bedrock' ); ?></li>
+				<li><?php esc_html_e( 'MCP tools run on the server; browsers cannot forge results.', 'ai-chat-for-amazon-bedrock' ); ?></li>
+				<li><?php esc_html_e( 'Tools that change data need explicit approval.', 'ai-chat-for-amazon-bedrock' ); ?></li>
+			</ul>
+			<p><a class="button" href="<?php echo esc_url( $mcp_url ); ?>"><?php esc_html_e( 'Manage MCP tools', 'ai-chat-for-amazon-bedrock' ); ?></a></p>
+		</div>
 	</div>
 </div>

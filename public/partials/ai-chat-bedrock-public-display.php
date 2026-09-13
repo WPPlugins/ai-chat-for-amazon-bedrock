@@ -4,12 +4,13 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 $options         = get_option( 'ai_chat_bedrock_settings', array() );
+$options         = is_array( $options ) ? $options : array();
 $welcome_message = isset( $options['welcome_message'] ) ? $options['welcome_message'] : __( 'Hello! How can I help you today?', 'ai-chat-for-amazon-bedrock' );
-$message_id     = wp_unique_id( 'aicfab-message-' );
+$message_id      = wp_unique_id( 'aicfab-message-' );
 ?>
 <div class="ai-chat-bedrock-container" style="width: <?php echo esc_attr( $atts['width'] ); ?>;">
 	<div class="ai-chat-bedrock-header"><h3><?php echo esc_html( $atts['title'] ); ?></h3></div>
-	<div class="ai-chat-bedrock-messages" style="height: <?php echo esc_attr( $atts['height'] ); ?>;" aria-live="polite">
+	<div class="ai-chat-bedrock-messages" style="height: <?php echo esc_attr( $atts['height'] ); ?>;" aria-live="polite" aria-atomic="false">
 		<div class="ai-chat-bedrock-welcome-message">
 			<div class="ai-chat-bedrock-message ai-message">
 				<div class="ai-chat-bedrock-avatar" aria-hidden="true">AI</div>
@@ -20,12 +21,15 @@ $message_id     = wp_unique_id( 'aicfab-message-' );
 	<div class="ai-chat-bedrock-input">
 		<form class="ai-chat-bedrock-form">
 			<label class="screen-reader-text" for="<?php echo esc_attr( $message_id ); ?>"><?php esc_html_e( 'Chat message', 'ai-chat-for-amazon-bedrock' ); ?></label>
-			<textarea id="<?php echo esc_attr( $message_id ); ?>" class="ai-chat-bedrock-textarea" placeholder="<?php echo esc_attr( $atts['placeholder'] ); ?>" rows="3" maxlength="4000"></textarea>
+			<textarea id="<?php echo esc_attr( $message_id ); ?>" class="ai-chat-bedrock-textarea" placeholder="<?php echo esc_attr( $atts['placeholder'] ); ?>" rows="2" maxlength="4000"></textarea>
 			<div class="ai-chat-bedrock-buttons">
 				<button type="button" class="ai-chat-bedrock-clear button button-secondary"><?php echo esc_html( $atts['clear_text'] ); ?></button>
 				<button type="submit" class="ai-chat-bedrock-submit button button-primary"><?php echo esc_html( $atts['button_text'] ); ?></button>
 			</div>
 		</form>
 	</div>
-	<div class="ai-chat-bedrock-footer"><small><?php esc_html_e( 'Powered by Amazon Bedrock', 'ai-chat-for-amazon-bedrock' ); ?></small></div>
+	<div class="ai-chat-bedrock-footer">
+		<small><?php esc_html_e( 'Powered by Amazon Bedrock', 'ai-chat-for-amazon-bedrock' ); ?></small>
+		<small class="ai-chat-bedrock-usage" aria-live="polite"></small>
+	</div>
 </div>

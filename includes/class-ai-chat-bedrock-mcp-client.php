@@ -23,17 +23,50 @@ class AI_Chat_Bedrock_MCP_Client {
 		update_option( 'ai_chat_bedrock_mcp_servers', $this->servers, false );
 	}
 
-	public function register_server( $server_name, $server_url ) {
+	public function register_server( $server_name, $server_url, $auth = array() ) {
 		$server_name = sanitize_key( $server_name );
 		$server_url  = untrailingslashit( esc_url_raw( $server_url, array( 'https' ) ) );
 		if ( '' === $server_name || strlen( $server_name ) > 64 || isset( $this->servers[ $server_name ] ) || ! AI_Chat_Bedrock_Security::is_safe_mcp_url( $server_url ) ) {
 			return false;
 		}
 
-		$this->servers[ $server_name ] = array( 'url' => $server_url, 'tools' => array() );
+		$this->servers[ $server_name ] = array(
+			'url'   => $server_url,
+			'tools' => array(),
+			'auth'  => AI_Chat_Bedrock_MCP_Transport::sanitize_auth( $auth ),
+		);
 		$this->save_servers();
 		$this->discover_server_tools( $server_name );
 		return true;
+	}
+
+	/**
+	 * Update the authentication configuration of a registered server.
+	 *
+	 * @param string $server_name Server name.
+	 * @param array  $auth        Authentication configuration.
+	 * @return bool
+	 */
+	public function set_server_auth( $server_name, $auth ) {
+		$server_name = sanitize_key( $server_name );
+		if ( ! isset( $this->servers[ $server_name ] ) ) {
+			return false;
+		}
+		$this->servers[ $server_name ]['auth'] = AI_Chat_Bedrock_MCP_Transport::sanitize_auth( $auth );
+		$this->save_servers();
+		return true;
+	}
+
+	/**
+	 * Authentication configuration for a server.
+	 *
+	 * @param string $server_name Server name.
+	 * @return array
+	 */
+	public function server_auth( $server_name ) {
+		return isset( $this->servers[ $server_name ]['auth'] ) && is_array( $this->servers[ $server_name ]['auth'] )
+			? $this->servers[ $server_name ]['auth']
+			: array( 'type' => 'none' );
 	}
 
 	public function unregister_server( $server_name ) {
@@ -50,6 +83,40 @@ class AI_Chat_Bedrock_MCP_Client {
 		if ( ! isset( $this->servers[ $server_name ] ) || ! $this->server_is_safe( $server_name ) ) {
 			return array();
 		}
+
+		$tools = $this->discover_via_jsonrpc( $server_name );
+		if ( empty( $tools ) ) {
+			$tools = $this->discover_via_legacy( $server_name );
+		}
+
+		$this->servers[ $server_name ]['tools'] = $tools;
+		$this->save_servers();
+		return $tools;
+	}
+
+	private function discover_via_jsonrpc( $server_name ) {
+		$result = AI_Chat_Bedrock_MCP_Transport::call(
+			$this->servers[ $server_name ]['url'],
+			'tools/list',
+			array(),
+			$this->server_auth( $server_name ),
+			$this->timeout
+		);
+		if ( is_wp_error( $result ) || empty( $result['tools'] ) || ! is_array( $result['tools'] ) ) {
+			return array();
+		}
+
+		$tools = array();
+		foreach ( array_slice( $result['tools'], 0, 50 ) as $tool ) {
+			$clean = $this->sanitize_tool( $tool );
+			if ( ! empty( $clean ) ) {
+				$tools[] = $clean;
+			}
+		}
+		return $tools;
+	}
+
+	private function discover_via_legacy( $server_name ) {
 		$response = wp_safe_remote_get(
 			trailingslashit( $this->servers[ $server_name ]['url'] ) . 'mcp/discover',
 			$this->request_args()
@@ -66,8 +133,6 @@ class AI_Chat_Bedrock_MCP_Client {
 				$tools[] = $clean;
 			}
 		}
-		$this->servers[ $server_name ]['tools'] = $tools;
-		$this->save_servers();
 		return $tools;
 	}
 
@@ -99,6 +164,22 @@ class AI_Chat_Bedrock_MCP_Client {
 		if ( strlen( $body ) > 65536 ) {
 			return new WP_Error( 'payload_too_large', __( 'MCP tool input is too large.', 'ai-chat-for-amazon-bedrock' ) );
 		}
+
+		$result = AI_Chat_Bedrock_MCP_Transport::call(
+			$this->servers[ $server_name ]['url'],
+			'tools/call',
+			array( 'name' => $tool_name, 'arguments' => is_array( $parameters ) ? $parameters : array() ),
+			$this->server_auth( $server_name ),
+			$this->timeout
+		);
+
+		if ( ! is_wp_error( $result ) ) {
+			return $this->normalize_tool_result( $result );
+		}
+		if ( in_array( $result->get_error_code(), array( 'aicfab_mcp_unauthorized', 'aicfab_mcp_missing_token', 'aicfab_no_credentials', 'aicfab_invalid_region', 'aicfab_invalid_service' ), true ) ) {
+			return $result;
+		}
+
 		$args            = $this->request_args();
 		$args['headers'] = array( 'Accept' => 'application/json', 'Content-Type' => 'application/json' );
 		$args['body']    = $body;
@@ -107,6 +188,37 @@ class AI_Chat_Bedrock_MCP_Client {
 			$args
 		);
 		return $this->decode_response( $response );
+	}
+
+	/**
+	 * Convert an MCP tool result into a compact array for the model.
+	 *
+	 * @param array $result Raw JSON-RPC result.
+	 * @return array|WP_Error
+	 */
+	private function normalize_tool_result( $result ) {
+		if ( ! empty( $result['isError'] ) ) {
+			$message = __( 'The MCP tool reported an error.', 'ai-chat-for-amazon-bedrock' );
+			if ( isset( $result['content'][0]['text'] ) ) {
+				$message = sanitize_text_field( (string) $result['content'][0]['text'] );
+			}
+			return new WP_Error( 'mcp_tool_error', $message );
+		}
+
+		if ( isset( $result['structuredContent'] ) && is_array( $result['structuredContent'] ) ) {
+			return $result['structuredContent'];
+		}
+
+		$text = '';
+		foreach ( isset( $result['content'] ) && is_array( $result['content'] ) ? $result['content'] : array() as $block ) {
+			if ( is_array( $block ) && isset( $block['type'], $block['text'] ) && 'text' === $block['type'] ) {
+				$text .= ( '' === $text ? '' : "\n" ) . (string) $block['text'];
+			}
+		}
+		if ( '' !== $text ) {
+			return array( 'text' => AI_Chat_Bedrock_Security::string_substr( $text, 0, 20000 ) );
+		}
+		return is_array( $result ) ? $result : array();
 	}
 
 	public function get_all_tools() {
@@ -132,6 +244,18 @@ class AI_Chat_Bedrock_MCP_Client {
 		if ( ! isset( $this->servers[ $server_name ] ) || ! $this->server_is_safe( $server_name ) ) {
 			return false;
 		}
+
+		$result = AI_Chat_Bedrock_MCP_Transport::call(
+			$this->servers[ $server_name ]['url'],
+			'tools/list',
+			array(),
+			$this->server_auth( $server_name ),
+			5
+		);
+		if ( ! is_wp_error( $result ) ) {
+			return true;
+		}
+
 		$args            = $this->request_args();
 		$args['timeout'] = 5;
 		$response        = wp_safe_remote_get( trailingslashit( $this->servers[ $server_name ]['url'] ) . 'mcp/health', $args );
@@ -174,6 +298,12 @@ class AI_Chat_Bedrock_MCP_Client {
 			return array();
 		}
 		$schema     = isset( $tool['parameters'] ) && is_array( $tool['parameters'] ) ? $tool['parameters'] : array();
+		if ( empty( $schema ) && isset( $tool['inputSchema'] ) && is_array( $tool['inputSchema'] ) ) {
+			$schema = $tool['inputSchema'];
+		}
+		if ( empty( $schema ) && isset( $tool['input_schema'] ) && is_array( $tool['input_schema'] ) ) {
+			$schema = $tool['input_schema'];
+		}
 		$properties = array();
 		foreach ( isset( $schema['properties'] ) && is_array( $schema['properties'] ) ? array_slice( $schema['properties'], 0, 50, true ) : array() as $key => $property ) {
 			$key = sanitize_key( $key );

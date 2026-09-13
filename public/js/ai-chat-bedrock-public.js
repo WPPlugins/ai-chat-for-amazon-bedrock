@@ -1,6 +1,9 @@
 (function ($) {
     'use strict';
 
+    const params = window.ai_chat_bedrock_params || {};
+    const MAX_HISTORY = 12;
+
     function escapeHtml(value) {
         return $('<div>').text(String(value == null ? '' : value)).html();
     }
@@ -22,6 +25,16 @@
         });
     }
 
+    function streamingAvailable() {
+        return Boolean(
+            params.streaming &&
+            params.stream_url &&
+            window.fetch &&
+            window.TextDecoder &&
+            window.AbortController
+        );
+    }
+
     $('.ai-chat-bedrock-container').each(function () {
         const $container = $(this);
         const $messages = $container.find('.ai-chat-bedrock-messages');
@@ -29,6 +42,7 @@
         const $submit = $container.find('.ai-chat-bedrock-submit');
         const $clear = $container.find('.ai-chat-bedrock-clear');
         const $form = $container.find('.ai-chat-bedrock-form');
+        const $usage = $container.find('.ai-chat-bedrock-usage');
         let history = [];
         let pending = false;
 
@@ -36,14 +50,57 @@
             $messages.scrollTop($messages.prop('scrollHeight'));
         }
 
-        function addMessage(content, isUser) {
-            const $content = $('<div>', { 'class': 'ai-chat-bedrock-message-content' }).html(formatMessage(content));
+        function appendBubble(isUser) {
+            const $content = $('<div>', { 'class': 'ai-chat-bedrock-message-content' });
             const $message = $('<div>', { 'class': 'ai-chat-bedrock-message ' + (isUser ? 'user-message' : 'ai-message') });
             $message.append(avatar(isUser), $content);
             $messages.find('.ai-chat-bedrock-welcome-message').remove();
             $messages.append($message);
-            history.push({ role: isUser ? 'user' : 'assistant', content: String(content) });
-            history = history.slice(-12);
+            scrollToBottom();
+            return { message: $message, content: $content };
+        }
+
+        function typingIndicator() {
+            const $typing = $('<div>', { 'class': 'ai-chat-bedrock-message ai-message' });
+            const $dots = $('<div>', { 'class': 'ai-chat-bedrock-typing', 'aria-hidden': 'true' });
+            $dots.append($('<span>'), $('<span>'), $('<span>'));
+            $typing.append(avatar(false), $dots);
+            $messages.find('.ai-chat-bedrock-welcome-message').remove();
+            $messages.append($typing);
+            scrollToBottom();
+            return $typing;
+        }
+
+        function showStatus(text) {
+            $messages.find('.ai-chat-bedrock-status').remove();
+            const $status = $('<div>', { 'class': 'ai-chat-bedrock-status', role: 'status' }).text(text);
+            $messages.append($status);
+            scrollToBottom();
+            return $status;
+        }
+
+        function showUsage(usage) {
+            if (!usage || !$usage.length) {
+                return;
+            }
+            const input = Number(usage.input_tokens || 0);
+            const output = Number(usage.output_tokens || 0);
+            if (!input && !output) {
+                return;
+            }
+            const template = params.i18n.usage || '';
+            $usage.text(template ? template.replace('%1$d', input).replace('%2$d', output) : (input + ' / ' + output));
+        }
+
+        function remember(role, content) {
+            history.push({ role: role, content: String(content) });
+            history = history.slice(-MAX_HISTORY);
+        }
+
+        function addMessage(content, isUser) {
+            const bubble = appendBubble(isUser);
+            bubble.content.html(formatMessage(content));
+            remember(isUser ? 'user' : 'assistant', content);
             scrollToBottom();
         }
 
@@ -60,6 +117,198 @@
             $container.attr('aria-busy', value ? 'true' : 'false');
         }
 
+        function finish() {
+            setPending(false);
+            $textarea.trigger('focus');
+        }
+
+        function sendBuffered(message, requestHistory) {
+            const $typing = typingIndicator();
+
+            return $.ajax({
+                url: params.ajax_url,
+                method: 'POST',
+                dataType: 'json',
+                data: {
+                    action: 'ai_chat_bedrock_message',
+                    nonce: params.nonce,
+                    message: message,
+                    history: JSON.stringify(requestHistory)
+                }
+            }).done(function (response) {
+                $typing.remove();
+                $messages.find('.ai-chat-bedrock-status').remove();
+                if (response && response.success && response.data && typeof response.data.message === 'string') {
+                    addMessage(response.data.message, false);
+                    showUsage(response.usage);
+                } else {
+                    showError(response && response.data && response.data.message ? response.data.message : params.i18n.generic_error);
+                }
+            }).fail(function (xhr) {
+                $typing.remove();
+                $messages.find('.ai-chat-bedrock-status').remove();
+                const response = xhr.responseJSON;
+                showError(response && response.data && response.data.message ? response.data.message : params.i18n.generic_error);
+            });
+        }
+
+        function handleEvent(event, state) {
+            if (!event || !event.data) {
+                return;
+            }
+
+            let payload;
+            try {
+                payload = JSON.parse(event.data);
+            } catch (error) {
+                return;
+            }
+
+            if ('delta' === event.name && typeof payload.text === 'string') {
+                if (!state.bubble) {
+                    state.bubble = appendBubble(false);
+                    state.bubble.content.addClass('is-streaming');
+                }
+                if (state.typing) {
+                    state.typing.remove();
+                    state.typing = null;
+                }
+                $messages.find('.ai-chat-bedrock-status').remove();
+                state.text += payload.text;
+                state.bubble.content.html(formatMessage(state.text));
+                scrollToBottom();
+                return;
+            }
+
+            if ('tools' === event.name) {
+                state.text = '';
+                if (state.bubble) {
+                    state.bubble.content.empty();
+                }
+                const template = params.i18n.using_tools || '';
+                showStatus(template ? template.replace('%d', Number(payload.count || 0)) : '');
+                return;
+            }
+
+            if ('fallback' === event.name) {
+                state.fallback = true;
+                return;
+            }
+
+            if ('error' === event.name) {
+                state.error = payload.message || params.i18n.generic_error;
+                return;
+            }
+
+            if ('done' === event.name) {
+                state.done = true;
+                $messages.find('.ai-chat-bedrock-status').remove();
+                if (typeof payload.message === 'string' && payload.message.length) {
+                    state.text = payload.message;
+                    if (!state.bubble) {
+                        state.bubble = appendBubble(false);
+                    }
+                    state.bubble.content.html(formatMessage(state.text));
+                    scrollToBottom();
+                }
+                if (state.bubble) {
+                    state.bubble.content.removeClass('is-streaming');
+                }
+                showUsage(payload.usage);
+            }
+        }
+
+        function parseChunk(buffer, state) {
+            let index = buffer.indexOf('\n\n');
+            while (index !== -1) {
+                const raw = buffer.slice(0, index);
+                buffer = buffer.slice(index + 2);
+
+                const event = { name: 'message', data: '' };
+                raw.split('\n').forEach(function (line) {
+                    if (line.indexOf('event:') === 0) {
+                        event.name = line.slice(6).trim();
+                    } else if (line.indexOf('data:') === 0) {
+                        event.data += line.slice(5).trim();
+                    }
+                });
+                handleEvent(event, state);
+                index = buffer.indexOf('\n\n');
+            }
+            return buffer;
+        }
+
+        function sendStreaming(message, requestHistory) {
+            const state = { text: '', bubble: null, error: '', done: false, fallback: false, typing: typingIndicator() };
+            const body = new URLSearchParams();
+            body.set('message', message);
+            body.set('history', JSON.stringify(requestHistory));
+            body.set('nonce', params.nonce);
+
+            return window.fetch(params.stream_url, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+                    Accept: 'text/event-stream',
+                    'X-WP-Nonce': String(params.rest_nonce || '')
+                },
+                body: body.toString()
+            }).then(function (response) {
+                if (!response.ok || !response.body) {
+                    return response.json().then(function (data) {
+                        throw new Error(data && data.message ? data.message : params.i18n.generic_error);
+                    }, function () {
+                        throw new Error(params.i18n.generic_error);
+                    });
+                }
+
+                const reader = response.body.getReader();
+                const decoder = new TextDecoder('utf-8');
+                let buffer = '';
+
+                function read() {
+                    return reader.read().then(function (chunk) {
+                        if (chunk.done) {
+                            return null;
+                        }
+                        buffer += decoder.decode(chunk.value, { stream: true });
+                        buffer = parseChunk(buffer, state);
+                        return read();
+                    });
+                }
+                return read();
+            }).then(function () {
+                if (state.typing) {
+                    state.typing.remove();
+                    state.typing = null;
+                }
+                $messages.find('.ai-chat-bedrock-status').remove();
+                if (state.bubble) {
+                    state.bubble.content.removeClass('is-streaming');
+                }
+                if (state.fallback) {
+                    if (state.bubble) {
+                        state.bubble.message.remove();
+                    }
+                    return sendBuffered(message, requestHistory);
+                }
+                if (state.error) {
+                    if (state.bubble && !state.text) {
+                        state.bubble.message.remove();
+                    }
+                    showError(state.error);
+                    return null;
+                }
+                if (state.text) {
+                    remember('assistant', state.text);
+                } else if (!state.done) {
+                    showError(params.i18n.generic_error);
+                }
+                return null;
+            });
+        }
+
         function submitMessage(event) {
             if (event) {
                 event.preventDefault();
@@ -71,62 +320,59 @@
             if (!message) {
                 return;
             }
-            if (message.length > Number(ai_chat_bedrock_params.max_message_chars || 4000)) {
-                showError(ai_chat_bedrock_params.i18n.too_long);
+            if (message.length > Number(params.max_message_chars || 4000)) {
+                showError(params.i18n.too_long);
                 return;
             }
 
-            const requestHistory = history.slice(-12);
+            const requestHistory = history.slice(-MAX_HISTORY);
             addMessage(message, true);
             $textarea.val('');
             setPending(true);
-            const $typing = $('<div>', { 'class': 'ai-chat-bedrock-message ai-message ai-chat-bedrock-typing', text: '…' });
-            $messages.append($typing);
 
-            $.ajax({
-                url: ai_chat_bedrock_params.ajax_url,
-                method: 'POST',
-                dataType: 'json',
-                data: {
-                    action: 'ai_chat_bedrock_message',
-                    nonce: ai_chat_bedrock_params.nonce,
-                    message: message,
-                    history: JSON.stringify(requestHistory)
-                }
-            }).done(function (response) {
-                $typing.remove();
-                if (response && response.success && response.data && typeof response.data.message === 'string') {
-                    addMessage(response.data.message, false);
-                } else {
-                    showError(response && response.data && response.data.message ? response.data.message : ai_chat_bedrock_params.i18n.generic_error);
-                }
-            }).fail(function (xhr) {
-                $typing.remove();
-                const response = xhr.responseJSON;
-                showError(response && response.data && response.data.message ? response.data.message : ai_chat_bedrock_params.i18n.generic_error);
-            }).always(function () {
-                setPending(false);
-                $textarea.trigger('focus');
-            });
+            if (streamingAvailable()) {
+                sendStreaming(message, requestHistory).catch(function (error) {
+                    $messages.find('.ai-chat-bedrock-typing').closest('.ai-chat-bedrock-message').remove();
+                    $messages.find('.ai-chat-bedrock-status').remove();
+                    showError(error && error.message ? error.message : params.i18n.generic_error);
+                }).then(finish, finish);
+                return;
+            }
+
+            sendBuffered(message, requestHistory).always(finish);
+        }
+
+        function autoGrow() {
+            const element = $textarea.get(0);
+            if (!element) {
+                return;
+            }
+            element.style.height = 'auto';
+            element.style.height = Math.min(220, Math.max(58, element.scrollHeight)) + 'px';
         }
 
         $form.on('submit', submitMessage);
         $submit.on('click', submitMessage);
+        $textarea.on('input', autoGrow);
         $textarea.on('keydown', function (event) {
             if ('Enter' === event.key && !event.shiftKey) {
                 submitMessage(event);
             }
         });
         $clear.on('click', function () {
-            if (!window.confirm(ai_chat_bedrock_params.i18n.clear_confirm)) {
+            if (!window.confirm(params.i18n.clear_confirm)) {
                 return;
             }
             history = [];
             $messages.empty();
+            $usage.text('');
+            $textarea.val('');
+            autoGrow();
             const $welcome = $('<div>', { 'class': 'ai-chat-bedrock-welcome-message' });
             const $message = $('<div>', { 'class': 'ai-chat-bedrock-message ai-message' });
-            $message.append(avatar(false), $('<div>', { 'class': 'ai-chat-bedrock-message-content' }).text(ai_chat_bedrock_params.welcome_message));
+            $message.append(avatar(false), $('<div>', { 'class': 'ai-chat-bedrock-message-content' }).text(params.welcome_message));
             $messages.append($welcome.append($message));
+            $textarea.trigger('focus');
         });
     });
 })(jQuery);

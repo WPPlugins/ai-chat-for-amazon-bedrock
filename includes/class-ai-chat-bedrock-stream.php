@@ -1,0 +1,161 @@
+<?php
+/**
+ * Streaming chat endpoint.
+ *
+ * Streaming uses an authenticated POST request and Server-Sent Events so
+ * conversation content never appears in a URL, and each visitor message
+ * triggers exactly one Bedrock invocation.
+ *
+ * @package AI_Chat_Bedrock
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+class AI_Chat_Bedrock_Stream {
+
+	const REST_NAMESPACE = 'ai-chat-bedrock/v1';
+	const REST_ROUTE     = '/stream';
+
+	/**
+	 * Register the streaming route.
+	 */
+	public function register_routes() {
+		register_rest_route(
+			self::REST_NAMESPACE,
+			self::REST_ROUTE,
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( $this, 'stream' ),
+				'permission_callback' => array( $this, 'check_permission' ),
+				'args'                => array(
+					'message' => array( 'required' => true, 'type' => 'string' ),
+					'history' => array( 'required' => false, 'type' => 'string' ),
+					'nonce'   => array( 'required' => true, 'type' => 'string' ),
+				),
+			)
+		);
+	}
+
+	/**
+	 * Authorize a streaming request.
+	 *
+	 * @param WP_REST_Request $request Request instance.
+	 * @return true|WP_Error
+	 */
+	public function check_permission( $request ) {
+		$nonce = (string) $request->get_param( 'nonce' );
+		if ( ! wp_verify_nonce( $nonce, 'ai_chat_bedrock_nonce' ) ) {
+			return new WP_Error( 'aicfab_bad_nonce', __( 'Security check failed.', 'ai-chat-for-amazon-bedrock' ), array( 'status' => 403 ) );
+		}
+		if ( ! AI_Chat_Bedrock_Security::can_use_chat() ) {
+			return new WP_Error( 'aicfab_forbidden', __( 'Please sign in to use the chat.', 'ai-chat-for-amazon-bedrock' ), array( 'status' => 401 ) );
+		}
+		if ( ! AI_Chat_Bedrock_Chat_Request::streaming_enabled() ) {
+			return new WP_Error( 'aicfab_streaming_disabled', __( 'Streaming is disabled on this site.', 'ai-chat-for-amazon-bedrock' ), array( 'status' => 409 ) );
+		}
+
+		$options = get_option( 'ai_chat_bedrock_settings', array() );
+		$limit   = isset( $options['rate_limit_per_minute'] ) ? absint( $options['rate_limit_per_minute'] ) : 5;
+		if ( ! AI_Chat_Bedrock_Security::check_rate_limit( 'chat', max( 1, min( 60, $limit ) ) ) ) {
+			return new WP_Error( 'aicfab_rate_limited', __( 'Too many requests. Please wait a minute and try again.', 'ai-chat-for-amazon-bedrock' ), array( 'status' => 429 ) );
+		}
+		return true;
+	}
+
+	/**
+	 * Stream a Bedrock response to the browser.
+	 *
+	 * @param WP_REST_Request $request Request instance.
+	 * @return void
+	 */
+	public function stream( $request ) {
+		$options = get_option( 'ai_chat_bedrock_settings', array() );
+		$options = is_array( $options ) ? $options : array();
+		$built   = AI_Chat_Bedrock_Chat_Request::build( $request->get_param( 'message' ), (string) $request->get_param( 'history' ), $options );
+
+		$this->send_headers();
+
+		if ( is_wp_error( $built ) ) {
+			$this->send_event( 'error', array( 'message' => $built->get_error_message() ) );
+			$this->finish();
+		}
+
+		$aws  = new AI_Chat_Bedrock_AWS();
+		$emit = function ( $delta ) {
+			$this->send_event( 'delta', array( 'text' => (string) $delta ) );
+		};
+		$round = function ( $number, $tools ) {
+			$this->send_event( 'tools', array( 'round' => (int) $number, 'count' => (int) $tools ) );
+		};
+
+		$response = AI_Chat_Bedrock_Tool_Runner::run( $aws, $built['messages'], $built['message'], $emit, $round );
+
+		if ( empty( $response['success'] ) ) {
+			$code = isset( $response['data']['code'] ) ? $response['data']['code'] : '';
+			if ( in_array( $code, array( 'aicfab_streaming_unavailable', 'aicfab_stream_interrupted' ), true ) ) {
+				$this->send_event( 'fallback', array( 'message' => __( 'Streaming is unavailable; retrying without streaming.', 'ai-chat-for-amazon-bedrock' ) ) );
+			} else {
+				$this->send_event( 'error', array( 'message' => isset( $response['data']['message'] ) ? $response['data']['message'] : __( 'The request could not be completed.', 'ai-chat-for-amazon-bedrock' ) ) );
+			}
+			$this->finish();
+		}
+
+		$done = array( 'message' => isset( $response['data']['message'] ) ? (string) $response['data']['message'] : '' );
+		if ( ! empty( $response['usage'] ) && is_array( $response['usage'] ) ) {
+			$done['usage'] = $response['usage'];
+		}
+		$this->send_event( 'done', $done );
+		$this->finish();
+	}
+
+	private function send_headers() {
+		if ( function_exists( 'apache_setenv' ) ) {
+			@apache_setenv( 'no-gzip', '1' ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.PHP.DiscouragedPHPFunctions.runtime_configuration_apache_setenv
+		}
+		@ini_set( 'zlib.output_compression', '0' ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.PHP.IniSet.Risky
+		@ini_set( 'output_buffering', '0' ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.PHP.IniSet.Risky
+		@ini_set( 'implicit_flush', '1' ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.PHP.IniSet.Risky
+
+		while ( ob_get_level() > 0 ) {
+			ob_end_flush();
+		}
+
+		nocache_headers();
+		header( 'Content-Type: text/event-stream; charset=utf-8' );
+		header( 'Cache-Control: no-cache, no-store, must-revalidate, private' );
+		header( 'Connection: keep-alive' );
+		header( 'X-Accel-Buffering: no' );
+		header( 'X-Content-Type-Options: nosniff' );
+
+		echo ': ' . esc_html__( 'stream open', 'ai-chat-for-amazon-bedrock' ) . "\n\n";
+		$this->flush_output();
+	}
+
+	private function send_event( $type, $data ) {
+		$data = is_array( $data ) ? $data : array();
+		$data['type'] = sanitize_key( $type );
+		$encoded      = wp_json_encode( $data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
+		if ( ! is_string( $encoded ) ) {
+			return;
+		}
+
+		echo 'event: ' . sanitize_key( $type ) . "\n";
+		echo 'data: ' . $encoded . "\n\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		$this->flush_output();
+	}
+
+	private function flush_output() {
+		if ( ob_get_level() > 0 ) {
+			@ob_flush(); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+		}
+		flush();
+	}
+
+	private function finish() {
+		echo "event: close\ndata: {}\n\n";
+		$this->flush_output();
+		exit;
+	}
+}

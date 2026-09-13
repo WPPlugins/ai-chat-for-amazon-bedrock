@@ -29,9 +29,23 @@ class AI_Chat_Bedrock {
 		require_once $base . 'includes/class-ai-chat-bedrock-loader.php';
 		require_once $base . 'includes/class-ai-chat-bedrock-i18n.php';
 		require_once $base . 'includes/class-ai-chat-bedrock-security.php';
+		require_once $base . 'includes/class-ai-chat-bedrock-aws-credentials.php';
+		require_once $base . 'includes/class-ai-chat-bedrock-event-stream.php';
+		require_once $base . 'includes/class-ai-chat-bedrock-usage.php';
 		require_once $base . 'includes/class-ai-chat-bedrock-aws.php';
+		require_once $base . 'includes/class-ai-chat-bedrock-models.php';
+		require_once $base . 'includes/class-ai-chat-bedrock-diagnostics.php';
+		require_once $base . 'includes/class-ai-chat-bedrock-chat-request.php';
+		require_once $base . 'includes/class-ai-chat-bedrock-retrieval.php';
+		require_once $base . 'includes/class-ai-chat-bedrock-abilities.php';
+		require_once $base . 'includes/class-ai-chat-bedrock-site-abilities.php';
+		require_once $base . 'includes/class-ai-chat-bedrock-tool-policy.php';
+		require_once $base . 'includes/class-ai-chat-bedrock-tool-log.php';
+		require_once $base . 'includes/class-ai-chat-bedrock-tool-runner.php';
+		require_once $base . 'includes/class-ai-chat-bedrock-stream.php';
 		require_once $base . 'admin/class-ai-chat-bedrock-admin.php';
 		require_once $base . 'public/class-ai-chat-bedrock-public.php';
+		require_once $base . 'includes/class-ai-chat-bedrock-mcp-transport.php';
 		require_once $base . 'includes/class-ai-chat-bedrock-mcp-client.php';
 		require_once $base . 'includes/class-ai-chat-bedrock-mcp-integration.php';
 		require_once $base . 'includes/class-ai-chat-bedrock-wp-mcp-server.php';
@@ -51,6 +65,11 @@ class AI_Chat_Bedrock {
 		$this->loader->add_action( 'admin_menu', $admin, 'add_plugin_admin_menu' );
 		$this->loader->add_action( 'admin_init', $admin, 'register_settings' );
 		$this->loader->add_action( 'admin_init', $security, 'maybe_migrate_credentials' );
+		$this->loader->add_action( 'wp_ajax_ai_chat_bedrock_refresh_models', $admin, 'ajax_refresh_models' );
+		$this->loader->add_action( 'wp_ajax_ai_chat_bedrock_run_diagnostics', $admin, 'ajax_run_diagnostics' );
+
+		$diagnostics = new AI_Chat_Bedrock_Diagnostics();
+		$this->loader->add_filter( 'site_status_tests', $diagnostics, 'register_site_health_tests' );
 	}
 
 	private function define_public_hooks() {
@@ -58,13 +77,27 @@ class AI_Chat_Bedrock {
 		$this->loader->add_action( 'wp_enqueue_scripts', $public, 'enqueue_styles' );
 		$this->loader->add_action( 'wp_enqueue_scripts', $public, 'enqueue_scripts' );
 		$this->loader->add_shortcode( 'ai_chat_bedrock', $public, 'display_chat_interface' );
+		$this->loader->add_action( 'init', $public, 'register_blocks' );
 		$this->loader->add_action( 'wp_ajax_ai_chat_bedrock_message', $public, 'handle_chat_message' );
 		$this->loader->add_action( 'wp_ajax_nopriv_ai_chat_bedrock_message', $public, 'handle_chat_message' );
+
+		$stream = new AI_Chat_Bedrock_Stream();
+		$this->loader->add_action( 'rest_api_init', $stream, 'register_routes' );
 	}
 
 	private function define_mcp_hooks() {
 		$mcp = new AI_Chat_Bedrock_MCP_Integration();
 		$mcp->register_hooks( $this->loader );
+
+		$abilities = new AI_Chat_Bedrock_Abilities();
+		$this->loader->add_action( 'abilities_api_init', $abilities, 'register_abilities' );
+		$this->loader->add_action( 'init', $abilities, 'register_abilities', 20 );
+		$this->loader->add_filter( 'ai_chat_bedrock_message_payload', $abilities, 'add_ability_tools', 20, 2 );
+		$this->loader->add_filter( 'ai_chat_bedrock_process_response', $abilities, 'execute_ability_tools', 20, 2 );
+
+		$site_abilities = new AI_Chat_Bedrock_Site_Abilities();
+		$this->loader->add_action( 'abilities_api_init', $site_abilities, 'register' );
+		$this->loader->add_action( 'init', $site_abilities, 'register', 21 );
 	}
 
 	private function init_wp_mcp_server() {

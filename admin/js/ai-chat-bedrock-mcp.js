@@ -90,6 +90,25 @@
         }).fail(function () { notice(config.i18n.ajax_error, 'error'); });
     });
 
+    function authFields() {
+        const type = String($('#ai_chat_bedrock_mcp_auth_type').val() || 'none');
+        const fields = { auth_type: type };
+        if ('bearer' === type) {
+            fields.auth_token = String($('#ai_chat_bedrock_mcp_auth_token').val() || '').trim();
+        }
+        if ('sigv4' === type) {
+            fields.auth_service = String($('#ai_chat_bedrock_mcp_auth_service').val() || 'bedrock-agentcore').trim();
+            fields.auth_region = String($('#ai_chat_bedrock_mcp_auth_region').val() || '').trim();
+        }
+        return fields;
+    }
+
+    $('#ai_chat_bedrock_mcp_auth_type').on('change', function () {
+        const type = String($(this).val() || 'none');
+        $('.aicfab-auth-bearer').toggle('bearer' === type);
+        $('.aicfab-auth-sigv4').toggle('sigv4' === type);
+    }).trigger('change');
+
     $('#ai_chat_bedrock_add_mcp_server').on('click', function () {
         const $button = $(this);
         const name = String($('#ai_chat_bedrock_mcp_server_name').val() || '').trim();
@@ -99,11 +118,11 @@
             return;
         }
         $button.prop('disabled', true).text(config.i18n.adding);
-        request({ action: 'ai_chat_bedrock_register_mcp_server', nonce: config.mcp_nonce, server_name: name, server_url: url })
+        request($.extend({ action: 'ai_chat_bedrock_register_mcp_server', nonce: config.mcp_nonce, server_name: name, server_url: url }, authFields()))
             .done(function (response) {
                 notice(response.success ? response.data.message : response.data.message, response.success ? 'success' : 'error');
                 if (response.success) {
-                    $('#ai_chat_bedrock_mcp_server_name, #ai_chat_bedrock_mcp_server_url').val('');
+                    $('#ai_chat_bedrock_mcp_server_name, #ai_chat_bedrock_mcp_server_url, #ai_chat_bedrock_mcp_auth_token').val('');
                     loadServers();
                 }
             }).fail(function (xhr) {

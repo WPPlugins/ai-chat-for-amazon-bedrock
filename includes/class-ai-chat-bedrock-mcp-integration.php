@@ -22,6 +22,7 @@ class AI_Chat_Bedrock_MCP_Integration {
 		$loader->add_action( 'wp_ajax_ai_chat_bedrock_unregister_mcp_server', $this, 'ajax_unregister_mcp_server' );
 		$loader->add_action( 'wp_ajax_ai_chat_bedrock_get_mcp_servers', $this, 'ajax_get_mcp_servers' );
 		$loader->add_action( 'wp_ajax_ai_chat_bedrock_discover_mcp_tools', $this, 'ajax_discover_mcp_tools' );
+		$loader->add_action( 'admin_post_ai_chat_bedrock_save_tool_policy', $this, 'handle_save_tool_policy' );
 		$loader->add_filter( 'ai_chat_bedrock_message_payload', $this, 'add_mcp_tools_to_payload', 10, 2 );
 		$loader->add_filter( 'ai_chat_bedrock_process_response', $this, 'process_mcp_tool_calls', 10, 2 );
 	}
@@ -45,10 +46,28 @@ class AI_Chat_Bedrock_MCP_Integration {
 		if ( '' === $name || '' === $url ) {
 			wp_send_json_error( array( 'message' => __( 'A server name and HTTPS URL are required.', 'ai-chat-for-amazon-bedrock' ) ), 400 );
 		}
-		if ( ! $this->mcp_client->register_server( $name, $url ) ) {
+
+		$auth = array( 'type' => isset( $_POST['auth_type'] ) ? sanitize_key( wp_unslash( $_POST['auth_type'] ) ) : 'none' );
+		if ( 'bearer' === $auth['type'] ) {
+			$auth['token'] = isset( $_POST['auth_token'] ) ? trim( sanitize_text_field( wp_unslash( $_POST['auth_token'] ) ) ) : '';
+			if ( '' === $auth['token'] ) {
+				wp_send_json_error( array( 'message' => __( 'A bearer token is required for token authentication.', 'ai-chat-for-amazon-bedrock' ) ), 400 );
+			}
+		}
+		if ( 'sigv4' === $auth['type'] ) {
+			$auth['service'] = isset( $_POST['auth_service'] ) ? sanitize_text_field( wp_unslash( $_POST['auth_service'] ) ) : 'bedrock-agentcore';
+			$auth['region']  = isset( $_POST['auth_region'] ) ? sanitize_key( wp_unslash( $_POST['auth_region'] ) ) : '';
+		}
+
+		if ( ! $this->mcp_client->register_server( $name, $url, $auth ) ) {
 			wp_send_json_error( array( 'message' => __( 'The MCP server could not be registered. Verify that it uses a public HTTPS URL.', 'ai-chat-for-amazon-bedrock' ) ), 400 );
 		}
-		wp_send_json_success( array( 'message' => __( 'MCP server registered.', 'ai-chat-for-amazon-bedrock' ), 'server' => $this->mcp_client->get_server( $name ) ) );
+
+		$server = $this->mcp_client->get_server( $name );
+		if ( is_array( $server ) && isset( $server['auth']['token'] ) ) {
+			$server['auth']['token'] = '';
+		}
+		wp_send_json_success( array( 'message' => __( 'MCP server registered.', 'ai-chat-for-amazon-bedrock' ), 'server' => $server ) );
 	}
 
 	public function ajax_unregister_mcp_server() {
@@ -65,6 +84,12 @@ class AI_Chat_Bedrock_MCP_Integration {
 		$servers = $this->mcp_client->get_servers();
 		foreach ( $servers as $name => &$server ) {
 			$server['available'] = $this->mcp_client->is_server_available( $name );
+			if ( isset( $server['auth']['token'] ) ) {
+				$server['auth']['token'] = '';
+			}
+			if ( isset( $server['auth']['type'] ) ) {
+				$server['auth_type'] = $server['auth']['type'];
+			}
 		}
 		unset( $server );
 		wp_send_json_success( array( 'servers' => $servers ) );
@@ -81,14 +106,12 @@ class AI_Chat_Bedrock_MCP_Integration {
 	}
 
 	public function add_mcp_tools_to_payload( $payload, $message ) {
-		if ( ! get_option( 'ai_chat_bedrock_enable_mcp', false ) ) {
+		if ( ! AI_Chat_Bedrock_Tool_Policy::current_user_may_use_tools() ) {
 			return $payload;
 		}
-		if ( ! is_user_logged_in() && ! apply_filters( 'ai_chat_bedrock_allow_guest_mcp', false ) ) {
-			return $payload;
-		}
+
 		$tools = array();
-		foreach ( $this->mcp_client->get_all_tools() as $tool ) {
+		foreach ( AI_Chat_Bedrock_Tool_Policy::filter_tools( $this->mcp_client->get_all_tools() ) as $tool ) {
 			$tools[] = array(
 				'name'         => $tool['name'],
 				'description'  => $tool['description'],
@@ -96,7 +119,7 @@ class AI_Chat_Bedrock_MCP_Integration {
 			);
 		}
 		if ( ! empty( $tools ) ) {
-			$payload['tools'] = $tools;
+			$payload['tools'] = array_slice( $tools, 0, 50 );
 		}
 		return $payload;
 	}
@@ -105,6 +128,11 @@ class AI_Chat_Bedrock_MCP_Integration {
 		if ( ! is_array( $response ) ) {
 			return $response;
 		}
+		if ( ! AI_Chat_Bedrock_Tool_Policy::current_user_may_use_tools() ) {
+			unset( $response['tool_calls'] );
+			return $response;
+		}
+
 		$calls = isset( $response['tool_calls'] ) && is_array( $response['tool_calls'] ) ? $response['tool_calls'] : array();
 		if ( isset( $response['content'] ) && is_array( $response['content'] ) ) {
 			foreach ( $response['content'] as $item ) {
@@ -113,22 +141,117 @@ class AI_Chat_Bedrock_MCP_Integration {
 				}
 			}
 		}
+
+		$round                  = isset( $response['tool_round'] ) ? max( 1, (int) $response['tool_round'] ) : 1;
 		$response['tool_calls'] = array();
+
 		foreach ( array_slice( $calls, 0, 5 ) as $call ) {
 			if ( ! is_array( $call ) || empty( $call['name'] ) || false === strpos( $call['name'], '___' ) ) {
 				continue;
 			}
-			$parsed = $this->mcp_client->parse_tool_name( $call['name'] );
-			$result = $this->mcp_client->call_tool( $parsed['server_name'], $parsed['tool_name'], isset( $call['parameters'] ) ? $call['parameters'] : array() );
-			$clean  = array( 'id' => isset( $call['id'] ) ? sanitize_key( $call['id'] ) : wp_generate_uuid4(), 'name' => $parsed['server_name'] . '___' . $parsed['tool_name'] );
+
+			$parsed     = $this->mcp_client->parse_tool_name( $call['name'] );
+			$tool_name  = $parsed['server_name'] . '___' . $parsed['tool_name'];
+			$parameters = isset( $call['parameters'] ) && is_array( $call['parameters'] ) ? $call['parameters'] : array();
+			$clean      = array( 'id' => isset( $call['id'] ) ? sanitize_key( $call['id'] ) : wp_generate_uuid4(), 'name' => $tool_name );
+
+			if ( ! AI_Chat_Bedrock_Tool_Policy::is_tool_allowed( $tool_name, $this->tool_description( $tool_name ) ) ) {
+				$clean['error'] = array(
+					'code'    => 'tool_not_allowed',
+					'message' => __( 'This tool is not allowed by the site policy.', 'ai-chat-for-amazon-bedrock' ),
+				);
+				AI_Chat_Bedrock_Tool_Log::record(
+					array(
+						'tool'   => $tool_name,
+						'status' => 'error',
+						'error'  => 'tool_not_allowed',
+						'keys'   => array_keys( $parameters ),
+						'round'  => $round,
+					)
+				);
+				$response['tool_calls'][] = $clean;
+				continue;
+			}
+
+			$started = microtime( true );
+			$result  = $this->mcp_client->call_tool( $parsed['server_name'], $parsed['tool_name'], $parameters );
+			$elapsed = (int) round( ( microtime( true ) - $started ) * 1000 );
+
 			if ( is_wp_error( $result ) ) {
 				$clean['error'] = array( 'code' => $result->get_error_code(), 'message' => $result->get_error_message() );
+				AI_Chat_Bedrock_Tool_Log::record(
+					array(
+						'tool'     => $tool_name,
+						'status'   => 'error',
+						'error'    => $result->get_error_code(),
+						'duration' => $elapsed,
+						'keys'     => array_keys( $parameters ),
+						'round'    => $round,
+					)
+				);
 			} else {
 				$clean['result'] = $result;
+				AI_Chat_Bedrock_Tool_Log::record(
+					array(
+						'tool'     => $tool_name,
+						'status'   => 'ok',
+						'duration' => $elapsed,
+						'keys'     => array_keys( $parameters ),
+						'round'    => $round,
+					)
+				);
 			}
 			$response['tool_calls'][] = $clean;
 		}
 		return $response;
+	}
+
+	private function tool_description( $tool_name ) {
+		foreach ( $this->mcp_client->get_all_tools() as $tool ) {
+			if ( isset( $tool['name'] ) && $tool['name'] === $tool_name ) {
+				return isset( $tool['description'] ) ? (string) $tool['description'] : '';
+			}
+		}
+		return '';
+	}
+
+	/**
+	 * Save the MCP tool policy submitted from the MCP settings screen.
+	 */
+	public function handle_save_tool_policy() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'Permission denied.', 'ai-chat-for-amazon-bedrock' ), '', array( 'response' => 403 ) );
+		}
+		check_admin_referer( 'ai_chat_bedrock_tool_policy' );
+
+		$allowed = array();
+		if ( isset( $_POST['tool_allow'] ) && is_array( $_POST['tool_allow'] ) ) {
+			foreach ( wp_unslash( $_POST['tool_allow'] ) as $tool ) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+				$allowed[] = sanitize_text_field( (string) $tool );
+			}
+		}
+
+		$policy = array();
+		foreach ( $this->mcp_client->get_all_tools() as $tool ) {
+			if ( empty( $tool['name'] ) ) {
+				continue;
+			}
+			$name            = (string) $tool['name'];
+			$policy[ $name ] = in_array( $name, $allowed, true ) ? 'allow' : 'deny';
+		}
+		AI_Chat_Bedrock_Tool_Policy::save_policy( $policy );
+
+		$capability  = isset( $_POST['mcp_capability'] ) ? sanitize_key( wp_unslash( $_POST['mcp_capability'] ) ) : AI_Chat_Bedrock_Tool_Policy::DEFAULT_CAPABILITY;
+		$capabilities = array( 'read', 'edit_posts', 'edit_others_posts', 'manage_options' );
+		update_option( AI_Chat_Bedrock_Tool_Policy::OPTION_CAPABILITY, in_array( $capability, $capabilities, true ) ? $capability : AI_Chat_Bedrock_Tool_Policy::DEFAULT_CAPABILITY, false );
+
+		$rounds = isset( $_POST['mcp_max_rounds'] ) ? absint( wp_unslash( $_POST['mcp_max_rounds'] ) ) : AI_Chat_Bedrock_Tool_Policy::DEFAULT_MAX_ROUNDS;
+		update_option( AI_Chat_Bedrock_Tool_Policy::OPTION_MAX_ROUNDS, max( 1, min( AI_Chat_Bedrock_Tool_Policy::MAX_ROUNDS_LIMIT, $rounds ) ), false );
+
+		update_option( 'ai_chat_bedrock_mcp_log_enabled', ! empty( $_POST['mcp_log_enabled'] ), false );
+
+		wp_safe_redirect( add_query_arg( 'aicfab-policy', 'saved', admin_url( 'admin.php?page=ai-chat-for-amazon-bedrock-mcp' ) ) );
+		exit;
 	}
 
 	public function get_mcp_client() {
