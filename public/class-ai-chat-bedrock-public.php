@@ -148,6 +148,18 @@ class AI_Chat_Bedrock_Public {
 		$aws      = new AI_Chat_Bedrock_AWS();
 		$response = AI_Chat_Bedrock_Tool_Runner::run( $aws, $built['messages'], $built['message'] );
 
+		if ( ! empty( $response['success'] ) ) {
+			AI_Chat_Bedrock_Conversations::record(
+				$built['message'],
+				isset( $response['data']['message'] ) ? $response['data']['message'] : '',
+				array(
+					'usage'  => isset( $response['usage'] ) ? $response['usage'] : array(),
+					'source' => 'chat',
+					'model'  => isset( $options['model_id'] ) ? $options['model_id'] : '',
+				)
+			);
+		}
+
 		wp_send_json( $response );
 	}
 

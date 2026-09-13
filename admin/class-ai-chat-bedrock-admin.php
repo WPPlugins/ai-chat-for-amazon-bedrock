@@ -76,11 +76,29 @@ class AI_Chat_Bedrock_Admin {
 		add_submenu_page( $this->plugin_name, __( 'Settings', 'ai-chat-for-amazon-bedrock' ), __( 'Settings', 'ai-chat-for-amazon-bedrock' ), 'manage_options', $this->plugin_name . '-settings', array( $this, 'display_plugin_admin_settings_page' ) );
 		add_submenu_page( $this->plugin_name, __( 'Test Chat', 'ai-chat-for-amazon-bedrock' ), __( 'Test Chat', 'ai-chat-for-amazon-bedrock' ), 'manage_options', $this->plugin_name . '-test', array( $this, 'display_plugin_admin_test_page' ) );
 		add_submenu_page( $this->plugin_name, __( 'MCP Settings', 'ai-chat-for-amazon-bedrock' ), __( 'MCP Settings', 'ai-chat-for-amazon-bedrock' ), 'manage_options', $this->plugin_name . '-mcp', array( $this, 'display_plugin_admin_mcp_page' ) );
+		add_submenu_page( $this->plugin_name, __( 'Conversations', 'ai-chat-for-amazon-bedrock' ), __( 'Conversations', 'ai-chat-for-amazon-bedrock' ), 'manage_options', $this->plugin_name . '-conversations', array( $this, 'display_plugin_admin_conversations_page' ) );
 		add_submenu_page( $this->plugin_name, __( 'Diagnostics', 'ai-chat-for-amazon-bedrock' ), __( 'Diagnostics', 'ai-chat-for-amazon-bedrock' ), 'manage_options', $this->plugin_name . '-diagnostics', array( $this, 'display_plugin_admin_diagnostics_page' ) );
+	}
+
+	public function display_plugin_admin_conversations_page() {
+		include plugin_dir_path( __FILE__ ) . 'partials/ai-chat-bedrock-admin-conversations.php';
 	}
 
 	public function display_plugin_admin_diagnostics_page() {
 		include plugin_dir_path( __FILE__ ) . 'partials/ai-chat-bedrock-admin-diagnostics.php';
+	}
+
+	/**
+	 * Delete all stored conversations.
+	 */
+	public function handle_clear_conversations() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'Permission denied.', 'ai-chat-for-amazon-bedrock' ), '', array( 'response' => 403 ) );
+		}
+		check_admin_referer( 'ai_chat_bedrock_clear_conversations' );
+		AI_Chat_Bedrock_Conversations::clear();
+		wp_safe_redirect( add_query_arg( 'aicfab-log', 'cleared', admin_url( 'admin.php?page=ai-chat-for-amazon-bedrock-conversations' ) ) );
+		exit;
 	}
 
 	/**
@@ -148,6 +166,8 @@ class AI_Chat_Bedrock_Admin {
 		$this->field( 'knowledge_base_id', __( 'Bedrock knowledge base ID', 'ai-chat-for-amazon-bedrock' ), 'knowledge_base_id_render', 'aicfab_knowledge' );
 		$this->field( 'abilities_tools', __( 'WordPress abilities as tools', 'ai-chat-for-amazon-bedrock' ), 'abilities_tools_render', 'aicfab_knowledge' );
 		$this->field( 'site_abilities', __( 'Site content abilities', 'ai-chat-for-amazon-bedrock' ), 'site_abilities_render', 'aicfab_knowledge' );
+		$this->field( 'editor_assistant', __( 'Editor assistant', 'ai-chat-for-amazon-bedrock' ), 'editor_assistant_render', 'aicfab_knowledge' );
+		$this->field( 'log_conversations', __( 'Conversation log', 'ai-chat-for-amazon-bedrock' ), 'log_conversations_render', 'aicfab_knowledge' );
 
 		add_settings_section( 'aicfab_chat', __( 'Chat security and presentation', 'ai-chat-for-amazon-bedrock' ), '__return_false', 'ai_chat_bedrock_settings' );
 		$this->field( 'system_prompt', __( 'System prompt', 'ai-chat-for-amazon-bedrock' ), 'system_prompt_render', 'aicfab_chat' );
@@ -284,6 +304,18 @@ class AI_Chat_Bedrock_Admin {
 			echo '<p class="description">' . esc_html__( 'Requires the WordPress Abilities API.', 'ai-chat-for-amazon-bedrock' ) . '</p>';
 		}
 	}
+	public function editor_assistant_render() {
+		$checked = ! empty( $this->option( 'editor_assistant', false ) );
+		echo '<label><input type="checkbox" name="ai_chat_bedrock_settings[editor_assistant]" value="1" ' . checked( $checked, true, false ) . '> ' . esc_html__( 'Add a writing assistant sidebar to the block editor', 'ai-chat-for-amazon-bedrock' ) . '</label>';
+		echo '<p class="description">' . esc_html__( 'Improve, shorten, expand, summarize, suggest titles or translate. Suggestions are never saved automatically and require the edit_posts capability.', 'ai-chat-for-amazon-bedrock' ) . '</p>';
+	}
+	public function log_conversations_render() {
+		$checked   = AI_Chat_Bedrock_Conversations::enabled();
+		$retention = AI_Chat_Bedrock_Conversations::retention_days();
+		echo '<label><input type="checkbox" name="ai_chat_bedrock_settings[log_conversations]" value="1" ' . checked( $checked, true, false ) . '> ' . esc_html__( 'Store questions and answers for review', 'ai-chat-for-amazon-bedrock' ) . '</label> ';
+		echo '<label>' . esc_html__( 'Keep for', 'ai-chat-for-amazon-bedrock' ) . ' <input type="number" name="ai_chat_bedrock_settings[log_retention_days]" value="' . esc_attr( $retention ) . '" min="1" max="' . esc_attr( AI_Chat_Bedrock_Conversations::MAX_DAYS ) . '" style="width:80px"> ' . esc_html__( 'days', 'ai-chat-for-amazon-bedrock' ) . '</label>';
+		echo '<p class="description">' . esc_html__( 'Disabled by default. When enabled, chat content is stored in the database, capped at 200 recent entries, and visible to administrators. Disclose this to your visitors.', 'ai-chat-for-amazon-bedrock' ) . '</p>';
+	}
 	public function model_id_render() {
 		$options = AI_Chat_Bedrock_Models::options();
 		$this->select( 'model_id', $options, AI_Chat_Bedrock_Models::DEFAULT_MODEL );
@@ -378,6 +410,12 @@ class AI_Chat_Bedrock_Admin {
 		$output['context_results']     = max( 1, min( 8, isset( $input['context_results'] ) ? absint( $input['context_results'] ) : 3 ) );
 		$output['abilities_tools']     = ! empty( $input['abilities_tools'] );
 		$output['site_abilities']     = ! empty( $input['site_abilities'] );
+		$output['editor_assistant']   = ! empty( $input['editor_assistant'] );
+		$output['log_conversations']  = ! empty( $input['log_conversations'] );
+		$retention_days               = isset( $input['log_retention_days'] ) ? absint( $input['log_retention_days'] ) : AI_Chat_Bedrock_Conversations::DEFAULT_DAYS;
+		$output['log_retention_days'] = max( 1, min( AI_Chat_Bedrock_Conversations::MAX_DAYS, $retention_days ) );
+		update_option( AI_Chat_Bedrock_Conversations::OPTION_ENABLED, $output['log_conversations'], false );
+		update_option( AI_Chat_Bedrock_Conversations::OPTION_RETENTION, $output['log_retention_days'], false );
 		update_option( 'ai_chat_bedrock_site_abilities', $output['site_abilities'], false );
 
 		$knowledge_base = isset( $input['knowledge_base_id'] ) ? trim( sanitize_text_field( $input['knowledge_base_id'] ) ) : '';

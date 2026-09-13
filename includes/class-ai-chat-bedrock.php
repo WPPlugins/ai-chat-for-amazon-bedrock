@@ -42,6 +42,8 @@ class AI_Chat_Bedrock {
 		require_once $base . 'includes/class-ai-chat-bedrock-tool-policy.php';
 		require_once $base . 'includes/class-ai-chat-bedrock-tool-log.php';
 		require_once $base . 'includes/class-ai-chat-bedrock-tool-runner.php';
+		require_once $base . 'includes/class-ai-chat-bedrock-conversations.php';
+		require_once $base . 'includes/class-ai-chat-bedrock-editor-assistant.php';
 		require_once $base . 'includes/class-ai-chat-bedrock-stream.php';
 		require_once $base . 'admin/class-ai-chat-bedrock-admin.php';
 		require_once $base . 'public/class-ai-chat-bedrock-public.php';
@@ -68,6 +70,7 @@ class AI_Chat_Bedrock {
 		$this->loader->add_action( 'admin_init', $security, 'maybe_migrate_credentials' );
 		$this->loader->add_action( 'wp_ajax_ai_chat_bedrock_refresh_models', $admin, 'ajax_refresh_models' );
 		$this->loader->add_action( 'wp_ajax_ai_chat_bedrock_run_diagnostics', $admin, 'ajax_run_diagnostics' );
+		$this->loader->add_action( 'admin_post_ai_chat_bedrock_clear_conversations', $admin, 'handle_clear_conversations' );
 
 		$diagnostics = new AI_Chat_Bedrock_Diagnostics();
 		$this->loader->add_filter( 'site_status_tests', $diagnostics, 'register_site_health_tests' );
@@ -84,6 +87,10 @@ class AI_Chat_Bedrock {
 
 		$stream = new AI_Chat_Bedrock_Stream();
 		$this->loader->add_action( 'rest_api_init', $stream, 'register_routes' );
+
+		$assistant = new AI_Chat_Bedrock_Editor_Assistant();
+		$this->loader->add_action( 'rest_api_init', $assistant, 'register_routes' );
+		$this->loader->add_action( 'enqueue_block_editor_assets', $assistant, 'enqueue_editor_assets' );
 	}
 
 	private function define_mcp_hooks() {

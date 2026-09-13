@@ -3,7 +3,7 @@ Contributors: glay, glayguo
 Tags: amazon bedrock, claude, chatbot, mcp, mcp-server
 Requires at least: 6.4
 Tested up to: 7.1
-Stable tag: 1.4.0
+Stable tag: 1.5.0
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -120,6 +120,14 @@ Tool use is governed by a policy layer:
 * Every call is recorded in an audit log with the tool, round, outcome, duration and parameter key names. Parameter values, tool output and chat content are never stored.
 
 The built-in WordPress MCP routes are read-only and return published, non-sensitive content only.
+
+= Editor assistant =
+
+An optional sidebar in the block editor offers six writing actions: improve, shorten, expand, summarize, suggest titles and translate. Suggestions are returned to the editor and never saved automatically, the endpoint requires the `edit_posts` capability, requests are rate limited, and expansion is instructed not to invent facts. Disabled by default.
+
+= Conversation log =
+
+Optional and disabled by default. When enabled, questions and answers are stored so administrators can review answer quality and moderation. Storage is capped at the 200 most recent exchanges, retention is configurable from 1 to 90 days, entries can be deleted for one user or all at once, and nothing is stored while the option is off. Enable it only if you disclose the recording to your visitors.
 
 = One-click connection with OAuth =
 
@@ -260,6 +268,13 @@ No. Amazon Bedrock and AWS are trademarks of Amazon.com, Inc. or its affiliates.
 
 == Changelog ==
 
+= 1.5.0 =
+* Added an optional block editor assistant with improve, shorten, expand, summarize, title suggestion and translate actions; suggestions are never saved automatically.
+* Added an optional conversation log with a 200-entry cap, configurable retention from 1 to 90 days, per-user deletion and one-click clearing.
+* Added a Conversations admin screen showing stored exchanges, token totals and the oldest entry.
+* Recorded editor assistant requests under their own source so they can be reviewed separately.
+* Extended uninstall cleanup to conversation, OAuth and site ability options.
+
 = 1.4.0 =
 * Added an OAuth 2.1 authorization server so MCP clients can connect by signing in to WordPress and approving, with no token copying.
 * Added authorization server and protected resource discovery documents at the standard well-known paths.
@@ -327,6 +342,9 @@ No. Amazon Bedrock and AWS are trademarks of Amazon.com, Inc. or its affiliates.
 
 == Upgrade Notice ==
 
+= 1.5.0 =
+Adds an optional editor assistant and an optional conversation log. Both are disabled by default and no chat content is stored unless you enable logging and disclose it to your visitors.
+
 = 1.4.0 =
 Optional OAuth connections for AI clients are available and disabled by default. Enable them in the MCP settings if you want clients such as Claude Desktop to connect by signing in and approving. Existing Application Password access is unchanged.
 
@@ -342,5 +360,7 @@ Security release. Guest chat is disabled until explicitly enabled, stored AWS cr
 == Privacy Policy ==
 
 Chat messages and the configured system prompt are sent to Amazon Bedrock. When MCP tools are enabled for authenticated users, relevant tool parameters are sent to the selected external MCP server and tool output is sent to Amazon Bedrock to complete the answer. Review AWS and each MCP provider's privacy terms before use.
+
+Conversation logging is disabled by default, and with it off no chat content is written to the database. When an administrator enables it, questions and answers are stored for the configured retention window, capped at the 200 most recent exchanges, and can be deleted per user or in full from the Conversations screen. Administrators are responsible for disclosing this recording to visitors.
 
 The plugin does not create permanent chat-history records. It stores a salted hash-derived transient counter for each visitor for up to one minute to enforce request limits. Debug logging is optional and records only redacted operational metadata. Administrators are responsible for disclosing these data flows and obtaining any consent required in their jurisdiction.

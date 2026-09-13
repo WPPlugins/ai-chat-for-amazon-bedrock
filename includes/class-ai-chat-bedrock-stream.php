@@ -102,7 +102,18 @@ class AI_Chat_Bedrock_Stream {
 			$this->finish();
 		}
 
-		$done = array( 'message' => isset( $response['data']['message'] ) ? (string) $response['data']['message'] : '' );
+		$answer = isset( $response['data']['message'] ) ? (string) $response['data']['message'] : '';
+		AI_Chat_Bedrock_Conversations::record(
+			$built['message'],
+			$answer,
+			array(
+				'usage'  => isset( $response['usage'] ) ? $response['usage'] : array(),
+				'source' => 'stream',
+				'model'  => isset( $options['model_id'] ) ? $options['model_id'] : '',
+			)
+		);
+
+		$done = array( 'message' => $answer );
 		if ( ! empty( $response['usage'] ) && is_array( $response['usage'] ) ) {
 			$done['usage'] = $response['usage'];
 		}
