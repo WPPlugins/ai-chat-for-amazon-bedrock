@@ -3,12 +3,12 @@ Contributors: glay, glayguo
 Tags: amazon bedrock, claude, chatbot, mcp, mcp-server
 Requires at least: 6.4
 Tested up to: 7.1
-Stable tag: 1.2.0
+Stable tag: 1.3.0
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Stream Claude, Nova, and other Amazon Bedrock models in WordPress with IAM role support, encrypted credentials, rate limits, and MCP tools.
+Stream Claude, Nova and more from your own AWS account. IAM roles, no stored keys, an MCP server for AI clients, and security-first defaults.
 
 == Description ==
 
@@ -107,7 +107,7 @@ When credentials are saved through the settings screen, the plugin encrypts them
 
 Request limiting reduces accidental usage but is not a billing guarantee. Review Amazon Bedrock pricing and configure AWS Budgets or other account-level monitoring before opening chat to public traffic.
 
-= MCP behavior in version 1.2.0 =
+= MCP behavior =
 
 The optional MCP client lets an authenticated conversation discover and call tools from an administrator-configured external server. Tool calls execute on the WordPress server and their results are returned to Bedrock for the final answer.
 
@@ -120,6 +120,18 @@ Tool use is governed by a policy layer:
 * Every call is recorded in an audit log with the tool, round, outcome, duration and parameter key names. Parameter values, tool output and chat content are never stored.
 
 The built-in WordPress MCP routes are read-only and return published, non-sensitive content only.
+
+= Connect an AI client to this site =
+
+The plugin also exposes this WordPress site as a Model Context Protocol server, so MCP clients such as Claude Code, Cursor, VS Code or an agent framework can read the site.
+
+* Endpoint: `https://example.com/wp-json/ai-chat-bedrock/v1/mcp`
+* Transport: JSON-RPC 2.0 over Streamable HTTP, with `initialize`, `tools/list` and `tools/call`
+* Authentication: a WordPress Application Password works out of the box. WordPress requires HTTPS for Application Passwords.
+* Tools: five read-only content tools by default. Enabling the site content abilities adds SEO suggestions, WooCommerce product lookup and draft-only post creation.
+* Every call is capability-checked and recorded in the audit log.
+
+Anonymous access is disabled by default. It can be enabled explicitly for read-only tools and is then rate limited. If the endpoint returns 404, open Settings > Permalinks and save once so WordPress registers pretty REST routes.
 
 = Connecting an MCP server or Amazon Bedrock AgentCore Gateway =
 
@@ -233,6 +245,13 @@ No. Amazon Bedrock and AWS are trademarks of Amazon.com, Inc. or its affiliates.
 
 == Changelog ==
 
+= 1.3.0 =
+* Rebuilt the built-in WordPress MCP server on JSON-RPC 2.0 over Streamable HTTP, so standard MCP clients can now connect; the previous custom routes could not be used by any MCP client.
+* Added `initialize` with protocol-version negotiation, `tools/list`, `tools/call`, `ping`, batch requests and notification handling.
+* Exposed the controlled site abilities through the MCP server: SEO suggestions, WooCommerce product lookup and draft-only post creation, each capability-checked.
+* Recorded every MCP server tool call in the audit log with metadata only.
+* Kept the legacy discovery and tool routes for existing integrations.
+
 = 1.2.0 =
 * Added streaming Bedrock responses over an authenticated POST request with Server-Sent Events, enabled by default.
 * Added automatic fallback to a buffered request when streaming is unavailable, disabled, or interrupted.
@@ -284,6 +303,9 @@ No. Amazon Bedrock and AWS are trademarks of Amazon.com, Inc. or its affiliates.
 * Initial release.
 
 == Upgrade Notice ==
+
+= 1.3.0 =
+The built-in WordPress MCP endpoint now speaks standard MCP JSON-RPC at /wp-json/ai-chat-bedrock/v1/mcp and works with MCP clients using a WordPress Application Password. Authentication is still required by default. If the endpoint returns 404, save your permalink settings once.
 
 = 1.2.0 =
 Streaming is now the default and requires the PHP cURL extension; sites without it keep using buffered responses. If AWS keys are not configured, the plugin now resolves credentials from server environment variables, an ECS or EKS task role, or the EC2 instance role. Disable IAM role credentials in the settings if the server role must not be used.
