@@ -77,10 +77,75 @@
             $messages.scrollTop($messages.prop('scrollHeight'));
         }
 
+        function timeLabel() {
+            try {
+                return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            } catch (error) {
+                return '';
+            }
+        }
+
+        function copyButton($content) {
+            const label = params.i18n.copy || '';
+            const $button = $('<button>', {
+                type: 'button',
+                'class': 'ai-chat-bedrock-copy',
+                title: label,
+                'aria-label': label
+            }).text(label);
+
+            $button.on('click', function () {
+                const text = String($content.text() || '');
+                const done = function () {
+                    $button.text(params.i18n.copied || label);
+                    window.setTimeout(function () {
+                        $button.text(label);
+                    }, 1600);
+                };
+                const legacyCopy = function () {
+                    const helper = document.createElement('textarea');
+                    helper.value = text;
+                    helper.setAttribute('readonly', 'readonly');
+                    helper.style.position = 'absolute';
+                    helper.style.left = '-9999px';
+                    document.body.appendChild(helper);
+                    helper.select();
+                    let copied = false;
+                    try {
+                        copied = document.execCommand('copy');
+                    } catch (error) {
+                        copied = false;
+                    }
+                    document.body.removeChild(helper);
+                    if (copied) {
+                        done();
+                    }
+                };
+
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    // Fall back when the clipboard is blocked, for example on insecure origins.
+                    navigator.clipboard.writeText(text).then(done, legacyCopy);
+                    return;
+                }
+                legacyCopy();
+            });
+
+            return $button;
+        }
+
         function appendBubble(isUser) {
             const $content = $('<div>', { 'class': 'ai-chat-bedrock-message-content' });
+            const $body = $('<div>', { 'class': 'ai-chat-bedrock-message-body' });
+            const $meta = $('<div>', { 'class': 'ai-chat-bedrock-message-meta' });
             const $message = $('<div>', { 'class': 'ai-chat-bedrock-message ' + (isUser ? 'user-message' : 'ai-message') });
-            $message.append(avatar(isUser), $content);
+
+            $meta.append($('<time>', { 'class': 'ai-chat-bedrock-time' }).text(timeLabel()));
+            if (!isUser) {
+                $meta.append(copyButton($content));
+            }
+
+            $body.append($content, $meta);
+            $message.append(avatar(isUser), $body);
             $messages.find('.ai-chat-bedrock-welcome-message').remove();
             $messages.append($message);
             scrollToBottom();
@@ -131,8 +196,16 @@
             scrollToBottom();
         }
 
-        function showError(message) {
+        function showError(message, retry) {
             const $error = $('<div>', { 'class': 'ai-chat-bedrock-error', role: 'alert' }).text(message);
+            if ('function' === typeof retry && params.i18n.retry) {
+                const $retry = $('<button>', { type: 'button', 'class': 'ai-chat-bedrock-retry' }).text(params.i18n.retry);
+                $retry.on('click', function () {
+                    $error.remove();
+                    retry();
+                });
+                $error.append($retry);
+            }
             $messages.append($error);
             scrollToBottom();
         }
@@ -170,13 +243,19 @@
                     addMessage(response.data.message, false);
                     showUsage(response.usage);
                 } else {
-                    showError(response && response.data && response.data.message ? response.data.message : params.i18n.generic_error);
+                    showError(
+                        response && response.data && response.data.message ? response.data.message : params.i18n.generic_error,
+                        retryWith(message, requestHistory)
+                    );
                 }
             }).fail(function (xhr) {
                 $typing.remove();
                 $messages.find('.ai-chat-bedrock-status').remove();
                 const response = xhr.responseJSON;
-                showError(response && response.data && response.data.message ? response.data.message : params.i18n.generic_error);
+                showError(
+                    response && response.data && response.data.message ? response.data.message : params.i18n.generic_error,
+                    retryWith(message, requestHistory)
+                );
             });
         }
 
@@ -340,6 +419,24 @@
             });
         }
 
+        function retryWith(message, requestHistory) {
+            return function () {
+                if (pending) {
+                    return;
+                }
+                setPending(true);
+                if (streamingAvailable()) {
+                    sendStreaming(message, requestHistory).catch(function (error) {
+                        $messages.find('.ai-chat-bedrock-typing').closest('.ai-chat-bedrock-message').remove();
+                        $messages.find('.ai-chat-bedrock-status').remove();
+                        showError(error && error.message ? error.message : params.i18n.generic_error, retryWith(message, requestHistory));
+                    }).then(finish, finish);
+                    return;
+                }
+                sendBuffered(message, requestHistory).always(finish);
+            };
+        }
+
         function submitMessage(event) {
             if (event) {
                 event.preventDefault();
@@ -365,7 +462,7 @@
                 sendStreaming(message, requestHistory).catch(function (error) {
                     $messages.find('.ai-chat-bedrock-typing').closest('.ai-chat-bedrock-message').remove();
                     $messages.find('.ai-chat-bedrock-status').remove();
-                    showError(error && error.message ? error.message : params.i18n.generic_error);
+                    showError(error && error.message ? error.message : params.i18n.generic_error, retryWith(message, requestHistory));
                 }).then(finish, finish);
                 return;
             }

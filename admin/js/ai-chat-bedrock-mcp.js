@@ -153,3 +153,70 @@
     $('.ai-chat-bedrock-modal-close').on('click', function () { $('.ai-chat-bedrock-modal').hide(); });
     loadServers();
 })(jQuery);
+
+
+/**
+ * Local section navigation for the MCP settings page.
+ *
+ * Sections start hidden through the hidden attribute only when this script runs,
+ * so the page stays fully readable if JavaScript fails.
+ */
+( function () {
+    'use strict';
+
+    document.addEventListener( 'DOMContentLoaded', function () {
+        var nav = document.querySelector( '.aicfab-mcp-nav' );
+        var sections = Array.prototype.slice.call( document.querySelectorAll( '.aicfab-mcp-section' ) );
+
+        if ( ! nav || sections.length < 2 ) {
+            return;
+        }
+
+        var tabs = Array.prototype.slice.call( nav.querySelectorAll( '[data-aicfab-section]' ) );
+
+        function show( id ) {
+            sections.forEach( function ( section ) {
+                if ( section.id === id ) {
+                    section.removeAttribute( 'hidden' );
+                } else {
+                    section.setAttribute( 'hidden', 'hidden' );
+                }
+            } );
+            tabs.forEach( function ( tab ) {
+                var active = tab.getAttribute( 'data-aicfab-section' ) === id;
+                tab.classList.toggle( 'nav-tab-active', active );
+                tab.setAttribute( 'aria-current', active ? 'true' : 'false' );
+            } );
+            try {
+                window.sessionStorage.setItem( 'aicfabMcpSection', id );
+            } catch ( error ) {
+                // Session storage is unavailable; selection simply is not remembered.
+            }
+        }
+
+        tabs.forEach( function ( tab ) {
+            tab.addEventListener( 'click', function ( event ) {
+                event.preventDefault();
+                show( tab.getAttribute( 'data-aicfab-section' ) );
+            } );
+        } );
+
+        var initial = sections[ 0 ].id;
+        var hash = String( window.location.hash || '' ).replace( '#', '' );
+
+        if ( hash && document.getElementById( hash ) && document.getElementById( hash ).classList.contains( 'aicfab-mcp-section' ) ) {
+            initial = hash;
+        } else {
+            try {
+                var stored = window.sessionStorage.getItem( 'aicfabMcpSection' );
+                if ( stored && document.getElementById( stored ) ) {
+                    initial = stored;
+                }
+            } catch ( error ) {
+                // Ignore storage failures.
+            }
+        }
+
+        show( initial );
+    } );
+} )();

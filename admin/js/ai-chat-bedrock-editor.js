@@ -53,6 +53,28 @@
 		}
 	}
 
+	function currentPostId() {
+		try {
+			var store = data.select( 'core/editor' );
+			return store && store.getCurrentPostId ? Number( store.getCurrentPostId() || 0 ) : 0;
+		} catch ( error ) {
+			return 0;
+		}
+	}
+
+	function applyExcerpt( value ) {
+		try {
+			var dispatch = data.dispatch( 'core/editor' );
+			if ( ! dispatch || ! dispatch.editPost ) {
+				return false;
+			}
+			dispatch.editPost( { excerpt: value } );
+			return true;
+		} catch ( error ) {
+			return false;
+		}
+	}
+
 	function AssistantPanel() {
 		var textState = useState( '' );
 		var text = textState[ 0 ];
@@ -81,6 +103,38 @@
 		var usageState = useState( '' );
 		var usage = usageState[ 0 ];
 		var setUsage = usageState[ 1 ];
+
+		var noticeState = useState( '' );
+		var notice = noticeState[ 0 ];
+		var setNotice = noticeState[ 1 ];
+
+		function runExcerpt() {
+			var postId = currentPostId();
+			if ( ! postId ) {
+				setError( labels.error || '' );
+				return;
+			}
+			setBusy( true );
+			setError( '' );
+			setNotice( '' );
+
+			apiFetch( {
+				path: settings.excerptEndpoint,
+				method: 'POST',
+				data: { post: postId, save: false }
+			} ).then( function ( response ) {
+				var value = String( ( response && response.excerpt ) || '' );
+				if ( value && applyExcerpt( value ) ) {
+					setNotice( labels.excerptDone || '' );
+				} else {
+					setError( labels.error || '' );
+				}
+			} ).catch( function ( failure ) {
+				setError( ( failure && failure.message ) || labels.error || '' );
+			} ).finally( function () {
+				setBusy( false );
+			} );
+		}
 
 		var options = Object.keys( actions ).map( function ( key ) {
 			return { label: actions[ key ], value: key };
@@ -173,6 +227,20 @@
 				el( Button, { variant: 'primary', disabled: busy, onClick: run }, busy ? labels.working : labels.title )
 			)
 		);
+
+		if ( settings.excerptEndpoint ) {
+			children.push(
+				el(
+					Button,
+					{ key: 'excerpt', variant: 'secondary', disabled: busy, onClick: runExcerpt },
+					labels.excerpt
+				)
+			);
+		}
+
+		if ( notice ) {
+			children.push( el( Notice, { key: 'notice', status: 'success', isDismissible: false }, notice ) );
+		}
 
 		if ( busy ) {
 			children.push( el( Spinner, { key: 'spinner' } ) );

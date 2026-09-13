@@ -46,6 +46,7 @@ class AI_Chat_Bedrock {
 		require_once $base . 'includes/class-ai-chat-bedrock-conversations.php';
 		require_once $base . 'includes/class-ai-chat-bedrock-editor-assistant.php';
 		require_once $base . 'includes/class-ai-chat-bedrock-content-generator.php';
+		require_once $base . 'includes/class-ai-chat-bedrock-media-assistant.php';
 		require_once $base . 'includes/class-ai-chat-bedrock-stream.php';
 		require_once $base . 'admin/class-ai-chat-bedrock-admin.php';
 		require_once $base . 'public/class-ai-chat-bedrock-public.php';
@@ -76,6 +77,9 @@ class AI_Chat_Bedrock {
 		$this->loader->add_action( 'admin_post_ai_chat_bedrock_save_profile', $admin, 'handle_save_profile' );
 		$this->loader->add_action( 'admin_post_ai_chat_bedrock_delete_profile', $admin, 'handle_delete_profile' );
 		$this->loader->add_action( 'admin_post_ai_chat_bedrock_generate_content', $admin, 'handle_generate_content' );
+		$this->loader->add_action( 'admin_notices', $admin, 'render_setup_notice' );
+		$this->loader->add_filter( 'media_row_actions', $admin, 'add_media_row_action', 10, 2 );
+		$this->loader->add_action( 'admin_post_ai_chat_bedrock_alt_text', $admin, 'handle_alt_text_action' );
 
 		$diagnostics = new AI_Chat_Bedrock_Diagnostics();
 		$this->loader->add_filter( 'site_status_tests', $diagnostics, 'register_site_health_tests' );
@@ -87,7 +91,7 @@ class AI_Chat_Bedrock {
 		$this->loader->add_action( 'wp_enqueue_scripts', $public, 'enqueue_scripts' );
 		$this->loader->add_shortcode( 'ai_chat_bedrock', $public, 'display_chat_interface' );
 		$this->loader->add_action( 'init', $public, 'register_blocks' );
-		$this->loader->add_action( 'wp_footer', $public, 'render_site_wide_popup', 20 );
+		$this->loader->add_action( 'wp_footer', $public, 'render_site_wide_popup', 5 );
 		$this->loader->add_action( 'wp_ajax_ai_chat_bedrock_message', $public, 'handle_chat_message' );
 		$this->loader->add_action( 'wp_ajax_nopriv_ai_chat_bedrock_message', $public, 'handle_chat_message' );
 
@@ -96,6 +100,9 @@ class AI_Chat_Bedrock {
 
 		$assistant = new AI_Chat_Bedrock_Editor_Assistant();
 		$this->loader->add_action( 'rest_api_init', $assistant, 'register_routes' );
+
+		$media = new AI_Chat_Bedrock_Media_Assistant();
+		$this->loader->add_action( 'rest_api_init', $media, 'register_routes' );
 		$this->loader->add_action( 'enqueue_block_editor_assets', $assistant, 'enqueue_editor_assets' );
 	}
 

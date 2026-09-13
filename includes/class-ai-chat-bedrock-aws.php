@@ -288,11 +288,31 @@ class AI_Chat_Bedrock_AWS {
 		}
 
 		if ( false !== strpos( $model_id, 'anthropic.claude' ) ) {
+			$messages_out = $this->normalize_claude_messages( $chat );
+
+			// Optional image input, used by features such as alt text generation.
+			if ( ! empty( $message_data['image'] ) && is_array( $message_data['image'] ) ) {
+				$image = $message_data['image'];
+				$media = isset( $image['media_type'] ) ? (string) $image['media_type'] : '';
+				$data  = isset( $image['data'] ) ? (string) $image['data'] : '';
+				if ( in_array( $media, array( 'image/jpeg', 'image/png', 'image/gif', 'image/webp' ), true ) && '' !== $data ) {
+					$last = count( $messages_out ) - 1;
+					$text = isset( $messages_out[ $last ]['content'] ) ? (string) $messages_out[ $last ]['content'] : '';
+					$messages_out[ $last ]['content'] = array(
+						array(
+							'type'   => 'image',
+							'source' => array( 'type' => 'base64', 'media_type' => $media, 'data' => $data ),
+						),
+						array( 'type' => 'text', 'text' => $text ),
+					);
+				}
+			}
+
 			$payload = array(
 				'anthropic_version' => 'bedrock-2023-05-31',
 				'max_tokens'        => $max_tokens,
 				'temperature'       => $temperature,
-				'messages'          => $this->normalize_claude_messages( $chat ),
+				'messages'          => $messages_out,
 			);
 			if ( '' !== $system ) {
 				$payload['system'] = $system;

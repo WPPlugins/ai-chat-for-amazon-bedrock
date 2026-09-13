@@ -3,7 +3,7 @@ Contributors: glay, glayguo
 Tags: amazon bedrock, claude, chatbot, mcp, mcp-server
 Requires at least: 6.4
 Tested up to: 7.1
-Stable tag: 1.7.0
+Stable tag: 1.8.0
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -132,6 +132,12 @@ A site-wide floating chat can also be enabled in the settings, with its own prof
 = Content generator =
 
 Turn a topic into a draft post from the admin. Choose a tone, an approximate length and an optional language, and add source notes the draft should rely on. Output is always created as a draft, existing posts are never modified, and the model is instructed not to invent statistics, quotes, prices, dates or named sources. Requires the `edit_posts` capability and is rate limited.
+
+= Image alt text and excerpts =
+
+Optional media helpers, disabled by default. The media library gains a **Generate alt text** action that describes an image with a Bedrock vision model and stores the result in the standard WordPress alt text field, which helps both screen reader users and search engines. Existing alt text is never replaced unless you explicitly ask for it, only JPEG, PNG, GIF and WebP files are accepted, and images are downscaled before they are sent.
+
+The block editor sidebar gains **Generate excerpt**, which summarizes the current post and fills the excerpt field so you can review it before saving. Both helpers require the capability to edit the item, are rate limited, and never change post status or content.
 
 = Multiple chats with profiles =
 
@@ -284,11 +290,23 @@ No. Amazon Bedrock and AWS are trademarks of Amazon.com, Inc. or its affiliates.
 
 1. Streaming answer on the front end, grounded in a published post and citing the source, with token counts for the reply.
 2. Dashboard showing the credential source, region and model, streaming state, MCP status, usage today and a quick-start checklist.
-3. Settings for AWS authentication, model selection, streaming, guest access, guardrails, spend limits and answer grounding.
+3. Settings organized into AWS, Model, Chat, Grounding, and Safety and spend tabs, so each area stays short and each tab saves only its own fields.
 4. Diagnostics with a live Amazon Bedrock connectivity test, including round-trip time and tokens used.
-5. MCP screen with server registration, authentication choice, tool policy and the tool-call audit log.
+5. MCP screen split into Servers, AI clients, Tool policy and Activity, here showing server registration and the authentication choice.
+6. Media library action that describes an image with a Bedrock vision model and stores the result as WordPress alt text.
 
 == Changelog ==
+
+= 1.8.0 =
+* Added optional media helpers: a Generate alt text action in the media library that describes images with a Bedrock vision model, and a Generate excerpt button in the block editor sidebar.
+* Existing alt text is preserved unless overwriting is requested, unsupported file types are refused, and images are downscaled before being sent.
+* Split the settings screen into five tabs, which reduced its height from about 3090 to about 970 pixels, and made each tab save only its own fields so other tabs keep their values.
+* Split the MCP screen into Servers, AI clients, Tool policy and Activity sections, which reduced its height from about 2070 to about 1225 pixels; the page stays fully readable without JavaScript.
+* Added Settings and Diagnostics links to the plugin row on the Plugins screen.
+* Added a copy button, a timestamp and a retry action to chat messages.
+* Added an administrator notice when no usable AWS credentials are found, linking to the settings screen.
+* Fixed the floating chat, whose styles and script were queued too late in the footer, leaving the launcher invisible and unable to open.
+* Hardened settings saving so a submission without the tab field list, such as a cached form, no longer resets unrelated settings to their defaults.
 
 = 1.7.0 =
 * Added a floating chat mode for the shortcode and block, plus an optional site-wide floating chat that skips pages already containing a chat.
@@ -376,6 +394,9 @@ No. Amazon Bedrock and AWS are trademarks of Amazon.com, Inc. or its affiliates.
 * Initial release.
 
 == Upgrade Notice ==
+
+= 1.8.0 =
+Fixes the floating chat, which could not open in 1.7.0. Also reorganizes the settings and MCP screens and adds optional alt text and excerpt helpers that stay off until you enable them.
 
 = 1.7.0 =
 Adds an optional floating chat and a content generator that only creates drafts. Existing chats are unchanged, and the site-wide floating chat stays off until you enable it.

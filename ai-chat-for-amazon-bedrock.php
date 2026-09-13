@@ -3,7 +3,7 @@
  * Plugin Name: AI Chat for Amazon Bedrock
  * Plugin URI: https://github.com/noteflow-ai/ai-chat-for-amazon-bedrock
  * Description: Securely integrate Amazon Bedrock models with a streaming WordPress chat interface, IAM role credentials, and a standards-compliant MCP server and client.
- * Version: 1.7.0
+ * Version: 1.8.0
  * Requires at least: 6.4
  * Requires PHP: 7.4
  * Author: Glay
@@ -20,7 +20,7 @@ if ( ! defined( 'WPINC' ) ) {
 	die;
 }
 
-define( 'AI_CHAT_BEDROCK_VERSION', '1.7.0' );
+define( 'AI_CHAT_BEDROCK_VERSION', '1.8.0' );
 define( 'AI_CHAT_BEDROCK_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'AI_CHAT_BEDROCK_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
 
@@ -36,6 +36,15 @@ function aicfab_deactivate_plugin() {
 
 register_activation_hook( __FILE__, 'aicfab_activate_plugin' );
 register_deactivation_hook( __FILE__, 'aicfab_deactivate_plugin' );
+
+function aicfab_action_links( $links ) {
+	$own = array(
+		'<a href="' . esc_url( admin_url( 'admin.php?page=ai-chat-for-amazon-bedrock-settings' ) ) . '">' . esc_html__( 'Settings', 'ai-chat-for-amazon-bedrock' ) . '</a>',
+		'<a href="' . esc_url( admin_url( 'admin.php?page=ai-chat-for-amazon-bedrock-diagnostics' ) ) . '">' . esc_html__( 'Diagnostics', 'ai-chat-for-amazon-bedrock' ) . '</a>',
+	);
+	return array_merge( $own, (array) $links );
+}
+add_filter( 'plugin_action_links_' . plugin_basename( __FILE__ ), 'aicfab_action_links' );
 
 require AI_CHAT_BEDROCK_PLUGIN_DIR . 'includes/class-ai-chat-bedrock.php';
 

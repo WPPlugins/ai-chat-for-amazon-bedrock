@@ -272,3 +272,16 @@
 		font-size: 20px;
 	}
 }
+
+/* MCP settings sections */
+.aicfab-mcp-nav {
+    margin-bottom: 0;
+}
+
+.aicfab-mcp-section {
+    padding-top: 4px;
+}
+
+.aicfab-mcp-section > h2:first-child {
+    margin-top: 16px;
+}

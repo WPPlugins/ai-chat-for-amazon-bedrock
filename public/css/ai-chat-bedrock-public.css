@@ -562,3 +562,83 @@
 		animation: none;
 	}
 }
+
+/* Message meta: timestamp, copy and retry */
+.ai-chat-bedrock-message-body {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+    max-width: 100%;
+}
+
+.ai-chat-bedrock-message-meta {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 11px;
+    line-height: 1.4;
+    color: #6b7280;
+    opacity: 0;
+    transition: opacity 120ms ease-in-out;
+}
+
+.ai-chat-bedrock-message:hover .ai-chat-bedrock-message-meta,
+.ai-chat-bedrock-message:focus-within .ai-chat-bedrock-message-meta {
+    opacity: 1;
+}
+
+.ai-chat-bedrock-message.user-message .ai-chat-bedrock-message-meta {
+    justify-content: flex-end;
+}
+
+.ai-chat-bedrock-container .ai-chat-bedrock-copy,
+.ai-chat-bedrock-container .ai-chat-bedrock-retry {
+    background: none;
+    border: 0;
+    padding: 0;
+    margin: 0;
+    font: inherit;
+    color: #2563eb;
+    cursor: pointer;
+    text-decoration: underline;
+    box-shadow: none;
+    min-height: 0;
+    width: auto;
+}
+
+.ai-chat-bedrock-container .ai-chat-bedrock-retry {
+    margin-left: 10px;
+    color: inherit;
+}
+
+.ai-chat-bedrock-container .ai-chat-bedrock-copy:hover,
+.ai-chat-bedrock-container .ai-chat-bedrock-copy:focus-visible,
+.ai-chat-bedrock-container .ai-chat-bedrock-retry:hover,
+.ai-chat-bedrock-container .ai-chat-bedrock-retry:focus-visible {
+    text-decoration: none;
+    outline: 2px solid #2563eb;
+    outline-offset: 2px;
+}
+
+@media (prefers-color-scheme: dark) {
+    .ai-chat-bedrock-message-meta {
+        color: #9ca3af;
+    }
+
+    .ai-chat-bedrock-container .ai-chat-bedrock-copy {
+        color: #93c5fd;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ai-chat-bedrock-message-meta {
+        transition: none;
+    }
+}
+
+@media (hover: none) {
+    .ai-chat-bedrock-message-meta {
+        opacity: 1;
+    }
+}

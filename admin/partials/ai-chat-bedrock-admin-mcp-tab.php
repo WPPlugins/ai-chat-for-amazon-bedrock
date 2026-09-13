@@ -10,7 +10,14 @@ $mcp_client = class_exists( 'AI_Chat_Bedrock_MCP_Client' ) ? new AI_Chat_Bedrock
 ?>
 <div class="wrap">
 	<h1><?php echo esc_html( get_admin_page_title() ); ?></h1>
+	<h2 class="nav-tab-wrapper aicfab-mcp-nav" role="tablist">
+		<a href="#aicfab-mcp-servers" class="nav-tab nav-tab-active" data-aicfab-section="aicfab-mcp-servers"><?php esc_html_e( 'Servers', 'ai-chat-for-amazon-bedrock' ); ?></a>
+		<a href="#aicfab-mcp-clients" class="nav-tab" data-aicfab-section="aicfab-mcp-clients"><?php esc_html_e( 'AI clients', 'ai-chat-for-amazon-bedrock' ); ?></a>
+		<a href="#aicfab-mcp-policy" class="nav-tab" data-aicfab-section="aicfab-mcp-policy"><?php esc_html_e( 'Tool policy', 'ai-chat-for-amazon-bedrock' ); ?></a>
+		<a href="#aicfab-mcp-log" class="nav-tab" data-aicfab-section="aicfab-mcp-log"><?php esc_html_e( 'Activity', 'ai-chat-for-amazon-bedrock' ); ?></a>
+	</h2>
 	<div class="ai-chat-bedrock-mcp-settings">
+		<div class="aicfab-mcp-section" id="aicfab-mcp-servers">
 		<h2><?php esc_html_e( 'Model Context Protocol (MCP)', 'ai-chat-for-amazon-bedrock' ); ?></h2>
 		<p class="description"><?php esc_html_e( 'External tools can expose data and perform remote actions. Register only servers you operate or trust. Outbound servers must use a public HTTPS URL.', 'ai-chat-for-amazon-bedrock' ); ?></p>
 		<table class="form-table" role="presentation">
@@ -69,6 +76,9 @@ $mcp_client = class_exists( 'AI_Chat_Bedrock_MCP_Client' ) ? new AI_Chat_Bedrock
 			<div class="ai-chat-bedrock-modal-content"><button type="button" class="ai-chat-bedrock-modal-close" aria-label="<?php esc_attr_e( 'Close', 'ai-chat-for-amazon-bedrock' ); ?>">&times;</button><h3 id="aicfab-mcp-tools-title"><?php esc_html_e( 'MCP tools', 'ai-chat-for-amazon-bedrock' ); ?></h3><div id="ai-chat-bedrock-mcp-tools-list"></div></div>
 		</div>
 
+		</div>
+
+		<div class="aicfab-mcp-section" id="aicfab-mcp-clients">
 		<h2><?php esc_html_e( 'Connect AI clients (OAuth)', 'ai-chat-for-amazon-bedrock' ); ?></h2>
 		<p class="description"><?php esc_html_e( 'Let clients such as Claude Desktop connect by pasting the MCP URL, signing in to WordPress and approving. No WordPress password is shared with the client, and access can be revoked here at any time.', 'ai-chat-for-amazon-bedrock' ); ?></p>
 		<?php $oauth = class_exists( 'AI_Chat_Bedrock_OAuth' ) ? new AI_Chat_Bedrock_OAuth() : null; ?>
@@ -137,6 +147,9 @@ $mcp_client = class_exists( 'AI_Chat_Bedrock_MCP_Client' ) ? new AI_Chat_Bedrock
 			</form>
 		<?php endif; ?>
 
+		</div>
+
+		<div class="aicfab-mcp-section" id="aicfab-mcp-policy">
 		<h2><?php esc_html_e( 'Tool policy', 'ai-chat-for-amazon-bedrock' ); ?></h2>
 		<p class="description"><?php esc_html_e( 'Tools that appear to change data are blocked until you allow them here. Read-only tools are allowed by default.', 'ai-chat-for-amazon-bedrock' ); ?></p>
 		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
@@ -216,6 +229,9 @@ $mcp_client = class_exists( 'AI_Chat_Bedrock_MCP_Client' ) ? new AI_Chat_Bedrock
 			<?php submit_button( __( 'Save tool policy', 'ai-chat-for-amazon-bedrock' ) ); ?>
 		</form>
 
+		</div>
+
+		<div class="aicfab-mcp-section" id="aicfab-mcp-log">
 		<h2><?php esc_html_e( 'Recent tool calls', 'ai-chat-for-amazon-bedrock' ); ?></h2>
 		<?php $log = AI_Chat_Bedrock_Tool_Log::recent( 25 ); ?>
 		<?php if ( empty( $log ) ) : ?>
@@ -249,5 +265,6 @@ $mcp_client = class_exists( 'AI_Chat_Bedrock_MCP_Client' ) ? new AI_Chat_Bedrock
 			</table>
 			<p class="description"><?php esc_html_e( 'Parameter values, tool output and chat content are never stored.', 'ai-chat-for-amazon-bedrock' ); ?></p>
 		<?php endif; ?>
+		</div>
 	</div>
 </div>

@@ -20,7 +20,7 @@ class AI_Chat_Bedrock_Public {
 
 	public function enqueue_styles() {
 		wp_register_style( $this->plugin_name, plugin_dir_url( __FILE__ ) . 'css/ai-chat-bedrock-public.css', array(), $this->version );
-		if ( $this->current_page_has_chat() ) {
+		if ( $this->current_page_has_chat() || $this->site_wide_popup_active() ) {
 			wp_enqueue_style( $this->plugin_name );
 		}
 	}
@@ -42,6 +42,9 @@ class AI_Chat_Bedrock_Public {
 				'i18n'              => array(
 					'generic_error' => __( 'The request could not be completed. Please try again.', 'ai-chat-for-amazon-bedrock' ),
 					'clear_confirm' => __( 'Clear this conversation?', 'ai-chat-for-amazon-bedrock' ),
+					'copy'          => __( 'Copy', 'ai-chat-for-amazon-bedrock' ),
+					'copied'        => __( 'Copied', 'ai-chat-for-amazon-bedrock' ),
+					'retry'         => __( 'Try again', 'ai-chat-for-amazon-bedrock' ),
 					'too_long'      => __( 'Your message is too long.', 'ai-chat-for-amazon-bedrock' ),
 					/* translators: %d: number of tools being used. */
 					'using_tools'   => __( 'Using %d tool(s) to gather information…', 'ai-chat-for-amazon-bedrock' ),
@@ -50,7 +53,7 @@ class AI_Chat_Bedrock_Public {
 				),
 			)
 		);
-		if ( $this->current_page_has_chat() ) {
+		if ( $this->current_page_has_chat() || $this->site_wide_popup_active() ) {
 			wp_enqueue_script( $this->plugin_name );
 		}
 	}
@@ -174,26 +177,42 @@ class AI_Chat_Bedrock_Public {
 	}
 
 	/**
-	 * Render a site-wide floating chat when the option is enabled.
+	 * Whether the site-wide floating chat should render on this request.
+	 *
+	 * @return bool
 	 */
-	public function render_site_wide_popup() {
+	private function site_wide_popup_active() {
+		if ( is_admin() ) {
+			return false;
+		}
+
 		$options = get_option( 'ai_chat_bedrock_settings', array() );
 		$options = is_array( $options ) ? $options : array();
-		if ( empty( $options['popup_site_wide'] ) || is_admin() ) {
-			return;
+		if ( empty( $options['popup_site_wide'] ) ) {
+			return false;
 		}
-		if ( $this->current_page_has_chat() ) {
+		return ! $this->current_page_has_chat();
+	}
+
+	/**
+	 * Render a site-wide floating chat when the option is enabled.
+	 *
+	 * Assets are enqueued during wp_enqueue_scripts so they are printed before this
+	 * markup reaches the footer.
+	 */
+	public function render_site_wide_popup() {
+		if ( ! $this->site_wide_popup_active() ) {
 			return;
 		}
 
+		$options = get_option( 'ai_chat_bedrock_settings', array() );
+		$options = is_array( $options ) ? $options : array();
 		$profile = isset( $options['popup_profile'] ) ? AI_Chat_Bedrock_Profiles::sanitize_key( $options['popup_profile'] ) : '';
 		$atts    = array( 'mode' => 'popup', 'height' => '460px', 'width' => '360px' );
 		if ( '' !== $profile ) {
 			$atts['profile'] = $profile;
 		}
 
-		wp_enqueue_style( $this->plugin_name );
-		wp_enqueue_script( $this->plugin_name );
 		echo $this->display_chat_interface( $atts ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 	}
 

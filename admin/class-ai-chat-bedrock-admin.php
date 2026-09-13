@@ -10,6 +10,13 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 class AI_Chat_Bedrock_Admin {
+	/**
+	 * Field identifiers grouped by settings tab page.
+	 *
+	 * @var array
+	 */
+	private static $tab_fields = array();
+
 	private $plugin_name;
 	private $version;
 
@@ -96,6 +103,83 @@ class AI_Chat_Bedrock_Admin {
 
 	public function display_plugin_admin_diagnostics_page() {
 		include plugin_dir_path( __FILE__ ) . 'partials/ai-chat-bedrock-admin-diagnostics.php';
+	}
+
+	/**
+	 * Offer alt text generation from the media library list view.
+	 *
+	 * @param array   $actions Existing actions.
+	 * @param WP_Post $post    Attachment.
+	 * @return array
+	 */
+	public function add_media_row_action( $actions, $post ) {
+		if ( ! AI_Chat_Bedrock_Media_Assistant::enabled() || ! $post instanceof WP_Post ) {
+			return $actions;
+		}
+		if ( ! current_user_can( 'edit_post', $post->ID ) ) {
+			return $actions;
+		}
+		if ( ! in_array( (string) get_post_mime_type( $post ), AI_Chat_Bedrock_Media_Assistant::supported_types(), true ) ) {
+			return $actions;
+		}
+
+		$url = wp_nonce_url(
+			add_query_arg(
+				array( 'action' => 'ai_chat_bedrock_alt_text', 'attachment' => $post->ID ),
+				admin_url( 'admin-post.php' )
+			),
+			'ai_chat_bedrock_alt_text_' . $post->ID
+		);
+		$actions['aicfab_alt_text'] = '<a href="' . esc_url( $url ) . '">' . esc_html__( 'Generate alt text', 'ai-chat-for-amazon-bedrock' ) . '</a>';
+		return $actions;
+	}
+
+	/**
+	 * Generate and store alt text for one attachment.
+	 */
+	public function handle_alt_text_action() {
+		$attachment = isset( $_GET['attachment'] ) ? absint( wp_unslash( $_GET['attachment'] ) ) : 0;
+		check_admin_referer( 'ai_chat_bedrock_alt_text_' . $attachment );
+
+		if ( ! current_user_can( 'edit_post', $attachment ) ) {
+			wp_die( esc_html__( 'Permission denied.', 'ai-chat-for-amazon-bedrock' ), '', array( 'response' => 403 ) );
+		}
+
+		$media  = new AI_Chat_Bedrock_Media_Assistant();
+		$result = $media->generate_alt_text( $attachment, false );
+		$state  = is_wp_error( $result ) ? $result->get_error_code() : ( ! empty( $result['skipped'] ) ? 'skipped' : 'saved' );
+
+		wp_safe_redirect( add_query_arg( 'aicfab-alt', $state, admin_url( 'upload.php' ) ) );
+		exit;
+	}
+
+	/**
+	 * Nudge administrators when Bedrock is not usable yet.
+	 */
+	public function render_setup_notice() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+		if ( $screen && false !== strpos( (string) $screen->id, $this->plugin_name ) ) {
+			return;
+		}
+		if ( get_user_meta( get_current_user_id(), 'aicfab_dismissed_setup_notice', true ) ) {
+			return;
+		}
+
+		$status = AI_Chat_Bedrock_AWS_Credentials::describe();
+		if ( ! empty( $status['configured'] ) ) {
+			return;
+		}
+
+		printf(
+			'<div class="notice notice-warning"><p><strong>%1$s</strong> %2$s <a href="%3$s">%4$s</a></p></div>',
+			esc_html__( 'AI Chat for Amazon Bedrock:', 'ai-chat-for-amazon-bedrock' ),
+			esc_html__( 'no usable AWS credentials were found, so the chat cannot answer yet.', 'ai-chat-for-amazon-bedrock' ),
+			esc_url( admin_url( 'admin.php?page=' . $this->plugin_name . '-settings' ) ),
+			esc_html__( 'Finish setup', 'ai-chat-for-amazon-bedrock' )
+		);
 	}
 
 	/**
@@ -218,24 +302,24 @@ class AI_Chat_Bedrock_Admin {
 
 	public function register_settings() {
 		register_setting( 'ai_chat_bedrock_settings', 'ai_chat_bedrock_settings', array( 'type' => 'array', 'sanitize_callback' => array( $this, 'validate_settings' ), 'default' => array() ) );
-		add_settings_section( 'aicfab_aws', __( 'AWS authentication', 'ai-chat-for-amazon-bedrock' ), array( $this, 'aws_settings_section_callback' ), 'ai_chat_bedrock_settings' );
+		add_settings_section( 'aicfab_aws', __( 'AWS authentication', 'ai-chat-for-amazon-bedrock' ), array( $this, 'aws_settings_section_callback' ), 'aicfab_tab_aws' );
 		$this->field( 'aws_region', __( 'AWS Region', 'ai-chat-for-amazon-bedrock' ), 'aws_region_render', 'aicfab_aws' );
 		$this->field( 'aws_access_key', __( 'AWS Access Key ID', 'ai-chat-for-amazon-bedrock' ), 'aws_access_key_render', 'aicfab_aws' );
 		$this->field( 'aws_secret_key', __( 'AWS Secret Access Key', 'ai-chat-for-amazon-bedrock' ), 'aws_secret_key_render', 'aicfab_aws' );
 		$this->field( 'aws_session_token', __( 'AWS Session Token', 'ai-chat-for-amazon-bedrock' ), 'aws_session_token_render', 'aicfab_aws' );
 		$this->field( 'aws_use_role_credentials', __( 'IAM role credentials', 'ai-chat-for-amazon-bedrock' ), 'aws_use_role_credentials_render', 'aicfab_aws' );
 
-		add_settings_section( 'aicfab_model', __( 'Model', 'ai-chat-for-amazon-bedrock' ), '__return_false', 'ai_chat_bedrock_settings' );
+		add_settings_section( 'aicfab_model', __( 'Model', 'ai-chat-for-amazon-bedrock' ), '__return_false', 'aicfab_tab_model' );
 		$this->field( 'model_id', __( 'Model', 'ai-chat-for-amazon-bedrock' ), 'model_id_render', 'aicfab_model' );
 		$this->field( 'max_tokens', __( 'Maximum output tokens', 'ai-chat-for-amazon-bedrock' ), 'max_tokens_render', 'aicfab_model' );
 		$this->field( 'temperature', __( 'Temperature', 'ai-chat-for-amazon-bedrock' ), 'temperature_render', 'aicfab_model' );
 
-		add_settings_section( 'aicfab_governance', __( 'Safety and spend controls', 'ai-chat-for-amazon-bedrock' ), array( $this, 'governance_section_callback' ), 'ai_chat_bedrock_settings' );
+		add_settings_section( 'aicfab_governance', __( 'Safety and spend controls', 'ai-chat-for-amazon-bedrock' ), array( $this, 'governance_section_callback' ), 'aicfab_tab_governance' );
 		$this->field( 'guardrail_id', __( 'Guardrail identifier', 'ai-chat-for-amazon-bedrock' ), 'guardrail_id_render', 'aicfab_governance' );
 		$this->field( 'guardrail_version', __( 'Guardrail version', 'ai-chat-for-amazon-bedrock' ), 'guardrail_version_render', 'aicfab_governance' );
 		$this->field( 'daily_request_limit', __( 'Daily request limit', 'ai-chat-for-amazon-bedrock' ), 'daily_request_limit_render', 'aicfab_governance' );
 
-		add_settings_section( 'aicfab_knowledge', __( 'Answer grounding', 'ai-chat-for-amazon-bedrock' ), array( $this, 'knowledge_section_callback' ), 'ai_chat_bedrock_settings' );
+		add_settings_section( 'aicfab_knowledge', __( 'Answer grounding', 'ai-chat-for-amazon-bedrock' ), array( $this, 'knowledge_section_callback' ), 'aicfab_tab_knowledge' );
 		$this->field( 'enable_site_context', __( 'Use site content', 'ai-chat-for-amazon-bedrock' ), 'enable_site_context_render', 'aicfab_knowledge' );
 		$this->field( 'context_results', __( 'Passages per answer', 'ai-chat-for-amazon-bedrock' ), 'context_results_render', 'aicfab_knowledge' );
 		$this->field( 'knowledge_base_id', __( 'Bedrock knowledge base ID', 'ai-chat-for-amazon-bedrock' ), 'knowledge_base_id_render', 'aicfab_knowledge' );
@@ -243,8 +327,9 @@ class AI_Chat_Bedrock_Admin {
 		$this->field( 'site_abilities', __( 'Site content abilities', 'ai-chat-for-amazon-bedrock' ), 'site_abilities_render', 'aicfab_knowledge' );
 		$this->field( 'editor_assistant', __( 'Editor assistant', 'ai-chat-for-amazon-bedrock' ), 'editor_assistant_render', 'aicfab_knowledge' );
 		$this->field( 'log_conversations', __( 'Conversation log', 'ai-chat-for-amazon-bedrock' ), 'log_conversations_render', 'aicfab_knowledge' );
+		$this->field( 'media_assistant', __( 'Media helpers', 'ai-chat-for-amazon-bedrock' ), 'media_assistant_render', 'aicfab_knowledge' );
 
-		add_settings_section( 'aicfab_chat', __( 'Chat security and presentation', 'ai-chat-for-amazon-bedrock' ), '__return_false', 'ai_chat_bedrock_settings' );
+		add_settings_section( 'aicfab_chat', __( 'Chat security and presentation', 'ai-chat-for-amazon-bedrock' ), '__return_false', 'aicfab_tab_chat' );
 		$this->field( 'system_prompt', __( 'System prompt', 'ai-chat-for-amazon-bedrock' ), 'system_prompt_render', 'aicfab_chat' );
 		$this->field( 'chat_title', __( 'Chat title', 'ai-chat-for-amazon-bedrock' ), 'chat_title_render', 'aicfab_chat' );
 		$this->field( 'welcome_message', __( 'Welcome message', 'ai-chat-for-amazon-bedrock' ), 'welcome_message_render', 'aicfab_chat' );
@@ -392,6 +477,11 @@ class AI_Chat_Bedrock_Admin {
 		echo '<label>' . esc_html__( 'Keep for', 'ai-chat-for-amazon-bedrock' ) . ' <input type="number" name="ai_chat_bedrock_settings[log_retention_days]" value="' . esc_attr( $retention ) . '" min="1" max="' . esc_attr( AI_Chat_Bedrock_Conversations::MAX_DAYS ) . '" style="width:80px"> ' . esc_html__( 'days', 'ai-chat-for-amazon-bedrock' ) . '</label>';
 		echo '<p class="description">' . esc_html__( 'Disabled by default. When enabled, chat content is stored in the database, capped at 200 recent entries, and visible to administrators. Disclose this to your visitors.', 'ai-chat-for-amazon-bedrock' ) . '</p>';
 	}
+	public function media_assistant_render() {
+		$checked = ! empty( $this->option( 'media_assistant', false ) );
+		echo '<label><input type="checkbox" name="ai_chat_bedrock_settings[media_assistant]" value="1" ' . checked( $checked, true, false ) . '> ' . esc_html__( 'Generate image alt text and post excerpts', 'ai-chat-for-amazon-bedrock' ) . '</label>';
+		echo '<p class="description">' . esc_html__( 'Adds a Generate alt text action to the media library and an excerpt helper for posts. Alt text needs a model that accepts images, such as Claude. Existing alt text is never replaced unless you ask.', 'ai-chat-for-amazon-bedrock' ) . '</p>';
+	}
 	public function model_id_render() {
 		$options = AI_Chat_Bedrock_Models::options();
 		$this->select( 'model_id', $options, AI_Chat_Bedrock_Models::DEFAULT_MODEL );
@@ -444,7 +534,13 @@ class AI_Chat_Bedrock_Admin {
 	public function validate_settings( $input ) {
 		$input   = is_array( $input ) ? $input : array();
 		$current = get_option( 'ai_chat_bedrock_settings', array() );
+		$current = is_array( $current ) ? $current : array();
 		$output  = array();
+
+		// A tab only submits its own fields, so remember which keys it owns.
+		$submitted = isset( $input['_aicfab_fields'] ) ? (array) $input['_aicfab_fields'] : array();
+		$submitted = array_filter( array_map( 'sanitize_key', $submitted ) );
+		unset( $input['_aicfab_fields'] );
 		$regions = AI_Chat_Bedrock_Models::regions();
 		$region  = isset( $input['aws_region'] ) ? sanitize_key( $input['aws_region'] ) : 'us-east-1';
 		$model   = isset( $input['model_id'] ) ? sanitize_text_field( $input['model_id'] ) : AI_Chat_Bedrock_Models::DEFAULT_MODEL;
@@ -502,6 +598,7 @@ class AI_Chat_Bedrock_Admin {
 		$output['site_abilities']     = ! empty( $input['site_abilities'] );
 		$output['editor_assistant']   = ! empty( $input['editor_assistant'] );
 		$output['log_conversations']  = ! empty( $input['log_conversations'] );
+		$output['media_assistant']    = ! empty( $input['media_assistant'] );
 		$retention_days               = isset( $input['log_retention_days'] ) ? absint( $input['log_retention_days'] ) : AI_Chat_Bedrock_Conversations::DEFAULT_DAYS;
 		$output['log_retention_days'] = max( 1, min( AI_Chat_Bedrock_Conversations::MAX_DAYS, $retention_days ) );
 		update_option( AI_Chat_Bedrock_Conversations::OPTION_ENABLED, $output['log_conversations'], false );
@@ -519,6 +616,33 @@ class AI_Chat_Bedrock_Admin {
 		if ( class_exists( 'AI_Chat_Bedrock_AWS_Credentials' ) ) {
 			AI_Chat_Bedrock_AWS_Credentials::flush_cache();
 		}
+
+		/*
+		 * Preserve settings owned by tabs that were not part of this submission.
+		 *
+		 * If the field list is missing, for example because a cached form was submitted,
+		 * fall back to the keys that were actually posted. Losing unrelated settings is
+		 * worse than ignoring a cleared checkbox in that rare case.
+		 */
+		if ( empty( $submitted ) && ! empty( $current ) ) {
+			$submitted = array_filter( array_map( 'sanitize_key', array_keys( $input ) ) );
+		}
+
+		if ( ! empty( $submitted ) ) {
+			$merged = $current;
+			foreach ( $submitted as $key ) {
+				if ( array_key_exists( $key, $output ) ) {
+					$merged[ $key ] = $output[ $key ];
+				}
+			}
+			foreach ( array( 'aws_access_key', 'aws_secret_key', 'aws_session_token', 'enable_streaming', 'log_retention_days', 'popup_profile', 'guardrail_version' ) as $paired ) {
+				if ( in_array( $paired, $submitted, true ) && array_key_exists( $paired, $output ) ) {
+					$merged[ $paired ] = $output[ $paired ];
+				}
+			}
+			$output = $merged;
+		}
+
 		return $output;
 	}
 
@@ -526,7 +650,41 @@ class AI_Chat_Bedrock_Admin {
 		return false !== strpos( (string) $hook_suffix, $this->plugin_name );
 	}
 	private function field( $id, $title, $callback, $section ) {
-		add_settings_field( $id, $title, array( $this, $callback ), 'ai_chat_bedrock_settings', $section );
+		$pages = array(
+			'aicfab_aws'        => 'aicfab_tab_aws',
+			'aicfab_model'      => 'aicfab_tab_model',
+			'aicfab_governance' => 'aicfab_tab_governance',
+			'aicfab_knowledge'  => 'aicfab_tab_knowledge',
+			'aicfab_chat'       => 'aicfab_tab_chat',
+		);
+		$page = isset( $pages[ $section ] ) ? $pages[ $section ] : 'aicfab_tab_chat';
+		add_settings_field( $id, $title, array( $this, $callback ), $page, $section );
+		self::$tab_fields[ $page ][] = $id;
+	}
+
+	/**
+	 * Settings tabs and the fields each one owns.
+	 *
+	 * @return array
+	 */
+	public static function tabs() {
+		return array(
+			'aws'        => array( 'page' => 'aicfab_tab_aws', 'label' => __( 'AWS', 'ai-chat-for-amazon-bedrock' ) ),
+			'model'      => array( 'page' => 'aicfab_tab_model', 'label' => __( 'Model', 'ai-chat-for-amazon-bedrock' ) ),
+			'chat'       => array( 'page' => 'aicfab_tab_chat', 'label' => __( 'Chat', 'ai-chat-for-amazon-bedrock' ) ),
+			'knowledge'  => array( 'page' => 'aicfab_tab_knowledge', 'label' => __( 'Grounding', 'ai-chat-for-amazon-bedrock' ) ),
+			'governance' => array( 'page' => 'aicfab_tab_governance', 'label' => __( 'Safety and spend', 'ai-chat-for-amazon-bedrock' ) ),
+		);
+	}
+
+	/**
+	 * Field identifiers registered for one tab page.
+	 *
+	 * @param string $page Tab page slug.
+	 * @return array
+	 */
+	public static function fields_for_page( $page ) {
+		return isset( self::$tab_fields[ $page ] ) ? self::$tab_fields[ $page ] : array();
 	}
 	private function option( $key, $default = '' ) {
 		$options = get_option( 'ai_chat_bedrock_settings', array() );
