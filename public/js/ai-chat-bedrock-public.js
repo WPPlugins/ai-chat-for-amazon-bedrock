@@ -35,6 +35,32 @@
         );
     }
 
+    $('.ai-chat-bedrock-popup').each(function () {
+        const $popup = $(this);
+        const $launcher = $popup.find('.ai-chat-bedrock-launcher');
+        const $panel = $popup.find('.ai-chat-bedrock-popup-panel');
+
+        function setOpen(open) {
+            $popup.attr('data-state', open ? 'open' : 'closed');
+            $launcher.attr('aria-expanded', open ? 'true' : 'false');
+            $panel.prop('hidden', !open);
+            if (open) {
+                $panel.find('.ai-chat-bedrock-textarea').trigger('focus');
+            }
+        }
+
+        $launcher.on('click', function () {
+            setOpen('open' !== $popup.attr('data-state'));
+        });
+
+        $(document).on('keydown', function (event) {
+            if ('Escape' === event.key && 'open' === $popup.attr('data-state')) {
+                setOpen(false);
+                $launcher.trigger('focus');
+            }
+        });
+    });
+
     $('.ai-chat-bedrock-container').each(function () {
         const $container = $(this);
         const $messages = $container.find('.ai-chat-bedrock-messages');

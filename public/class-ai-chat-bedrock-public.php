@@ -84,7 +84,7 @@ class AI_Chat_Bedrock_Public {
 		$attributes = is_array( $attributes ) ? $attributes : array();
 		$atts       = array();
 
-		foreach ( array( 'profile', 'title', 'placeholder', 'width', 'height' ) as $key ) {
+		foreach ( array( 'profile', 'mode', 'launcher', 'title', 'placeholder', 'width', 'height' ) as $key ) {
 			if ( isset( $attributes[ $key ] ) && '' !== trim( (string) $attributes[ $key ] ) ) {
 				$atts[ $key ] = sanitize_text_field( (string) $attributes[ $key ] );
 			}
@@ -104,6 +104,8 @@ class AI_Chat_Bedrock_Public {
 		$atts      = shortcode_atts(
 			array(
 				'profile'     => $profile,
+				'mode'        => 'inline',
+				'launcher'    => __( 'Chat', 'ai-chat-for-amazon-bedrock' ),
 				'title'       => isset( $options['chat_title'] ) ? $options['chat_title'] : __( 'Chat with AI', 'ai-chat-for-amazon-bedrock' ),
 				'placeholder' => __( 'Type your message here…', 'ai-chat-for-amazon-bedrock' ),
 				'button_text' => __( 'Send', 'ai-chat-for-amazon-bedrock' ),
@@ -116,7 +118,9 @@ class AI_Chat_Bedrock_Public {
 		);
 		$atts['width']   = $this->sanitize_dimension( $atts['width'], '100%' );
 		$atts['height']  = $this->sanitize_dimension( $atts['height'], '500px' );
-		$atts['profile'] = AI_Chat_Bedrock_Profiles::sanitize_key( isset( $atts['profile'] ) ? $atts['profile'] : '' );
+		$atts['profile']  = AI_Chat_Bedrock_Profiles::sanitize_key( isset( $atts['profile'] ) ? $atts['profile'] : '' );
+		$atts['mode']     = in_array( isset( $atts['mode'] ) ? $atts['mode'] : 'inline', array( 'inline', 'popup' ), true ) ? $atts['mode'] : 'inline';
+		$atts['launcher'] = sanitize_text_field( isset( $atts['launcher'] ) ? $atts['launcher'] : __( 'Chat', 'ai-chat-for-amazon-bedrock' ) );
 
 		ob_start();
 		include plugin_dir_path( __FILE__ ) . 'partials/ai-chat-bedrock-public-display.php';
@@ -167,6 +171,30 @@ class AI_Chat_Bedrock_Public {
 		}
 
 		wp_send_json( $response );
+	}
+
+	/**
+	 * Render a site-wide floating chat when the option is enabled.
+	 */
+	public function render_site_wide_popup() {
+		$options = get_option( 'ai_chat_bedrock_settings', array() );
+		$options = is_array( $options ) ? $options : array();
+		if ( empty( $options['popup_site_wide'] ) || is_admin() ) {
+			return;
+		}
+		if ( $this->current_page_has_chat() ) {
+			return;
+		}
+
+		$profile = isset( $options['popup_profile'] ) ? AI_Chat_Bedrock_Profiles::sanitize_key( $options['popup_profile'] ) : '';
+		$atts    = array( 'mode' => 'popup', 'height' => '460px', 'width' => '360px' );
+		if ( '' !== $profile ) {
+			$atts['profile'] = $profile;
+		}
+
+		wp_enqueue_style( $this->plugin_name );
+		wp_enqueue_script( $this->plugin_name );
+		echo $this->display_chat_interface( $atts ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 	}
 
 	private function current_page_has_chat() {

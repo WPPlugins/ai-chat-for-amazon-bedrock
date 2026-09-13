@@ -3,7 +3,7 @@ Contributors: glay, glayguo
 Tags: amazon bedrock, claude, chatbot, mcp, mcp-server
 Requires at least: 6.4
 Tested up to: 7.1
-Stable tag: 1.6.0
+Stable tag: 1.7.0
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -120,6 +120,18 @@ Tool use is governed by a policy layer:
 * Every call is recorded in an audit log with the tool, round, outcome, duration and parameter key names. Parameter values, tool output and chat content are never stored.
 
 The built-in WordPress MCP routes are read-only and return published, non-sensitive content only.
+
+= Floating chat =
+
+Any chat can render as a floating button instead of an inline panel:
+
+`[ai_chat_bedrock mode="popup" launcher="Ask us" profile="support"]`
+
+A site-wide floating chat can also be enabled in the settings, with its own profile. Pages that already contain the chat block or shortcode are left unchanged, so the chat is never duplicated. The launcher is keyboard accessible, closes with Escape and adapts to small screens.
+
+= Content generator =
+
+Turn a topic into a draft post from the admin. Choose a tone, an approximate length and an optional language, and add source notes the draft should rely on. Output is always created as a draft, existing posts are never modified, and the model is instructed not to invent statistics, quotes, prices, dates or named sources. Requires the `edit_posts` capability and is rate limited.
 
 = Multiple chats with profiles =
 
@@ -278,6 +290,12 @@ No. Amazon Bedrock and AWS are trademarks of Amazon.com, Inc. or its affiliates.
 
 == Changelog ==
 
+= 1.7.0 =
+* Added a floating chat mode for the shortcode and block, plus an optional site-wide floating chat that skips pages already containing a chat.
+* Added a content generator that turns a topic into a draft post with a chosen tone, length, language and optional source notes.
+* Converted generated markdown into paragraph, heading and list blocks, with headings escaped and bodies capped.
+* Rebuilt the translation template, which had been left at the 1.1.0 string set; it now covers all 514 translatable strings with file references and translator comments.
+
 = 1.6.0 =
 * Added named chat profiles so one site can run several chats with their own model, prompt, presentation, guest access, grounding and limits.
 * Added a Chat Profiles admin screen with per-profile shortcodes, and a profile attribute for the chat block and shortcode.
@@ -358,6 +376,9 @@ No. Amazon Bedrock and AWS are trademarks of Amazon.com, Inc. or its affiliates.
 * Initial release.
 
 == Upgrade Notice ==
+
+= 1.7.0 =
+Adds an optional floating chat and a content generator that only creates drafts. Existing chats are unchanged, and the site-wide floating chat stays off until you enable it.
 
 = 1.6.0 =
 Adds optional chat profiles. Existing chats keep using the main settings, and no profile exists until you create one.

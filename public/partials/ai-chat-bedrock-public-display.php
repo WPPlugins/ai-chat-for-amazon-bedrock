@@ -7,8 +7,19 @@ $profile         = isset( $atts['profile'] ) ? AI_Chat_Bedrock_Profiles::sanitiz
 $options         = AI_Chat_Bedrock_Profiles::resolve( $profile );
 $welcome_message = isset( $options['welcome_message'] ) ? $options['welcome_message'] : __( 'Hello! How can I help you today?', 'ai-chat-for-amazon-bedrock' );
 $message_id      = wp_unique_id( 'aicfab-message-' );
+$mode            = isset( $atts['mode'] ) && 'popup' === $atts['mode'] ? 'popup' : 'inline';
+$panel_id        = wp_unique_id( 'aicfab-panel-' );
+$launcher        = isset( $atts['launcher'] ) ? $atts['launcher'] : __( 'Chat', 'ai-chat-for-amazon-bedrock' );
 ?>
-<div class="ai-chat-bedrock-container" data-profile="<?php echo esc_attr( $profile ); ?>" style="width: <?php echo esc_attr( $atts['width'] ); ?>;">
+<?php if ( 'popup' === $mode ) : ?>
+<div class="ai-chat-bedrock-popup" data-state="closed">
+	<button type="button" class="ai-chat-bedrock-launcher" aria-expanded="false" aria-controls="<?php echo esc_attr( $panel_id ); ?>">
+		<span class="ai-chat-bedrock-launcher-icon" aria-hidden="true"></span>
+		<span class="ai-chat-bedrock-launcher-label"><?php echo esc_html( $launcher ); ?></span>
+	</button>
+	<div class="ai-chat-bedrock-popup-panel" id="<?php echo esc_attr( $panel_id ); ?>" hidden>
+<?php endif; ?>
+<div class="ai-chat-bedrock-container<?php echo 'popup' === $mode ? ' is-popup' : ''; ?>" data-profile="<?php echo esc_attr( $profile ); ?>" style="width: <?php echo esc_attr( $atts['width'] ); ?>;">
 	<div class="ai-chat-bedrock-header"><h3><?php echo esc_html( $atts['title'] ); ?></h3></div>
 	<div class="ai-chat-bedrock-messages" style="height: <?php echo esc_attr( $atts['height'] ); ?>;" aria-live="polite" aria-atomic="false">
 		<div class="ai-chat-bedrock-welcome-message">
@@ -33,3 +44,7 @@ $message_id      = wp_unique_id( 'aicfab-message-' );
 		<small class="ai-chat-bedrock-usage" aria-live="polite"></small>
 	</div>
 </div>
+<?php if ( 'popup' === $mode ) : ?>
+	</div>
+</div>
+<?php endif; ?>
