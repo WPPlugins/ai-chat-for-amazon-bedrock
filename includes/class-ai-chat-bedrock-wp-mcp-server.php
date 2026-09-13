@@ -1,462 +1,155 @@
 <?php
 /**
- * WordPress MCP Server functionality.
+ * Read-only WordPress MCP server.
  *
- * @link       https://github.com/noteflow-ai
- * @since      1.0.7
- *
- * @package    AI_Chat_Bedrock
- * @subpackage AI_Chat_Bedrock/includes
+ * @package AI_Chat_Bedrock
  */
 
-/**
- * WordPress MCP Server class.
- *
- * This class implements a local MCP server that provides tools to query WordPress content.
- *
- * @since      1.0.7
- * @package    AI_Chat_Bedrock
- * @subpackage AI_Chat_Bedrock/includes
- * @author     Glay <https://github.com/noteflow-ai>
- */
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
 class AI_Chat_Bedrock_WP_MCP_Server {
+	private $tools = array();
 
-    /**
-     * The available tools.
-     *
-     * @since    1.0.7
-     * @access   private
-     * @var      array    $tools    The available tools.
-     */
-    private $tools;
+	public function __construct() {
+		$this->init_tools();
+		add_action( 'rest_api_init', array( $this, 'register_routes' ) );
+	}
 
-    /**
-     * Initialize the class and set its properties.
-     *
-     * @since    1.0.7
-     */
-    public function __construct() {
-        $this->init_tools();
-        $this->register_routes();
-    }
+	private function init_tools() {
+		$this->tools = array(
+			'search_posts'  => $this->tool( 'search_posts', 'Search published WordPress posts.', array( 'query' => 'string', 'category' => 'string', 'tag' => 'string', 'author' => 'string', 'limit' => 'integer' ) ),
+			'get_post'      => $this->tool( 'get_post', 'Get a published WordPress post by ID or slug.', array( 'id' => 'integer', 'slug' => 'string' ) ),
+			'get_categories'=> $this->tool( 'get_categories', 'List WordPress categories.', array( 'hide_empty' => 'boolean', 'limit' => 'integer' ) ),
+			'get_tags'      => $this->tool( 'get_tags', 'List WordPress tags.', array( 'hide_empty' => 'boolean', 'limit' => 'integer' ) ),
+			'get_site_info' => $this->tool( 'get_site_info', 'Get public WordPress site information.', array() ),
+		);
+	}
 
-    /**
-     * Initialize the available tools.
-     *
-     * @since    1.0.7
-     * @access   private
-     */
-    private function init_tools() {
-        $this->tools = array(
-            'search_posts' => array(
-                'name' => 'search_posts',
-                'description' => 'Search WordPress posts by keyword, category, tag, or author.',
-                'parameters' => array(
-                    'type' => 'object',
-                    'properties' => array(
-                        'query' => array(
-                            'type' => 'string',
-                            'description' => 'Search query keyword.',
-                        ),
-                        'category' => array(
-                            'type' => 'string',
-                            'description' => 'Category name or ID.',
-                        ),
-                        'tag' => array(
-                            'type' => 'string',
-                            'description' => 'Tag name or ID.',
-                        ),
-                        'author' => array(
-                            'type' => 'string',
-                            'description' => 'Author name or ID.',
-                        ),
-                        'limit' => array(
-                            'type' => 'integer',
-                            'description' => 'Maximum number of posts to return.',
-                        ),
-                    ),
-                    'required' => array(),
-                ),
-            ),
-            'get_post' => array(
-                'name' => 'get_post',
-                'description' => 'Get a specific WordPress post by ID or slug.',
-                'parameters' => array(
-                    'type' => 'object',
-                    'properties' => array(
-                        'id' => array(
-                            'type' => 'integer',
-                            'description' => 'Post ID.',
-                        ),
-                        'slug' => array(
-                            'type' => 'string',
-                            'description' => 'Post slug.',
-                        ),
-                    ),
-                    'required' => array(),
-                ),
-            ),
-            'get_categories' => array(
-                'name' => 'get_categories',
-                'description' => 'Get WordPress categories.',
-                'parameters' => array(
-                    'type' => 'object',
-                    'properties' => array(
-                        'hide_empty' => array(
-                            'type' => 'boolean',
-                            'description' => 'Whether to hide empty categories.',
-                        ),
-                        'limit' => array(
-                            'type' => 'integer',
-                            'description' => 'Maximum number of categories to return.',
-                        ),
-                    ),
-                    'required' => array(),
-                ),
-            ),
-            'get_tags' => array(
-                'name' => 'get_tags',
-                'description' => 'Get WordPress tags.',
-                'parameters' => array(
-                    'type' => 'object',
-                    'properties' => array(
-                        'hide_empty' => array(
-                            'type' => 'boolean',
-                            'description' => 'Whether to hide empty tags.',
-                        ),
-                        'limit' => array(
-                            'type' => 'integer',
-                            'description' => 'Maximum number of tags to return.',
-                        ),
-                    ),
-                    'required' => array(),
-                ),
-            ),
-            'get_site_info' => array(
-                'name' => 'get_site_info',
-                'description' => 'Get WordPress site information.',
-                'parameters' => array(
-                    'type' => 'object',
-                    'properties' => array(),
-                    'required' => array(),
-                ),
-            ),
-        );
-    }
+	private function tool( $name, $description, $properties ) {
+		$schema = array();
+		foreach ( $properties as $property => $type ) {
+			$schema[ $property ] = array( 'type' => $type );
+		}
+		return array( 'name' => $name, 'description' => $description, 'parameters' => array( 'type' => 'object', 'properties' => empty( $schema ) ? new stdClass() : $schema, 'required' => array() ) );
+	}
 
-    /**
-     * Register REST API routes for MCP server.
-     *
-     * @since    1.0.7
-     * @access   private
-     */
-    private function register_routes() {
-        add_action('rest_api_init', function () {
-            // MCP discovery endpoint
-            register_rest_route('ai-chat-bedrock/v1/mcp', '/discover', array(
-                'methods' => 'GET',
-                'callback' => array($this, 'handle_discover'),
-                'permission_callback' => '__return_true',
-            ));
+	public function register_routes() {
+		register_rest_route( 'ai-chat-bedrock/v1/mcp', '/discover', array( 'methods' => 'GET', 'callback' => array( $this, 'handle_discover' ), 'permission_callback' => array( $this, 'check_permission' ) ) );
+		register_rest_route( 'ai-chat-bedrock/v1/mcp', '/health', array( 'methods' => 'GET', 'callback' => array( $this, 'handle_health' ), 'permission_callback' => array( $this, 'check_permission' ) ) );
+		foreach ( $this->tools as $name => $tool ) {
+			register_rest_route( 'ai-chat-bedrock/v1/mcp/tools', '/' . $name, array( 'methods' => 'POST', 'callback' => array( $this, 'handle_tool_' . $name ), 'permission_callback' => array( $this, 'check_permission' ) ) );
+		}
+	}
 
-            // MCP health endpoint
-            register_rest_route('ai-chat-bedrock/v1/mcp', '/health', array(
-                'methods' => 'GET',
-                'callback' => array($this, 'handle_health'),
-                'permission_callback' => '__return_true',
-            ));
+	public function check_permission( $request ) {
+		if ( current_user_can( 'read' ) ) {
+			return true;
+		}
+		if ( ! get_option( 'ai_chat_bedrock_mcp_public_access', false ) ) {
+			return new WP_Error( 'rest_forbidden', __( 'Authentication is required for the MCP endpoint.', 'ai-chat-for-amazon-bedrock' ), array( 'status' => 401 ) );
+		}
+		if ( ! AI_Chat_Bedrock_Security::check_rate_limit( 'mcp-rest', 30 ) ) {
+			return new WP_Error( 'rest_rate_limited', __( 'MCP request limit exceeded.', 'ai-chat-for-amazon-bedrock' ), array( 'status' => 429 ) );
+		}
+		return true;
+	}
 
-            // MCP tools endpoints
-            foreach ($this->tools as $tool_name => $tool) {
-                register_rest_route('ai-chat-bedrock/v1/mcp/tools', '/' . $tool_name, array(
-                    'methods' => 'POST',
-                    'callback' => array($this, 'handle_tool_' . $tool_name),
-                    'permission_callback' => '__return_true',
-                ));
-            }
-        });
-    }
+	public function handle_discover( $request ) {
+		return rest_ensure_response( array( 'name' => 'WordPress MCP Server', 'description' => 'Read-only tools for public WordPress content.', 'version' => AI_CHAT_BEDROCK_VERSION, 'tools' => array_values( $this->tools ) ) );
+	}
 
-    /**
-     * Handle MCP discovery request.
-     *
-     * @since    1.0.7
-     * @param    WP_REST_Request $request The request object.
-     * @return   WP_REST_Response         The response object.
-     */
-    public function handle_discover($request) {
-        return rest_ensure_response(array(
-            'name' => 'WordPress MCP Server',
-            'description' => 'MCP server providing tools to query WordPress content.',
-            'version' => '1.0.0',
-            'tools' => array_values($this->tools),
-        ));
-    }
+	public function handle_health( $request ) {
+		return rest_ensure_response( array( 'status' => 'ok', 'version' => AI_CHAT_BEDROCK_VERSION ) );
+	}
 
-    /**
-     * Handle MCP health request.
-     *
-     * @since    1.0.7
-     * @param    WP_REST_Request $request The request object.
-     * @return   WP_REST_Response         The response object.
-     */
-    public function handle_health($request) {
-        return rest_ensure_response(array(
-            'status' => 'ok',
-            'version' => '1.0.0',
-        ));
-    }
+	public function handle_tool_search_posts( $request ) {
+		$params = $this->params( $request );
+		$limit  = isset( $params['limit'] ) ? max( 1, min( 20, absint( $params['limit'] ) ) ) : 5;
+		$args   = array( 'post_type' => 'post', 'post_status' => 'publish', 'posts_per_page' => $limit, 'ignore_sticky_posts' => true );
+		if ( ! empty( $params['query'] ) ) {
+			$args['s'] = sanitize_text_field( $params['query'] );
+		}
+		if ( ! empty( $params['category'] ) ) {
+			$category = sanitize_text_field( $params['category'] );
+			$args[ is_numeric( $category ) ? 'cat' : 'category_name' ] = is_numeric( $category ) ? absint( $category ) : sanitize_title( $category );
+		}
+		if ( ! empty( $params['tag'] ) ) {
+			$tag = sanitize_text_field( $params['tag'] );
+			$args[ is_numeric( $tag ) ? 'tag_id' : 'tag' ] = is_numeric( $tag ) ? absint( $tag ) : sanitize_title( $tag );
+		}
+		if ( ! empty( $params['author'] ) ) {
+			$author = sanitize_text_field( $params['author'] );
+			$args[ is_numeric( $author ) ? 'author' : 'author_name' ] = is_numeric( $author ) ? absint( $author ) : sanitize_user( $author );
+		}
+		$query = new WP_Query( $args );
+		$posts = array_map( array( $this, 'format_post' ), $query->posts );
+		return rest_ensure_response( array( 'posts' => $posts, 'total' => (int) $query->found_posts ) );
+	}
 
-    /**
-     * Handle search_posts tool request.
-     *
-     * @since    1.0.7
-     * @param    WP_REST_Request $request The request object.
-     * @return   WP_REST_Response         The response object.
-     */
-    public function handle_tool_search_posts($request) {
-        $params = $request->get_json_params();
-        
-        $args = array(
-            'post_type' => 'post',
-            'post_status' => 'publish',
-            'posts_per_page' => isset($params['limit']) ? intval($params['limit']) : 5,
-        );
+	public function handle_tool_get_post( $request ) {
+		$params = $this->params( $request );
+		$post   = null;
+		if ( ! empty( $params['id'] ) ) {
+			$post = get_post( absint( $params['id'] ) );
+		} elseif ( ! empty( $params['slug'] ) ) {
+			$posts = get_posts( array( 'name' => sanitize_title( $params['slug'] ), 'post_type' => 'post', 'post_status' => 'publish', 'numberposts' => 1 ) );
+			$post  = empty( $posts ) ? null : $posts[0];
+		}
+		if ( ! $post || 'post' !== $post->post_type || 'publish' !== $post->post_status ) {
+			return new WP_Error( 'post_not_found', __( 'Published post not found.', 'ai-chat-for-amazon-bedrock' ), array( 'status' => 404 ) );
+		}
+		return rest_ensure_response( array( 'post' => $this->format_post( $post, true ) ) );
+	}
 
-        if (isset($params['query']) && !empty($params['query'])) {
-            $args['s'] = sanitize_text_field($params['query']);
-        }
+	public function handle_tool_get_categories( $request ) {
+		return rest_ensure_response( array( 'categories' => $this->format_terms( get_categories( $this->term_args( $request ) ) ) ) );
+	}
 
-        if (isset($params['category']) && !empty($params['category'])) {
-            $category = sanitize_text_field($params['category']);
-            if (is_numeric($category)) {
-                $args['cat'] = intval($category);
-            } else {
-                $args['category_name'] = $category;
-            }
-        }
+	public function handle_tool_get_tags( $request ) {
+		return rest_ensure_response( array( 'tags' => $this->format_terms( get_tags( $this->term_args( $request ) ) ) ) );
+	}
 
-        if (isset($params['tag']) && !empty($params['tag'])) {
-            $tag = sanitize_text_field($params['tag']);
-            if (is_numeric($tag)) {
-                $args['tag_id'] = intval($tag);
-            } else {
-                $args['tag'] = $tag;
-            }
-        }
+	public function handle_tool_get_site_info( $request ) {
+		return rest_ensure_response( array( 'site_info' => array( 'name' => get_bloginfo( 'name' ), 'description' => get_bloginfo( 'description' ), 'url' => home_url( '/' ), 'language' => get_bloginfo( 'language' ), 'post_count' => (int) wp_count_posts()->publish ) ) );
+	}
 
-        if (isset($params['author']) && !empty($params['author'])) {
-            $author = sanitize_text_field($params['author']);
-            if (is_numeric($author)) {
-                $args['author'] = intval($author);
-            } else {
-                $args['author_name'] = $author;
-            }
-        }
+	public function format_post( $post, $include_content = false ) {
+		$author = get_userdata( $post->post_author );
+		$data   = array(
+			'id' => (int) $post->ID,
+			'title' => get_the_title( $post ),
+			'slug' => $post->post_name,
+			'date' => get_the_date( 'c', $post ),
+			'excerpt' => wp_strip_all_tags( get_the_excerpt( $post ) ),
+			'author' => $author ? $author->display_name : '',
+			'url' => get_permalink( $post ),
+		);
+		if ( $include_content ) {
+			$data['content'] = wp_strip_all_tags( strip_shortcodes( apply_filters( 'the_content', $post->post_content ) ) );
+		}
+		return $data;
+	}
 
-        $query = new WP_Query($args);
-        $posts = array();
+	private function params( $request ) {
+		$params = $request->get_json_params();
+		return is_array( $params ) ? $params : array();
+	}
 
-        if ($query->have_posts()) {
-            while ($query->have_posts()) {
-                $query->the_post();
-                $posts[] = $this->format_post(get_post());
-            }
-            wp_reset_postdata();
-        }
+	private function term_args( $request ) {
+		$params = $this->params( $request );
+		return array( 'hide_empty' => ! empty( $params['hide_empty'] ), 'number' => isset( $params['limit'] ) ? max( 1, min( 100, absint( $params['limit'] ) ) ) : 20 );
+	}
 
-        return rest_ensure_response(array(
-            'posts' => $posts,
-            'total' => $query->found_posts,
-            'max_pages' => $query->max_num_pages,
-        ));
-    }
-
-    /**
-     * Handle get_post tool request.
-     *
-     * @since    1.0.7
-     * @param    WP_REST_Request $request The request object.
-     * @return   WP_REST_Response         The response object.
-     */
-    public function handle_tool_get_post($request) {
-        $params = $request->get_json_params();
-        $post = null;
-
-        if (isset($params['id']) && !empty($params['id'])) {
-            $post = get_post(intval($params['id']));
-        } elseif (isset($params['slug']) && !empty($params['slug'])) {
-            $args = array(
-                'name' => sanitize_title($params['slug']),
-                'post_type' => 'post',
-                'post_status' => 'publish',
-                'posts_per_page' => 1,
-            );
-            $query = new WP_Query($args);
-            if ($query->have_posts()) {
-                $post = $query->posts[0];
-            }
-        }
-
-        if (!$post) {
-            return new WP_Error('post_not_found', 'Post not found', array('status' => 404));
-        }
-
-        return rest_ensure_response(array(
-            'post' => $this->format_post($post, true),
-        ));
-    }
-
-    /**
-     * Handle get_categories tool request.
-     *
-     * @since    1.0.7
-     * @param    WP_REST_Request $request The request object.
-     * @return   WP_REST_Response         The response object.
-     */
-    public function handle_tool_get_categories($request) {
-        $params = $request->get_json_params();
-        
-        $args = array(
-            'hide_empty' => isset($params['hide_empty']) ? (bool)$params['hide_empty'] : false,
-            'number' => isset($params['limit']) ? intval($params['limit']) : 0,
-        );
-
-        $categories = get_categories($args);
-        $formatted_categories = array();
-
-        foreach ($categories as $category) {
-            $formatted_categories[] = array(
-                'id' => $category->term_id,
-                'name' => $category->name,
-                'slug' => $category->slug,
-                'description' => $category->description,
-                'count' => $category->count,
-                'url' => get_category_link($category->term_id),
-            );
-        }
-
-        return rest_ensure_response(array(
-            'categories' => $formatted_categories,
-            'total' => count($formatted_categories),
-        ));
-    }
-
-    /**
-     * Handle get_tags tool request.
-     *
-     * @since    1.0.7
-     * @param    WP_REST_Request $request The request object.
-     * @return   WP_REST_Response         The response object.
-     */
-    public function handle_tool_get_tags($request) {
-        $params = $request->get_json_params();
-        
-        $args = array(
-            'hide_empty' => isset($params['hide_empty']) ? (bool)$params['hide_empty'] : false,
-            'number' => isset($params['limit']) ? intval($params['limit']) : 0,
-        );
-
-        $tags = get_tags($args);
-        $formatted_tags = array();
-
-        foreach ($tags as $tag) {
-            $formatted_tags[] = array(
-                'id' => $tag->term_id,
-                'name' => $tag->name,
-                'slug' => $tag->slug,
-                'description' => $tag->description,
-                'count' => $tag->count,
-                'url' => get_tag_link($tag->term_id),
-            );
-        }
-
-        return rest_ensure_response(array(
-            'tags' => $formatted_tags,
-            'total' => count($formatted_tags),
-        ));
-    }
-
-    /**
-     * Handle get_site_info tool request.
-     *
-     * @since    1.0.7
-     * @param    WP_REST_Request $request The request object.
-     * @return   WP_REST_Response         The response object.
-     */
-    public function handle_tool_get_site_info($request) {
-        return rest_ensure_response(array(
-            'site_info' => array(
-                'name' => get_bloginfo('name'),
-                'description' => get_bloginfo('description'),
-                'url' => get_bloginfo('url'),
-                'admin_email' => get_bloginfo('admin_email'),
-                'language' => get_bloginfo('language'),
-                'version' => get_bloginfo('version'),
-                'post_count' => wp_count_posts()->publish,
-                'page_count' => wp_count_posts('page')->publish,
-                'category_count' => wp_count_terms('category'),
-                'tag_count' => wp_count_terms('post_tag'),
-            ),
-        ));
-    }
-
-    /**
-     * Format a post object for API response.
-     *
-     * @since    1.0.7
-     * @access   private
-     * @param    WP_Post $post         The post object.
-     * @param    bool    $include_content Whether to include post content.
-     * @return   array                 Formatted post data.
-     */
-    private function format_post($post, $include_content = false) {
-        $author = get_userdata($post->post_author);
-        $categories = get_the_category($post->ID);
-        $tags = get_the_tags($post->ID);
-        
-        $formatted_categories = array();
-        if ($categories) {
-            foreach ($categories as $category) {
-                $formatted_categories[] = array(
-                    'id' => $category->term_id,
-                    'name' => $category->name,
-                    'slug' => $category->slug,
-                );
-            }
-        }
-        
-        $formatted_tags = array();
-        if ($tags) {
-            foreach ($tags as $tag) {
-                $formatted_tags[] = array(
-                    'id' => $tag->term_id,
-                    'name' => $tag->name,
-                    'slug' => $tag->slug,
-                );
-            }
-        }
-        
-        $formatted_post = array(
-            'id' => $post->ID,
-            'title' => get_the_title($post),
-            'slug' => $post->post_name,
-            'date' => get_the_date('c', $post),
-            'modified' => get_the_modified_date('c', $post),
-            'excerpt' => get_the_excerpt($post),
-            'author' => array(
-                'id' => $author->ID,
-                'name' => $author->display_name,
-            ),
-            'categories' => $formatted_categories,
-            'tags' => $formatted_tags,
-            'url' => get_permalink($post),
-        );
-        
-        if ($include_content) {
-            $formatted_post['content'] = apply_filters('the_content', $post->post_content);
-        }
-        
-        return $formatted_post;
-    }
+	private function format_terms( $terms ) {
+		$output = array();
+		if ( is_wp_error( $terms ) ) {
+			return $output;
+		}
+		foreach ( $terms as $term ) {
+			$output[] = array( 'id' => (int) $term->term_id, 'name' => $term->name, 'slug' => $term->slug, 'description' => wp_strip_all_tags( $term->description ), 'count' => (int) $term->count );
+		}
+		return $output;
+	}
 }

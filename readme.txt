@@ -1,104 +1,133 @@
 === AI Chat for Amazon Bedrock ===
-Contributors: glay
-Tags: ai, manus, mcp, bedrock, claude
-Requires at least: 5.0
-Tested up to: 6.8
-Stable tag: 1.0.7
-Requires PHP: 7.2
+Contributors: glay, glayguo
+Tags: ai, amazon bedrock, chatbot, claude, mcp
+Requires at least: 6.4
+Tested up to: 7.1
+Stable tag: 1.1.0
+Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Integrate Amazon Bedrock AI models into your WordPress site for AI-powered chat functionality.
+Add a secured, rate-limited Amazon Bedrock chat to WordPress with optional Model Context Protocol tools.
 
 == Description ==
 
-This plugin provides a powerful way to integrate Amazon Bedrock's AI capabilities into WordPress sites, with extensive customization options and the ability to extend AI functionality through the Model Context Protocol.
+AI Chat for Amazon Bedrock connects a WordPress chat interface to selected Amazon Bedrock foundation models. Version 1.1.0 focuses on safe production defaults, predictable requests, least-privilege administration, and a hardened MCP integration.
 
 = Features =
 
-* Model Context Protocol (MCP) support
-* MCP client functionality
-* MCP server management interface
-* WordPress MCP server implementation
-* Support for newer models like Claude 3.5, Claude 3.7, and DeepSeek R1
-* Customizable chat interface
-* Streaming responses for a more interactive experience
-* System prompt customization
-* Easy setup with AWS credentials
-* Shortcode for embedding the chat interface anywhere on your site
-* Admin test interface to try different models and settings
+* Shortcode: `[ai_chat_bedrock]`
+* Claude, Amazon Titan and Nova, Meta Llama, Mistral, and DeepSeek model formats
+* System prompt, model, token, temperature, title, and welcome-message settings
+* Guest access disabled by default
+* Per-visitor request limiting to reduce accidental AWS spend
+* Encrypted database credential storage with optional `wp-config.php` constants
+* Temporary AWS credential/session-token support
+* MCP client restricted to public HTTPS destinations and WordPress safe HTTP requests
+* Read-only WordPress MCP server, authenticated by default
+* Server-side MCP tool execution; browsers cannot forge tool results
+* Admin test interface
 
-= Requirements =
+= Security defaults =
 
-* WordPress 5.0 or higher
-* PHP 7.2 or higher
-* AWS account with access to Amazon Bedrock
-* AWS credentials with permissions to use Amazon Bedrock
+* Only signed-in users can chat until an administrator explicitly enables guest access.
+* External MCP tools are never exposed to anonymous chat visitors by default.
+* WordPress MCP REST routes require authentication unless public read-only access is explicitly enabled.
+* Stored AWS credentials are encrypted using the site's WordPress authentication salts and are never rendered back into settings forms.
+* Debug mode records only redacted request metadata, not prompts, responses, credentials, or authorization headers.
+
+For the strongest credential isolation, define these constants in `wp-config.php` instead of saving credentials in WordPress:
+
+`AI_CHAT_BEDROCK_AWS_ACCESS_KEY`
+`AI_CHAT_BEDROCK_AWS_SECRET_KEY`
+`AI_CHAT_BEDROCK_AWS_SESSION_TOKEN` (optional)
+
+Use an IAM identity restricted to `bedrock:InvokeModel` for only the models the site needs.
 
 == Installation ==
 
-1. Upload the `ai-chat-for-amazon-bedrock` folder to the `/wp-content/plugins/` directory
-2. Activate the plugin through the 'Plugins' menu in WordPress
-3. Go to the 'AI Chat Bedrock' settings page
-4. Enter your AWS credentials and configure the plugin settings
-5. Use the shortcode `[ai_chat_bedrock]` to add the chat interface to any page or post
+1. Upload the plugin directory to `/wp-content/plugins/`, or install it through WordPress.
+2. Activate **AI Chat for Amazon Bedrock**.
+3. Open **AI Chat Bedrock > Settings**.
+4. Configure an AWS region, credentials, and a model.
+5. Test while signed in.
+6. Add `[ai_chat_bedrock]` to a page or post.
+7. Enable guest chat only after reviewing AWS Budgets, model pricing, and the request limit.
 
 == Frequently Asked Questions ==
 
-= Do I need an AWS account to use this plugin? =
+= Why can guests not use the chat after upgrading? =
 
-Yes, you need an AWS account with access to Amazon Bedrock. You'll need to set up AWS credentials with permissions to use the Bedrock service.
+Version 1.1.0 defaults to signed-in users to prevent anonymous scripts from generating unbounded AWS charges. An administrator can explicitly enable guest access in the settings.
 
-= Which AI models are supported? =
+= Are AWS credentials stored in plaintext? =
 
-The plugin supports all AI models available on Amazon Bedrock, including Claude 3 (Sonnet, Haiku, Opus), Claude 3.5, Claude 3.7, Amazon Titan, Amazon Nova, Meta Llama 2 & 3, Mistral, and DeepSeek R1.
+Newly saved credentials are encrypted with authenticated encryption derived from WordPress salts. Existing plaintext credentials are migrated when an administrator opens the dashboard. `wp-config.php` constants remain the preferred production option.
 
-= How do I customize the chat interface? =
+= Does this version stream responses? =
 
-You can customize the chat interface through the plugin settings page. You can set the chat title, welcome message, system prompt, and other settings.
+No. The previous EventSource implementation issued duplicate Bedrock requests and placed conversations in URLs. Version 1.1.0 uses one stable POST request per model invocation. Streaming can return in a future version after a transport-safe implementation is available.
 
-= Does the plugin support streaming responses? =
+= Can I use temporary AWS credentials? =
 
-Yes, the plugin supports streaming responses for a more interactive chat experience. You can enable or disable streaming in the plugin settings.
+Yes. Configure the access key, secret key, and session token together, or define all three constants in `wp-config.php`.
 
-= How do I add the chat interface to my site? =
+= Why must external MCP servers use HTTPS? =
 
-You can add the chat interface to any page or post using the shortcode `[ai_chat_bedrock]`.
+The restriction, combined with WordPress safe HTTP validation, reduces server-side request forgery and protects tool inputs in transit. Private, loopback, link-local, credential-bearing, and unsafe redirect targets are rejected.
+
+= How is the built-in WordPress MCP server protected? =
+
+It is read-only and returns published content only. WordPress authentication is required by default. Administrators may explicitly expose it publicly; public requests are then rate limited.
+
+= Does MCP support multi-step tool chains? =
+
+Version 1.1.0 executes up to five tool calls from one model response and then asks the model for a final answer. It does not recursively execute a second round of tool requests.
 
 == Screenshots ==
 
 1. Chat interface
-2. Admin settings page
-3. Test interface
+2. Secure settings page
+3. MCP server management
+4. Admin chat test
 
 == Changelog ==
 
+= 1.1.0 =
+* Added encrypted AWS credential storage and `wp-config.php` credential constants.
+* Added AWS session-token support for temporary credentials.
+* Disabled guest chat by default and added configurable per-visitor rate limits.
+* Removed duplicate and arbitrary-option AJAX handlers.
+* Removed the duplicate-request EventSource implementation and conversation data in URLs.
+* Moved MCP tool-result processing entirely to the server.
+* Added HTTPS-only, SSRF-resistant MCP requests with response-size and redirect limits.
+* Made WordPress MCP routes authenticated by default and restricted them to published, non-sensitive content.
+* Removed unconditional prompt/tool logging and ensured debug logs contain metadata only.
+* Fixed AI-response and admin-notice XSS paths.
+* Removed PHP sessions and the unused chat-history table.
+* Added strict settings, message, history, model, and REST input limits.
+* Unified the `ai-chat-for-amazon-bedrock` text domain.
+* Completed uninstall cleanup and added automated security regression checks.
+
+= 1.0.7 =
+* Added Model Context Protocol client, server, management, and tool integration.
+
 = 1.0.6 =
-* Fixed internationalization issues with text domain
-* Improved security with proper escaping of output
-* Added ABSPATH checks to prevent direct file access
-* Used more unique function name prefixes
-* Fixed readme.txt tag issues
+* Improved escaping, internationalization, and direct-file-access protection.
 
 = 1.0.5 =
-* Added support for Claude 3.5, Claude 3.7, and DeepSeek R1 models
-* Added support for Amazon Nova models
-* Fixed streaming response issues
-* Improved error handling and debugging
-* Fixed chat history issues
-* Added customizable welcome message
+* Added additional Bedrock models and chat customization.
 
 = 1.0.0 =
-* Initial release
+* Initial release.
 
 == Upgrade Notice ==
 
-= 1.0.6 =
-This update improves security, fixes internationalization issues, and makes the plugin more compliant with WordPress coding standards.
-
-= 1.0.5 =
-This update adds support for the latest AI models and fixes several issues with streaming responses and chat history.
+= 1.1.0 =
+Security release. Guest chat is disabled until explicitly enabled, stored AWS credentials are migrated to encrypted values, external MCP servers must use public HTTPS URLs, and the unsafe legacy streaming mode has been removed. Back up the database and test model/MCP access before enabling guest traffic.
 
 == Privacy Policy ==
 
-This plugin does not collect any personal data. However, the conversations between users and the AI are processed through Amazon Bedrock, and AWS's privacy policy applies to that data. Please refer to AWS's privacy policy for more information.
+Chat messages and the configured system prompt are sent to Amazon Bedrock. When MCP tools are enabled for authenticated users, relevant tool parameters are sent to the selected external MCP server and tool output is sent to Amazon Bedrock to complete the answer. Review AWS and each MCP provider's privacy terms before use.
+
+The plugin does not create permanent chat-history records. It stores a salted hash-derived transient counter for each visitor for up to one minute to enforce request limits. Debug logging is optional and records only redacted operational metadata. Administrators are responsible for disclosing these data flows and obtaining any consent required in their jurisdiction.

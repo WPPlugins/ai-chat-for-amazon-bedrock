@@ -1,13 +1,13 @@
 <?php
 /**
- * Register all actions and filters for the plugin
+ * Hook and shortcode loader.
  *
- * @link       https://example.com
- * @since      1.0.0
- *
- * @package    AI_Chat_Bedrock
- * @subpackage AI_Chat_Bedrock/includes
+ * @package AI_Chat_Bedrock
  */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
 
 /**
  * Register all actions and filters for the plugin.
@@ -18,7 +18,6 @@
  *
  * @package    AI_Chat_Bedrock
  * @subpackage AI_Chat_Bedrock/includes
- * @author     Your Name <email@example.com>
  */
 class AI_Chat_Bedrock_Loader {
 

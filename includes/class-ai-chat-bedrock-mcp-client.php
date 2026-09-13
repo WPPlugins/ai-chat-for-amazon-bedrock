@@ -1,382 +1,202 @@
 <?php
 /**
- * The MCP Client functionality of the plugin.
+ * Secure MCP client.
  *
- * @link       https://github.com/noteflow-ai
- * @since      1.0.7
- *
- * @package    AI_Chat_Bedrock
- * @subpackage AI_Chat_Bedrock/includes
+ * @package AI_Chat_Bedrock
  */
 
-/**
- * The MCP Client class.
- *
- * This is used to implement the Model Context Protocol (MCP) client functionality
- * to extend the capability to call MCP Servers.
- *
- * @since      1.0.7
- * @package    AI_Chat_Bedrock
- * @subpackage AI_Chat_Bedrock/includes
- * @author     Glay <https://github.com/noteflow-ai>
- */
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
 class AI_Chat_Bedrock_MCP_Client {
+	private $timeout;
+	private $servers = array();
 
-    /**
-     * The base URL for MCP server communication.
-     *
-     * @since    1.0.7
-     * @access   private
-     * @var      string    $base_url    The base URL for MCP server.
-     */
-    private $base_url;
+	public function __construct( $base_url = '', $timeout = 10 ) {
+		$this->timeout = max( 2, min( 20, absint( $timeout ) ) );
+		$saved         = get_option( 'ai_chat_bedrock_mcp_servers', array() );
+		$this->servers = is_array( $saved ) ? $saved : array();
+	}
 
-    /**
-     * The timeout for MCP server requests in seconds.
-     *
-     * @since    1.0.7
-     * @access   private
-     * @var      int    $timeout    The timeout for requests.
-     */
-    private $timeout;
+	private function save_servers() {
+		update_option( 'ai_chat_bedrock_mcp_servers', $this->servers, false );
+	}
 
-    /**
-     * Available MCP servers.
-     *
-     * @since    1.0.7
-     * @access   private
-     * @var      array    $servers    The registered MCP servers.
-     */
-    private $servers = array();
+	public function register_server( $server_name, $server_url ) {
+		$server_name = sanitize_key( $server_name );
+		$server_url  = untrailingslashit( esc_url_raw( $server_url, array( 'https' ) ) );
+		if ( '' === $server_name || strlen( $server_name ) > 64 || isset( $this->servers[ $server_name ] ) || ! AI_Chat_Bedrock_Security::is_safe_mcp_url( $server_url ) ) {
+			return false;
+		}
 
-    /**
-     * Initialize the class and set its properties.
-     *
-     * @since    1.0.7
-     * @param    string    $base_url    Optional. The base URL for MCP server.
-     * @param    int       $timeout     Optional. The timeout for requests.
-     */
-    public function __construct($base_url = 'http://localhost:8080', $timeout = 10) {
-        $this->base_url = $base_url;
-        $this->timeout = $timeout;
-        
-        // Load registered servers from options
-        $this->load_servers();
-    }
+		$this->servers[ $server_name ] = array( 'url' => $server_url, 'tools' => array() );
+		$this->save_servers();
+		$this->discover_server_tools( $server_name );
+		return true;
+	}
 
-    /**
-     * Load registered MCP servers from WordPress options.
-     *
-     * @since    1.0.7
-     * @access   private
-     */
-    private function load_servers() {
-        $saved_servers = get_option('ai_chat_bedrock_mcp_servers', array());
-        if (!empty($saved_servers) && is_array($saved_servers)) {
-            $this->servers = $saved_servers;
-        }
-    }
+	public function unregister_server( $server_name ) {
+		$server_name = sanitize_key( $server_name );
+		if ( ! isset( $this->servers[ $server_name ] ) ) {
+			return false;
+		}
+		unset( $this->servers[ $server_name ] );
+		$this->save_servers();
+		return true;
+	}
 
-    /**
-     * Save registered MCP servers to WordPress options.
-     *
-     * @since    1.0.7
-     * @access   private
-     */
-    private function save_servers() {
-        update_option('ai_chat_bedrock_mcp_servers', $this->servers);
-    }
+	public function discover_server_tools( $server_name ) {
+		if ( ! isset( $this->servers[ $server_name ] ) || ! $this->server_is_safe( $server_name ) ) {
+			return array();
+		}
+		$response = wp_safe_remote_get(
+			trailingslashit( $this->servers[ $server_name ]['url'] ) . 'mcp/discover',
+			$this->request_args()
+		);
+		$data = $this->decode_response( $response );
+		if ( is_wp_error( $data ) || empty( $data['tools'] ) || ! is_array( $data['tools'] ) ) {
+			return array();
+		}
 
-    /**
-     * Register a new MCP server.
-     *
-     * @since    1.0.7
-     * @param    string    $server_name    The name of the MCP server.
-     * @param    string    $server_url     The URL of the MCP server.
-     * @return   bool                      True if registered successfully, false otherwise.
-     */
-    public function register_server($server_name, $server_url) {
-        if (empty($server_name) || empty($server_url)) {
-            return false;
-        }
+		$tools = array();
+		foreach ( array_slice( $data['tools'], 0, 50 ) as $tool ) {
+			$clean = $this->sanitize_tool( $tool );
+			if ( ! empty( $clean ) ) {
+				$tools[] = $clean;
+			}
+		}
+		$this->servers[ $server_name ]['tools'] = $tools;
+		$this->save_servers();
+		return $tools;
+	}
 
-        // Validate server URL
-        if (!filter_var($server_url, FILTER_VALIDATE_URL)) {
-            return false;
-        }
+	public function get_servers() {
+		return $this->servers;
+	}
 
-        // Check if server is already registered
-        if (isset($this->servers[$server_name])) {
-            return false;
-        }
+	public function get_server( $server_name ) {
+		return isset( $this->servers[ $server_name ] ) ? $this->servers[ $server_name ] : null;
+	}
 
-        // Add server to the list
-        $this->servers[$server_name] = array(
-            'url' => $server_url,
-            'tools' => array(),
-        );
+	public function call_tool( $server_name, $tool_name, $parameters = array() ) {
+		if ( ! isset( $this->servers[ $server_name ] ) || ! $this->server_is_safe( $server_name ) ) {
+			return new WP_Error( 'invalid_server', __( 'Invalid MCP server.', 'ai-chat-for-amazon-bedrock' ) );
+		}
+		$tool_name = sanitize_key( $tool_name );
+		$allowed   = false;
+		foreach ( (array) $this->servers[ $server_name ]['tools'] as $tool ) {
+			if ( isset( $tool['name'] ) && $tool_name === $tool['name'] ) {
+				$allowed = true;
+				break;
+			}
+		}
+		if ( ! $allowed ) {
+			return new WP_Error( 'invalid_tool', __( 'Invalid MCP tool.', 'ai-chat-for-amazon-bedrock' ) );
+		}
 
-        // Save servers to options
-        $this->save_servers();
+		$body = wp_json_encode( is_array( $parameters ) ? $parameters : array() );
+		if ( strlen( $body ) > 65536 ) {
+			return new WP_Error( 'payload_too_large', __( 'MCP tool input is too large.', 'ai-chat-for-amazon-bedrock' ) );
+		}
+		$args            = $this->request_args();
+		$args['headers'] = array( 'Accept' => 'application/json', 'Content-Type' => 'application/json' );
+		$args['body']    = $body;
+		$response        = wp_safe_remote_post(
+			trailingslashit( $this->servers[ $server_name ]['url'] ) . 'mcp/tools/' . rawurlencode( $tool_name ),
+			$args
+		);
+		return $this->decode_response( $response );
+	}
 
-        // Discover server tools
-        $this->discover_server_tools($server_name);
+	public function get_all_tools() {
+		$all = array();
+		foreach ( $this->servers as $server_name => $server ) {
+			foreach ( isset( $server['tools'] ) ? (array) $server['tools'] : array() as $tool ) {
+				$tool['name'] = $server_name . '___' . $tool['name'];
+				$all[]        = $tool;
+			}
+		}
+		return $all;
+	}
 
-        return true;
-    }
+	public function parse_tool_name( $name ) {
+		$parts = explode( '___', $name, 2 );
+		return array(
+			'server_name' => 2 === count( $parts ) ? sanitize_key( $parts[0] ) : '',
+			'tool_name'   => 2 === count( $parts ) ? sanitize_key( $parts[1] ) : '',
+		);
+	}
 
-    /**
-     * Unregister an MCP server.
-     *
-     * @since    1.0.7
-     * @param    string    $server_name    The name of the MCP server.
-     * @return   bool                      True if unregistered successfully, false otherwise.
-     */
-    public function unregister_server($server_name) {
-        if (empty($server_name) || !isset($this->servers[$server_name])) {
-            return false;
-        }
+	public function is_server_available( $server_name ) {
+		if ( ! isset( $this->servers[ $server_name ] ) || ! $this->server_is_safe( $server_name ) ) {
+			return false;
+		}
+		$args            = $this->request_args();
+		$args['timeout'] = 5;
+		$response        = wp_safe_remote_get( trailingslashit( $this->servers[ $server_name ]['url'] ) . 'mcp/health', $args );
+		return ! is_wp_error( $response ) && 200 === (int) wp_remote_retrieve_response_code( $response );
+	}
 
-        // Remove server from the list
-        unset($this->servers[$server_name]);
+	private function request_args() {
+		return array(
+			'timeout'             => $this->timeout,
+			'redirection'         => 0,
+			'reject_unsafe_urls'  => true,
+			'limit_response_size' => 1048576,
+			'headers'             => array( 'Accept' => 'application/json' ),
+			'user-agent'          => 'AI-Chat-Bedrock/' . AI_CHAT_BEDROCK_VERSION,
+		);
+	}
 
-        // Save servers to options
-        $this->save_servers();
+	private function decode_response( $response ) {
+		if ( is_wp_error( $response ) ) {
+			return $response;
+		}
+		$status = (int) wp_remote_retrieve_response_code( $response );
+		if ( $status < 200 || $status >= 300 ) {
+			return new WP_Error( 'mcp_http_error', sprintf( __( 'MCP server returned HTTP %d.', 'ai-chat-for-amazon-bedrock' ), $status ) );
+		}
+		$data = json_decode( wp_remote_retrieve_body( $response ), true );
+		return is_array( $data ) ? $data : new WP_Error( 'invalid_response', __( 'MCP server returned invalid JSON.', 'ai-chat-for-amazon-bedrock' ) );
+	}
 
-        return true;
-    }
+	private function server_is_safe( $server_name ) {
+		return AI_Chat_Bedrock_Security::is_safe_mcp_url( $this->servers[ $server_name ]['url'] );
+	}
 
-    /**
-     * Discover available tools from an MCP server.
-     *
-     * @since    1.0.7
-     * @param    string    $server_name    The name of the MCP server.
-     * @return   array                     Array of discovered tools or empty array on failure.
-     */
-    public function discover_server_tools($server_name) {
-        if (!isset($this->servers[$server_name])) {
-            return array();
-        }
-
-        $server_url = $this->servers[$server_name]['url'];
-        $discovery_url = trailingslashit($server_url) . 'mcp/discover';
-
-        $response = wp_remote_get($discovery_url, array(
-            'timeout' => $this->timeout,
-            'headers' => array(
-                'Accept' => 'application/json',
-            ),
-        ));
-
-        if (is_wp_error($response)) {
-            error_log('MCP discovery error: ' . $response->get_error_message());
-            return array();
-        }
-
-        $status_code = wp_remote_retrieve_response_code($response);
-        if ($status_code !== 200) {
-            error_log('MCP discovery failed with status code: ' . $status_code);
-            return array();
-        }
-
-        $body = wp_remote_retrieve_body($response);
-        $data = json_decode($body, true);
-
-        if (empty($data) || !isset($data['tools']) || !is_array($data['tools'])) {
-            error_log('Invalid MCP discovery response');
-            return array();
-        }
-
-        // Update server tools
-        $this->servers[$server_name]['tools'] = $data['tools'];
-        $this->save_servers();
-
-        return $data['tools'];
-    }
-
-    /**
-     * Get all registered MCP servers.
-     *
-     * @since    1.0.7
-     * @return   array    Array of registered MCP servers.
-     */
-    public function get_servers() {
-        return $this->servers;
-    }
-
-    /**
-     * Get a specific MCP server by name.
-     *
-     * @since    1.0.7
-     * @param    string    $server_name    The name of the MCP server.
-     * @return   array|null                Server data or null if not found.
-     */
-    public function get_server($server_name) {
-        return isset($this->servers[$server_name]) ? $this->servers[$server_name] : null;
-    }
-
-    /**
-     * Call an MCP server tool.
-     *
-     * @since    1.0.7
-     * @param    string    $server_name    The name of the MCP server.
-     * @param    string    $tool_name      The name of the tool to call.
-     * @param    array     $parameters     The parameters to pass to the tool.
-     * @return   array|WP_Error            Response data or WP_Error on failure.
-     */
-    public function call_tool($server_name, $tool_name, $parameters = array()) {
-        if (!isset($this->servers[$server_name])) {
-            return new WP_Error('invalid_server', __('Invalid MCP server name', 'ai-chat-for-amazon-bedrock'));
-        }
-
-        $server = $this->servers[$server_name];
-        $tool_found = false;
-
-        // Check if the tool exists
-        foreach ($server['tools'] as $tool) {
-            if ($tool['name'] === $tool_name) {
-                $tool_found = true;
-                break;
-            }
-        }
-
-        if (!$tool_found) {
-            return new WP_Error('invalid_tool', __('Invalid MCP tool name', 'ai-chat-for-amazon-bedrock'));
-        }
-
-        $server_url = $server['url'];
-        $tool_url = trailingslashit($server_url) . 'mcp/tools/' . $tool_name;
-
-        $response = wp_remote_post($tool_url, array(
-            'timeout' => $this->timeout,
-            'headers' => array(
-                'Content-Type' => 'application/json',
-                'Accept' => 'application/json',
-            ),
-            'body' => json_encode($parameters),
-        ));
-
-        if (is_wp_error($response)) {
-            return $response;
-        }
-
-        $status_code = wp_remote_retrieve_response_code($response);
-        if ($status_code !== 200) {
-            return new WP_Error(
-                'mcp_error',
-                sprintf(__('MCP server returned error code: %d', 'ai-chat-for-amazon-bedrock'), $status_code),
-                array('status' => $status_code)
-            );
-        }
-
-        $body = wp_remote_retrieve_body($response);
-        $data = json_decode($body, true);
-
-        if (empty($data)) {
-            return new WP_Error('invalid_response', __('Invalid response from MCP server', 'ai-chat-for-amazon-bedrock'));
-        }
-
-        return $data;
-    }
-
-    /**
-     * Get all available tools from all registered MCP servers.
-     *
-     * @since    1.0.7
-     * @return   array    Array of available tools with server name prefix.
-     */
-    public function get_all_tools() {
-        $all_tools = array();
-
-        foreach ($this->servers as $server_name => $server) {
-            if (!empty($server['tools']) && is_array($server['tools'])) {
-                foreach ($server['tools'] as $tool) {
-                    // Add server name prefix to tool name
-                    $prefixed_tool = $tool;
-                    $prefixed_tool['name'] = $server_name . '___' . $tool['name'];
-                    
-                    // Make sure parameters are properly formatted
-                    if (!isset($prefixed_tool['parameters']) || !is_array($prefixed_tool['parameters'])) {
-                        $prefixed_tool['parameters'] = array(
-                            'type' => 'object',
-                            'properties' => new stdClass(), // Use stdClass for empty object
-                            'required' => array()
-                        );
-                    }
-                    
-                    // Ensure properties exists and is an object, not an array
-                    if (!isset($prefixed_tool['parameters']['properties'])) {
-                        $prefixed_tool['parameters']['properties'] = new stdClass(); // Use stdClass for empty object
-                    } else if (is_array($prefixed_tool['parameters']['properties']) && empty($prefixed_tool['parameters']['properties'])) {
-                        // Convert empty array to stdClass for proper JSON encoding as {}
-                        $prefixed_tool['parameters']['properties'] = new stdClass();
-                    }
-                    
-                    // Ensure required exists
-                    if (!isset($prefixed_tool['parameters']['required'])) {
-                        $prefixed_tool['parameters']['required'] = array();
-                    }
-                    
-                    $all_tools[] = $prefixed_tool;
-                }
-            }
-        }
-        
-        error_log('AI Chat Bedrock Debug - All MCP tools: ' . print_r($all_tools, true));
-
-        return $all_tools;
-    }
-
-    /**
-     * Parse a prefixed tool name to get server name and tool name.
-     *
-     * @since    1.0.7
-     * @param    string    $prefixed_tool_name    The prefixed tool name (server___tool).
-     * @return   array                           Array with server_name and tool_name.
-     */
-    public function parse_tool_name($prefixed_tool_name) {
-        $parts = explode('___', $prefixed_tool_name, 2);
-        
-        if (count($parts) !== 2) {
-            return array(
-                'server_name' => '',
-                'tool_name' => '',
-            );
-        }
-
-        return array(
-            'server_name' => $parts[0],
-            'tool_name' => $parts[1],
-        );
-    }
-
-    /**
-     * Check if an MCP server is available.
-     *
-     * @since    1.0.7
-     * @param    string    $server_name    The name of the MCP server.
-     * @return   bool                      True if server is available, false otherwise.
-     */
-    public function is_server_available($server_name) {
-        if (!isset($this->servers[$server_name])) {
-            return false;
-        }
-
-        $server_url = $this->servers[$server_name]['url'];
-        $health_url = trailingslashit($server_url) . 'mcp/health';
-
-        $response = wp_remote_get($health_url, array(
-            'timeout' => 5, // Short timeout for health check
-            'headers' => array(
-                'Accept' => 'application/json',
-            ),
-        ));
-
-        if (is_wp_error($response)) {
-            return false;
-        }
-
-        $status_code = wp_remote_retrieve_response_code($response);
-        return $status_code === 200;
-    }
+	private function sanitize_tool( $tool ) {
+		if ( ! is_array( $tool ) || empty( $tool['name'] ) ) {
+			return array();
+		}
+		$name = sanitize_key( $tool['name'] );
+		if ( '' === $name || strlen( $name ) > 64 ) {
+			return array();
+		}
+		$schema     = isset( $tool['parameters'] ) && is_array( $tool['parameters'] ) ? $tool['parameters'] : array();
+		$properties = array();
+		foreach ( isset( $schema['properties'] ) && is_array( $schema['properties'] ) ? array_slice( $schema['properties'], 0, 50, true ) : array() as $key => $property ) {
+			$key = sanitize_key( $key );
+			if ( '' === $key || ! is_array( $property ) ) {
+				continue;
+			}
+			$type = isset( $property['type'] ) && in_array( $property['type'], array( 'string', 'number', 'integer', 'boolean', 'array', 'object' ), true ) ? $property['type'] : 'string';
+			$properties[ $key ] = array(
+				'type'        => $type,
+				'description' => isset( $property['description'] ) ? sanitize_text_field( $property['description'] ) : '',
+			);
+		}
+		$required = array();
+		foreach ( isset( $schema['required'] ) ? (array) $schema['required'] : array() as $key ) {
+			$key = sanitize_key( $key );
+			if ( isset( $properties[ $key ] ) ) {
+				$required[] = $key;
+			}
+		}
+		return array(
+			'name'        => $name,
+			'description' => isset( $tool['description'] ) ? sanitize_text_field( $tool['description'] ) : '',
+			'parameters'  => array( 'type' => 'object', 'properties' => empty( $properties ) ? new stdClass() : $properties, 'required' => $required ),
+		);
+	}
 }

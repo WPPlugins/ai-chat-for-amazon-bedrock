@@ -1,55 +1,31 @@
 <?php
-/**
- * Provide a public-facing view for the plugin
- *
- * This file is used to markup the public-facing aspects of the plugin.
- *
- * @link       https://example.com
- * @since      1.0.0
- *
- * @package    AI_Chat_Bedrock
- * @subpackage AI_Chat_Bedrock/public/partials
- */
-
-// If this file is called directly, abort.
+/** Public chat view. */
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
+$options         = get_option( 'ai_chat_bedrock_settings', array() );
+$welcome_message = isset( $options['welcome_message'] ) ? $options['welcome_message'] : __( 'Hello! How can I help you today?', 'ai-chat-for-amazon-bedrock' );
+$message_id     = wp_unique_id( 'aicfab-message-' );
 ?>
-
 <div class="ai-chat-bedrock-container" style="width: <?php echo esc_attr( $atts['width'] ); ?>;">
-    <div class="ai-chat-bedrock-header">
-        <h3><?php echo esc_html( $atts['title'] ); ?></h3>
-    </div>
-    
-    <div class="ai-chat-bedrock-messages" style="height: <?php echo esc_attr( $atts['height'] ); ?>;">
-        <div class="ai-chat-bedrock-welcome-message">
-            <div class="ai-chat-bedrock-message ai-message">
-                <div class="ai-chat-bedrock-avatar">
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24"><path fill="none" d="M0 0h24v24H0z"/><path d="M12 2c5.523 0 10 4.477 10 10s-4.477 10-10 10S2 17.523 2 12 6.477 2 12 2zm0 2a8 8 0 1 0 0 16 8 8 0 0 0 0-16zm0 3a3 3 0 0 1 3 3v1h1a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1h1v-1a3 3 0 0 1 3-3zm0 2a1 1 0 0 0-1 1v1h2v-1a1 1 0 0 0-1-1z" fill="currentColor"/></svg>
-                </div>
-                <div class="ai-chat-bedrock-message-content">
-                    <?php 
-                    $options = get_option( 'ai_chat_bedrock_settings' );
-                    $welcome_message = isset( $options['welcome_message'] ) ? $options['welcome_message'] : __( 'Hello! How can I help you today?', 'ai-chat-bedrock' );
-                    echo esc_html( $welcome_message ); 
-                    ?>
-                </div>
-            </div>
-        </div>
-    </div>
-    
-    <div class="ai-chat-bedrock-input">
-        <form class="ai-chat-bedrock-form" onsubmit="return false;">
-            <textarea class="ai-chat-bedrock-textarea" placeholder="<?php echo esc_attr( $atts['placeholder'] ); ?>" rows="3"></textarea>
-            <div class="ai-chat-bedrock-buttons">
-                <button type="button" class="ai-chat-bedrock-clear button button-secondary"><?php echo esc_html( $atts['clear_text'] ); ?></button>
-                <button type="button" class="ai-chat-bedrock-submit button button-primary"><?php echo esc_html( $atts['button_text'] ); ?></button>
-            </div>
-        </form>
-    </div>
-    
-    <div class="ai-chat-bedrock-footer">
-        <small><?php esc_html_e( 'Powered by Amazon Bedrock', 'ai-chat-bedrock' ); ?></small>
-    </div>
+	<div class="ai-chat-bedrock-header"><h3><?php echo esc_html( $atts['title'] ); ?></h3></div>
+	<div class="ai-chat-bedrock-messages" style="height: <?php echo esc_attr( $atts['height'] ); ?>;" aria-live="polite">
+		<div class="ai-chat-bedrock-welcome-message">
+			<div class="ai-chat-bedrock-message ai-message">
+				<div class="ai-chat-bedrock-avatar" aria-hidden="true">AI</div>
+				<div class="ai-chat-bedrock-message-content"><?php echo esc_html( $welcome_message ); ?></div>
+			</div>
+		</div>
+	</div>
+	<div class="ai-chat-bedrock-input">
+		<form class="ai-chat-bedrock-form">
+			<label class="screen-reader-text" for="<?php echo esc_attr( $message_id ); ?>"><?php esc_html_e( 'Chat message', 'ai-chat-for-amazon-bedrock' ); ?></label>
+			<textarea id="<?php echo esc_attr( $message_id ); ?>" class="ai-chat-bedrock-textarea" placeholder="<?php echo esc_attr( $atts['placeholder'] ); ?>" rows="3" maxlength="4000"></textarea>
+			<div class="ai-chat-bedrock-buttons">
+				<button type="button" class="ai-chat-bedrock-clear button button-secondary"><?php echo esc_html( $atts['clear_text'] ); ?></button>
+				<button type="submit" class="ai-chat-bedrock-submit button button-primary"><?php echo esc_html( $atts['button_text'] ); ?></button>
+			</div>
+		</form>
+	</div>
+	<div class="ai-chat-bedrock-footer"><small><?php esc_html_e( 'Powered by Amazon Bedrock', 'ai-chat-for-amazon-bedrock' ); ?></small></div>
 </div>

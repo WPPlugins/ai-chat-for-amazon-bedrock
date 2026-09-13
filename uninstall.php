@@ -1,26 +1,25 @@
 <?php
 /**
- * Fired when the plugin is uninstalled.
+ * Plugin uninstall cleanup.
  *
- * @link       https://example.com
- * @since      1.0.0
- *
- * @package    AI_Chat_Bedrock
+ * @package AI_Chat_Bedrock
  */
 
-// If uninstall not called from WordPress, then exit.
 if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
 	exit;
 }
 
-// Delete plugin options
-delete_option( 'ai_chat_bedrock_settings' );
+foreach ( array( 'ai_chat_bedrock_settings', 'ai_chat_bedrock_enable_mcp', 'ai_chat_bedrock_mcp_public_access', 'ai_chat_bedrock_mcp_servers', 'ai_chat_bedrock_db_version' ) as $option ) {
+	delete_option( $option );
+}
 
-// Delete any transients that might have been set
 delete_transient( 'ai_chat_bedrock_cache' );
 
-// If you used custom post types, you might want to delete them here
-// For example:
-// global $wpdb;
-// $wpdb->query( "DELETE FROM {$wpdb->posts} WHERE post_type = 'ai_chat_history'" );
-// $wpdb->query( "DELETE FROM {$wpdb->postmeta} WHERE post_id NOT IN (SELECT id FROM {$wpdb->posts})" );
+global $wpdb;
+$legacy_table = esc_sql( $wpdb->prefix . 'ai_chat_bedrock_history' );
+$wpdb->query( "DROP TABLE IF EXISTS `{$legacy_table}`" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.SchemaChange
+
+$pattern = $wpdb->esc_like( '_transient_aicfab_rl_' ) . '%';
+$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s", $pattern ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
+$timeout_pattern = $wpdb->esc_like( '_transient_timeout_aicfab_rl_' ) . '%';
+$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s", $timeout_pattern ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
