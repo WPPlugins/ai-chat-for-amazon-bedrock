@@ -71,6 +71,7 @@ class AI_Chat_Bedrock_Conversations {
 		$model    = isset( $context['model'] ) ? sanitize_text_field( (string) $context['model'] ) : '';
 
 		$entry = array(
+			'id'            => self::new_id(),
 			'time'          => time(),
 			'user'          => get_current_user_id(),
 			'source'        => in_array( $source, array( 'chat', 'stream', 'editor', 'ability' ), true ) ? $source : 'chat',
@@ -84,6 +85,166 @@ class AI_Chat_Bedrock_Conversations {
 		$entries   = self::all();
 		$entries[] = $entry;
 		update_option( self::OPTION_LOG, self::prune( $entries ), false );
+
+		return $entry['id'];
+	}
+
+	/**
+	 * Random identifier for one stored exchange.
+	 *
+	 * Random rather than sequential so an identifier cannot be guessed to rate
+	 * or probe somebody else's conversation.
+	 *
+	 * @return string
+	 */
+	private static function new_id() {
+		return substr( bin2hex( random_bytes( 12 ) ), 0, 24 );
+	}
+
+	/**
+	 * Record a visitor rating for one stored exchange.
+	 *
+	 * Only the rating is stored. Nothing about the rater is added, and an
+	 * unknown identifier is refused without revealing whether it ever existed.
+	 *
+	 * @param string $id     Entry identifier.
+	 * @param int    $rating 1 for helpful, -1 for not helpful.
+	 * @return bool Whether a rating was stored.
+	 */
+	public static function rate( $id, $rating ) {
+		if ( ! self::enabled() ) {
+			return false;
+		}
+
+		$id = preg_replace( '/[^a-f0-9]/', '', strtolower( (string) $id ) );
+		if ( 24 !== strlen( (string) $id ) ) {
+			return false;
+		}
+
+		$rating = (int) $rating;
+		if ( 1 !== $rating && -1 !== $rating ) {
+			return false;
+		}
+
+		$entries = self::all();
+		$found   = false;
+		foreach ( $entries as $index => $entry ) {
+			if ( ! empty( $entry['id'] ) && hash_equals( (string) $entry['id'], (string) $id ) ) {
+				$entries[ $index ]['rating']      = $rating;
+				$entries[ $index ]['rating_time'] = time();
+				$found                            = true;
+				break;
+			}
+		}
+
+		if ( ! $found ) {
+			return false;
+		}
+
+		update_option( self::OPTION_LOG, $entries, false );
+		return true;
+	}
+
+	/**
+	 * Search stored entries with pagination.
+	 *
+	 * @param array $args search, source, rating, page, per_page.
+	 * @return array {
+	 *     @type array $entries Matching entries, newest first.
+	 *     @type int   $total   Total matches.
+	 *     @type int   $page    Current page.
+	 *     @type int   $pages   Total pages.
+	 * }
+	 */
+	public static function query( $args = array() ) {
+		$args = is_array( $args ) ? $args : array();
+
+		$search   = isset( $args['search'] ) ? trim( wp_strip_all_tags( (string) $args['search'] ) ) : '';
+		$source   = isset( $args['source'] ) ? sanitize_key( (string) $args['source'] ) : '';
+		$rating   = isset( $args['rating'] ) ? (string) $args['rating'] : '';
+		$page     = max( 1, isset( $args['page'] ) ? absint( $args['page'] ) : 1 );
+		$per_page = max( 5, min( 100, isset( $args['per_page'] ) ? absint( $args['per_page'] ) : 20 ) );
+
+		$entries = array_reverse( self::all() );
+		$matched = array();
+
+		foreach ( $entries as $entry ) {
+			if ( '' !== $source && ( ! isset( $entry['source'] ) || $entry['source'] !== $source ) ) {
+				continue;
+			}
+			if ( 'up' === $rating && 1 !== (int) ( $entry['rating'] ?? 0 ) ) {
+				continue;
+			}
+			if ( 'down' === $rating && -1 !== (int) ( $entry['rating'] ?? 0 ) ) {
+				continue;
+			}
+			if ( 'none' === $rating && 0 !== (int) ( $entry['rating'] ?? 0 ) ) {
+				continue;
+			}
+			if ( '' !== $search ) {
+				$haystack = ( $entry['question'] ?? '' ) . ' ' . ( $entry['answer'] ?? '' ) . ' ' . ( $entry['model'] ?? '' );
+				if ( false === stripos( $haystack, $search ) ) {
+					continue;
+				}
+			}
+			$matched[] = $entry;
+		}
+
+		$total = count( $matched );
+		$pages = max( 1, (int) ceil( $total / $per_page ) );
+		$page  = min( $page, $pages );
+
+		return array(
+			'entries'  => array_slice( $matched, ( $page - 1 ) * $per_page, $per_page ),
+			'total'    => $total,
+			'page'     => $page,
+			'pages'    => $pages,
+			'per_page' => $per_page,
+		);
+	}
+
+	/**
+	 * Rating totals for the admin summary.
+	 *
+	 * @return array
+	 */
+	public static function ratings() {
+		$up   = 0;
+		$down = 0;
+		foreach ( self::all() as $entry ) {
+			$rating = (int) ( $entry['rating'] ?? 0 );
+			if ( 1 === $rating ) {
+				$up++;
+			} elseif ( -1 === $rating ) {
+				$down++;
+			}
+		}
+		return array( 'up' => $up, 'down' => $down );
+	}
+
+	/**
+	 * Stored entries as CSV rows, newest first.
+	 *
+	 * @return array Rows including a header row.
+	 */
+	public static function export_rows() {
+		$rows = array(
+			array( 'time_utc', 'user_id', 'source', 'model', 'input_tokens', 'output_tokens', 'rating', 'question', 'answer' ),
+		);
+		foreach ( array_reverse( self::all() ) as $entry ) {
+			$rows[] = array(
+				gmdate( 'Y-m-d H:i:s', (int) ( $entry['time'] ?? 0 ) ),
+				(int) ( $entry['user'] ?? 0 ),
+				(string) ( $entry['source'] ?? '' ),
+				(string) ( $entry['model'] ?? '' ),
+				(int) ( $entry['input_tokens'] ?? 0 ),
+				(int) ( $entry['output_tokens'] ?? 0 ),
+				(int) ( $entry['rating'] ?? 0 ),
+				(string) ( $entry['question'] ?? '' ),
+				(string) ( $entry['answer'] ?? '' ),
+			);
+		}
+		return $rows;
 	}
 
 	/**
@@ -178,6 +339,7 @@ class AI_Chat_Bedrock_Conversations {
 				continue;
 			}
 			$clean[] = array(
+				'id'            => isset( $entry['id'] ) && preg_match( '/^[a-f0-9]{24}$/', (string) $entry['id'] ) ? (string) $entry['id'] : '',
 				'time'          => (int) $entry['time'],
 				'user'          => isset( $entry['user'] ) ? (int) $entry['user'] : 0,
 				'source'        => isset( $entry['source'] ) ? sanitize_key( $entry['source'] ) : 'chat',
@@ -186,6 +348,8 @@ class AI_Chat_Bedrock_Conversations {
 				'answer'        => isset( $entry['answer'] ) ? (string) $entry['answer'] : '',
 				'input_tokens'  => isset( $entry['input_tokens'] ) ? (int) $entry['input_tokens'] : 0,
 				'output_tokens' => isset( $entry['output_tokens'] ) ? (int) $entry['output_tokens'] : 0,
+				'rating'        => in_array( (int) ( $entry['rating'] ?? 0 ), array( 1, -1 ), true ) ? (int) $entry['rating'] : 0,
+				'rating_time'   => isset( $entry['rating_time'] ) ? (int) $entry['rating_time'] : 0,
 			);
 		}
 

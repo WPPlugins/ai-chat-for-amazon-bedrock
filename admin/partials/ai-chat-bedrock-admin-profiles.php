@@ -108,6 +108,13 @@ $value = function ( $key, $default = '' ) use ( $current ) {
 					<td><input type="text" id="aicfab_profile_welcome" name="welcome_message" class="regular-text" maxlength="500" value="<?php echo esc_attr( $value( 'welcome_message' ) ); ?>"></td>
 				</tr>
 				<tr>
+					<th scope="row"><label for="aicfab_profile_suggestions"><?php esc_html_e( 'Suggested questions', 'ai-chat-for-amazon-bedrock' ); ?></label></th>
+					<td>
+						<textarea id="aicfab_profile_suggestions" name="suggested_questions" rows="3" class="large-text code"><?php echo esc_textarea( $value( 'suggested_questions' ) ); ?></textarea>
+						<p class="description"><?php esc_html_e( 'One per line, up to four. Leave empty to inherit the main settings.', 'ai-chat-for-amazon-bedrock' ); ?></p>
+					</td>
+				</tr>
+				<tr>
 					<th scope="row"><?php esc_html_e( 'Limits', 'ai-chat-for-amazon-bedrock' ); ?></th>
 					<td>
 						<label><?php esc_html_e( 'Max tokens', 'ai-chat-for-amazon-bedrock' ); ?>

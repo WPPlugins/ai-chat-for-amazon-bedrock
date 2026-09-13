@@ -40,22 +40,44 @@
         const $launcher = $popup.find('.ai-chat-bedrock-launcher');
         const $panel = $popup.find('.ai-chat-bedrock-popup-panel');
 
-        function setOpen(open) {
+        const stateKey = 'aicfabPopupOpen';
+
+        function remember(open) {
+            try {
+                window.sessionStorage.setItem(stateKey, open ? '1' : '0');
+            } catch (error) {
+                // Session storage is unavailable; the state simply is not remembered.
+            }
+        }
+
+        function setOpen(open, focus) {
             $popup.attr('data-state', open ? 'open' : 'closed');
             $launcher.attr('aria-expanded', open ? 'true' : 'false');
             $panel.prop('hidden', !open);
-            if (open) {
+            if (open && false !== focus) {
                 $panel.find('.ai-chat-bedrock-textarea').trigger('focus');
             }
         }
 
         $launcher.on('click', function () {
-            setOpen('open' !== $popup.attr('data-state'));
+            const open = 'open' !== $popup.attr('data-state');
+            setOpen(open);
+            remember(open);
         });
+
+        // Keep the panel open while the visitor browses other pages in this tab.
+        try {
+            if ('1' === window.sessionStorage.getItem(stateKey)) {
+                setOpen(true, false);
+            }
+        } catch (error) {
+            // Ignore storage failures.
+        }
 
         $(document).on('keydown', function (event) {
             if ('Escape' === event.key && 'open' === $popup.attr('data-state')) {
                 setOpen(false);
+                remember(false);
                 $launcher.trigger('focus');
             }
         });
@@ -68,6 +90,7 @@
         const $submit = $container.find('.ai-chat-bedrock-submit');
         const $clear = $container.find('.ai-chat-bedrock-clear');
         const $form = $container.find('.ai-chat-bedrock-form');
+        const $suggestions = $container.find('.ai-chat-bedrock-suggestions');
         const $usage = $container.find('.ai-chat-bedrock-usage');
         const profile = String($container.attr('data-profile') || '');
         let history = [];
@@ -133,7 +156,70 @@
             return $button;
         }
 
+        function feedbackControls(entryId) {
+            if (!params.feedback_url || !entryId) {
+                return null;
+            }
+
+            const $wrap = $('<span>', { 'class': 'ai-chat-bedrock-feedback' });
+            const $label = $('<span>', { 'class': 'ai-chat-bedrock-feedback-label' }).text(params.i18n.feedback_prompt || '');
+            const buttons = {};
+
+            const rate = function (value) {
+                if ($wrap.data('sent')) {
+                    return;
+                }
+                $wrap.data('sent', true);
+                $.ajax({
+                    url: params.feedback_url,
+                    method: 'POST',
+                    dataType: 'json',
+                    contentType: 'application/json',
+                    headers: params.rest_nonce ? { 'X-WP-Nonce': params.rest_nonce } : {},
+                    data: JSON.stringify({ entry: entryId, rating: value })
+                }).done(function () {
+                    $wrap.empty().append($('<span>', { 'class': 'ai-chat-bedrock-feedback-label' }).text(params.i18n.feedback_thanks || ''));
+                }).fail(function () {
+                    $wrap.data('sent', false);
+                    buttons.up.prop('disabled', false);
+                    buttons.down.prop('disabled', false);
+                });
+            };
+
+            buttons.up = $('<button>', {
+                type: 'button',
+                'class': 'ai-chat-bedrock-feedback-button',
+                title: params.i18n.feedback_up || '',
+                'aria-label': params.i18n.feedback_up || ''
+            }).text('👍').on('click', function () { rate('up'); });
+
+            buttons.down = $('<button>', {
+                type: 'button',
+                'class': 'ai-chat-bedrock-feedback-button',
+                title: params.i18n.feedback_down || '',
+                'aria-label': params.i18n.feedback_down || ''
+            }).text('👎').on('click', function () { rate('down'); });
+
+            $wrap.append($label, buttons.up, buttons.down);
+            return $wrap;
+        }
+
+        function attachFeedback(bubble, entryId) {
+            if (!bubble || !bubble.message || !entryId) {
+                return;
+            }
+            const $meta = bubble.message.find('.ai-chat-bedrock-message-meta').first();
+            if (!$meta.length || $meta.find('.ai-chat-bedrock-feedback').length) {
+                return;
+            }
+            const controls = feedbackControls(entryId);
+            if (controls) {
+                $meta.append(controls);
+            }
+        }
+
         function appendBubble(isUser) {
+            hideSuggestions();
             const $content = $('<div>', { 'class': 'ai-chat-bedrock-message-content' });
             const $body = $('<div>', { 'class': 'ai-chat-bedrock-message-body' });
             const $meta = $('<div>', { 'class': 'ai-chat-bedrock-message-meta' });
@@ -189,11 +275,24 @@
             history = history.slice(-MAX_HISTORY);
         }
 
+        function hideSuggestions() {
+            if ($suggestions.length) {
+                $suggestions.attr('hidden', 'hidden');
+            }
+        }
+
+        function showSuggestions() {
+            if ($suggestions.length) {
+                $suggestions.removeAttr('hidden');
+            }
+        }
+
         function addMessage(content, isUser) {
             const bubble = appendBubble(isUser);
             bubble.content.html(formatMessage(content));
             remember(isUser ? 'user' : 'assistant', content);
             scrollToBottom();
+            return bubble;
         }
 
         function showError(message, retry) {
@@ -240,7 +339,8 @@
                 $typing.remove();
                 $messages.find('.ai-chat-bedrock-status').remove();
                 if (response && response.success && response.data && typeof response.data.message === 'string') {
-                    addMessage(response.data.message, false);
+                    const bubble = addMessage(response.data.message, false);
+                    attachFeedback(bubble, response.data.entry);
                     showUsage(response.usage);
                 } else {
                     showError(
@@ -320,6 +420,7 @@
                 }
                 if (state.bubble) {
                     state.bubble.content.removeClass('is-streaming');
+                    attachFeedback(state.bubble, payload.entry);
                 }
                 showUsage(payload.usage);
             }
@@ -479,6 +580,16 @@
             element.style.height = Math.min(220, Math.max(58, element.scrollHeight)) + 'px';
         }
 
+        $suggestions.on('click', '.ai-chat-bedrock-suggestion', function () {
+            const text = String($(this).text() || '').trim();
+            if (!text || pending) {
+                return;
+            }
+            $textarea.val(text);
+            autoGrow();
+            submitMessage();
+        });
+
         $form.on('submit', submitMessage);
         $submit.on('click', submitMessage);
         $textarea.on('input', autoGrow);
@@ -496,6 +607,7 @@
             $usage.text('');
             $textarea.val('');
             autoGrow();
+            showSuggestions();
             const $welcome = $('<div>', { 'class': 'ai-chat-bedrock-welcome-message' });
             const $message = $('<div>', { 'class': 'ai-chat-bedrock-message ai-message' });
             $message.append(avatar(false), $('<div>', { 'class': 'ai-chat-bedrock-message-content' }).text(params.welcome_message));

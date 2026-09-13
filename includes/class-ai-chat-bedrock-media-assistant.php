@@ -23,6 +23,7 @@ class AI_Chat_Bedrock_Media_Assistant {
 	const ALT_MAX_CHARS   = 160;
 	const EXCERPT_MAX     = 320;
 	const RATE_LIMIT      = 20;
+	const MAX_BULK        = 20;
 
 	/**
 	 * Whether the media helpers are enabled.

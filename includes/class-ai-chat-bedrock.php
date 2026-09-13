@@ -35,8 +35,8 @@ class AI_Chat_Bedrock {
 		require_once $base . 'includes/class-ai-chat-bedrock-aws.php';
 		require_once $base . 'includes/class-ai-chat-bedrock-models.php';
 		require_once $base . 'includes/class-ai-chat-bedrock-diagnostics.php';
-		require_once $base . 'includes/class-ai-chat-bedrock-profiles.php';
 		require_once $base . 'includes/class-ai-chat-bedrock-chat-request.php';
+		require_once $base . 'includes/class-ai-chat-bedrock-profiles.php';
 		require_once $base . 'includes/class-ai-chat-bedrock-retrieval.php';
 		require_once $base . 'includes/class-ai-chat-bedrock-abilities.php';
 		require_once $base . 'includes/class-ai-chat-bedrock-site-abilities.php';
@@ -47,6 +47,7 @@ class AI_Chat_Bedrock {
 		require_once $base . 'includes/class-ai-chat-bedrock-editor-assistant.php';
 		require_once $base . 'includes/class-ai-chat-bedrock-content-generator.php';
 		require_once $base . 'includes/class-ai-chat-bedrock-media-assistant.php';
+		require_once $base . 'includes/class-ai-chat-bedrock-feedback.php';
 		require_once $base . 'includes/class-ai-chat-bedrock-stream.php';
 		require_once $base . 'admin/class-ai-chat-bedrock-admin.php';
 		require_once $base . 'public/class-ai-chat-bedrock-public.php';
@@ -80,6 +81,10 @@ class AI_Chat_Bedrock {
 		$this->loader->add_action( 'admin_notices', $admin, 'render_setup_notice' );
 		$this->loader->add_filter( 'media_row_actions', $admin, 'add_media_row_action', 10, 2 );
 		$this->loader->add_action( 'admin_post_ai_chat_bedrock_alt_text', $admin, 'handle_alt_text_action' );
+		$this->loader->add_filter( 'bulk_actions-upload', $admin, 'add_media_bulk_action' );
+		$this->loader->add_filter( 'handle_bulk_actions-upload', $admin, 'handle_media_bulk_action', 10, 3 );
+		$this->loader->add_action( 'admin_notices', $admin, 'render_media_notice' );
+		$this->loader->add_action( 'admin_post_ai_chat_bedrock_export_conversations', $admin, 'handle_export_conversations' );
 
 		$diagnostics = new AI_Chat_Bedrock_Diagnostics();
 		$this->loader->add_filter( 'site_status_tests', $diagnostics, 'register_site_health_tests' );
@@ -103,6 +108,9 @@ class AI_Chat_Bedrock {
 
 		$media = new AI_Chat_Bedrock_Media_Assistant();
 		$this->loader->add_action( 'rest_api_init', $media, 'register_routes' );
+
+		$feedback = new AI_Chat_Bedrock_Feedback();
+		$this->loader->add_action( 'rest_api_init', $feedback, 'register_routes' );
 		$this->loader->add_action( 'enqueue_block_editor_assets', $assistant, 'enqueue_editor_assets' );
 	}
 

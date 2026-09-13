@@ -3,7 +3,7 @@ Contributors: glay, glayguo
 Tags: amazon bedrock, claude, chatbot, mcp, mcp-server
 Requires at least: 6.4
 Tested up to: 7.1
-Stable tag: 1.8.0
+Stable tag: 1.9.0
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -133,6 +133,14 @@ A site-wide floating chat can also be enabled in the settings, with its own prof
 
 Turn a topic into a draft post from the admin. Choose a tone, an approximate length and an optional language, and add source notes the draft should rely on. Output is always created as a draft, existing posts are never modified, and the model is instructed not to invent statistics, quotes, prices, dates or named sources. Requires the `edit_posts` capability and is rate limited.
 
+= Suggested questions =
+
+Visitors rarely know what to ask. Add up to four suggested questions and they appear as buttons above the input, disappear once the conversation starts, and come back when the chat is cleared. Each profile can define its own list or inherit the main settings.
+
+= Answer feedback =
+
+When the conversation log is enabled, every answer gets a discreet **Was this helpful?** control. Only the rating is stored, never anything about the visitor, and the log screen can filter by helpful, not helpful or not rated so you can see where answers fall short.
+
 = Image alt text and excerpts =
 
 Optional media helpers, disabled by default. The media library gains a **Generate alt text** action that describes an image with a Bedrock vision model and stores the result in the standard WordPress alt text field, which helps both screen reader users and search engines. Existing alt text is never replaced unless you explicitly ask for it, only JPEG, PNG, GIF and WebP files are accepted, and images are downscaled before they are sent.
@@ -155,7 +163,7 @@ An optional sidebar in the block editor offers six writing actions: improve, sho
 
 = Conversation log =
 
-Optional and disabled by default. When enabled, questions and answers are stored so administrators can review answer quality and moderation. Storage is capped at the 200 most recent exchanges, retention is configurable from 1 to 90 days, entries can be deleted for one user or all at once, and nothing is stored while the option is off. Enable it only if you disclose the recording to your visitors.
+Optional and disabled by default. When enabled, questions and answers are stored so administrators can review answer quality and moderation. The log can be searched, filtered by source and rating, paginated and exported to CSV. Storage is capped at the 200 most recent exchanges, retention is configurable from 1 to 90 days, entries can be deleted for one user or all at once, and nothing is stored while the option is off. Enable it only if you disclose the recording to your visitors.
 
 = One-click connection with OAuth =
 
@@ -297,6 +305,15 @@ No. Amazon Bedrock and AWS are trademarks of Amazon.com, Inc. or its affiliates.
 
 == Changelog ==
 
+= 1.9.0 =
+* Added suggested questions that appear as buttons above the chat input, with a per-profile list and a global default.
+* Added answer feedback: visitors can mark an answer helpful or not, and only the rating is stored.
+* Added search, source and rating filters, pagination and CSV export to the conversation log, with spreadsheet formula characters neutralized in the export.
+* Added a media library bulk action that generates alt text for up to 20 selected images at once, skipping images that already have alt text.
+* Added result notices after alt text generation, reporting how many images were described, skipped or failed.
+* The floating chat now stays open while a visitor browses other pages in the same tab.
+* Fixed conversation log pruning, which dropped the entry identifier and rating so feedback could not be stored after a prune.
+
 = 1.8.0 =
 * Added optional media helpers: a Generate alt text action in the media library that describes images with a Bedrock vision model, and a Generate excerpt button in the block editor sidebar.
 * Existing alt text is preserved unless overwriting is requested, unsupported file types are refused, and images are downscaled before being sent.
@@ -394,6 +411,9 @@ No. Amazon Bedrock and AWS are trademarks of Amazon.com, Inc. or its affiliates.
 * Initial release.
 
 == Upgrade Notice ==
+
+= 1.9.0 =
+Adds suggested questions, answer feedback, a searchable and exportable conversation log, and bulk alt text. Feedback and the log stay off unless conversation logging is enabled.
 
 = 1.8.0 =
 Fixes the floating chat, which could not open in 1.7.0. Also reorganizes the settings and MCP screens and adds optional alt text and excerpt helpers that stay off until you enable them.

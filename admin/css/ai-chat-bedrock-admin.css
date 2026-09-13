@@ -285,3 +285,24 @@
 .aicfab-mcp-section > h2:first-child {
     margin-top: 16px;
 }
+
+/* Conversation log filters and actions */
+.aicfab-log-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin: 14px 0 10px;
+}
+
+.aicfab-log-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 0 0 16px;
+}
+
+.aicfab-log-count {
+    color: #50575e;
+    margin: 0 0 8px;
+}

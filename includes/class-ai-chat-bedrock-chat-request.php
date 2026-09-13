@@ -11,6 +11,48 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class AI_Chat_Bedrock_Chat_Request {
 
+	const MAX_SUGGESTIONS      = 4;
+	const MAX_SUGGESTION_CHARS = 120;
+
+	/**
+	 * Normalize the suggested questions setting to one question per line.
+	 *
+	 * @param string $value Raw setting value.
+	 * @return string
+	 */
+	public static function sanitize_suggestions( $value ) {
+		$lines  = preg_split( '/\r\n|\r|\n/', (string) $value );
+		$lines  = is_array( $lines ) ? $lines : array();
+		$kept   = array();
+		foreach ( $lines as $line ) {
+			$line = trim( sanitize_text_field( $line ) );
+			if ( '' === $line ) {
+				continue;
+			}
+			$kept[] = AI_Chat_Bedrock_Security::string_substr( $line, 0, self::MAX_SUGGESTION_CHARS );
+			if ( count( $kept ) >= self::MAX_SUGGESTIONS ) {
+				break;
+			}
+		}
+		return implode( "\n", $kept );
+	}
+
+	/**
+	 * Suggested questions for a resolved chat configuration.
+	 *
+	 * @param array $options Effective options, already merged with the profile.
+	 * @return array
+	 */
+	public static function suggestions( $options ) {
+		$options = is_array( $options ) ? $options : array();
+		$raw     = isset( $options['suggested_questions'] ) ? (string) $options['suggested_questions'] : '';
+		$value   = self::sanitize_suggestions( $raw );
+		$list    = '' === $value ? array() : explode( "\n", $value );
+
+		return array_slice( array_values( array_filter( $list ) ), 0, self::MAX_SUGGESTIONS );
+	}
+
+
 	const MAX_MESSAGE_CHARS = 4000;
 	const MAX_HISTORY_BYTES = 50000;
 	const MAX_HISTORY_ITEMS = 12;

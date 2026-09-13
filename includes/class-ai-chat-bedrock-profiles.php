@@ -123,7 +123,7 @@ class AI_Chat_Bedrock_Profiles {
 		$profile = $profiles[ $key ];
 
 		$overrides = array();
-		foreach ( array( 'model_id', 'system_prompt', 'chat_title', 'welcome_message' ) as $field ) {
+		foreach ( array( 'model_id', 'system_prompt', 'chat_title', 'welcome_message', 'suggested_questions' ) as $field ) {
 			if ( isset( $profile[ $field ] ) && '' !== $profile[ $field ] ) {
 				$overrides[ $field ] = $profile[ $field ];
 			}
@@ -218,6 +218,7 @@ class AI_Chat_Bedrock_Profiles {
 			'system_prompt'         => isset( $profile['system_prompt'] ) ? AI_Chat_Bedrock_Security::string_substr( sanitize_textarea_field( (string) $profile['system_prompt'] ), 0, 8000 ) : '',
 			'chat_title'            => isset( $profile['chat_title'] ) ? AI_Chat_Bedrock_Security::string_substr( sanitize_text_field( (string) $profile['chat_title'] ), 0, 120 ) : '',
 			'welcome_message'       => isset( $profile['welcome_message'] ) ? AI_Chat_Bedrock_Security::string_substr( sanitize_text_field( (string) $profile['welcome_message'] ), 0, 500 ) : '',
+			'suggested_questions'   => isset( $profile['suggested_questions'] ) ? AI_Chat_Bedrock_Chat_Request::sanitize_suggestions( (string) $profile['suggested_questions'] ) : '',
 			'max_tokens'            => isset( $profile['max_tokens'] ) ? min( 4000, absint( $profile['max_tokens'] ) ) : 0,
 			'temperature'           => isset( $profile['temperature'] ) && '' !== $profile['temperature'] ? max( 0, min( 1, (float) $profile['temperature'] ) ) : '',
 			'rate_limit_per_minute' => isset( $profile['rate_limit_per_minute'] ) ? min( 60, absint( $profile['rate_limit_per_minute'] ) ) : 0,

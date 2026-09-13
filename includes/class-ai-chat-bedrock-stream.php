@@ -106,7 +106,7 @@ class AI_Chat_Bedrock_Stream {
 		}
 
 		$answer = isset( $response['data']['message'] ) ? (string) $response['data']['message'] : '';
-		AI_Chat_Bedrock_Conversations::record(
+		$entry  = AI_Chat_Bedrock_Conversations::record(
 			$built['message'],
 			$answer,
 			array(
@@ -119,6 +119,9 @@ class AI_Chat_Bedrock_Stream {
 		$done = array( 'message' => $answer );
 		if ( ! empty( $response['usage'] ) && is_array( $response['usage'] ) ) {
 			$done['usage'] = $response['usage'];
+		}
+		if ( is_string( $entry ) && '' !== $entry ) {
+			$done['entry'] = $entry;
 		}
 		$this->send_event( 'done', $done );
 		$this->finish();

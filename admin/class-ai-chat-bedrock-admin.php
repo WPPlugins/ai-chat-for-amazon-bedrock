@@ -135,6 +135,153 @@ class AI_Chat_Bedrock_Admin {
 	}
 
 	/**
+	 * Send the conversation log as a CSV download.
+	 */
+	public function handle_export_conversations() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'Permission denied.', 'ai-chat-for-amazon-bedrock' ), '', array( 'response' => 403 ) );
+		}
+		check_admin_referer( 'ai_chat_bedrock_export_conversations' );
+
+		$rows     = AI_Chat_Bedrock_Conversations::export_rows();
+		$filename = 'ai-chat-bedrock-conversations-' . gmdate( 'Ymd-His' ) . '.csv';
+
+		nocache_headers();
+		header( 'Content-Type: text/csv; charset=utf-8' );
+		header( 'Content-Disposition: attachment; filename="' . $filename . '"' );
+
+		$handle = fopen( 'php://output', 'w' );
+		if ( false === $handle ) {
+			wp_die( esc_html__( 'The export could not be created.', 'ai-chat-for-amazon-bedrock' ) );
+		}
+		foreach ( $rows as $row ) {
+			// Neutralize values a spreadsheet would treat as a formula.
+			$row = array_map(
+				static function ( $value ) {
+					$value = (string) $value;
+					return ( '' !== $value && in_array( $value[0], array( '=', '+', '-', '@' ), true ) ) ? "'" . $value : $value;
+				},
+				$row
+			);
+			fputcsv( $handle, $row );
+		}
+		fclose( $handle );
+		exit;
+	}
+
+	/**
+	 * Offer alt text generation as a media library bulk action.
+	 *
+	 * @param array $actions Existing bulk actions.
+	 * @return array
+	 */
+	public function add_media_bulk_action( $actions ) {
+		if ( ! AI_Chat_Bedrock_Media_Assistant::enabled() || ! current_user_can( 'upload_files' ) ) {
+			return $actions;
+		}
+		$actions['ai_chat_bedrock_alt_text'] = __( 'Generate alt text', 'ai-chat-for-amazon-bedrock' );
+		return $actions;
+	}
+
+	/**
+	 * Run alt text generation for the selected attachments.
+	 *
+	 * Capped per request because every image is a paid model call, and images that
+	 * already have alt text are skipped rather than overwritten.
+	 *
+	 * @param string $redirect Redirect URL.
+	 * @param string $action   Requested action.
+	 * @param array  $ids      Selected attachment IDs.
+	 * @return string
+	 */
+	public function handle_media_bulk_action( $redirect, $action, $ids ) {
+		if ( 'ai_chat_bedrock_alt_text' !== $action ) {
+			return $redirect;
+		}
+		if ( ! AI_Chat_Bedrock_Media_Assistant::enabled() ) {
+			return $redirect;
+		}
+
+		$ids     = array_slice( array_map( 'absint', (array) $ids ), 0, AI_Chat_Bedrock_Media_Assistant::MAX_BULK );
+		$media   = new AI_Chat_Bedrock_Media_Assistant();
+		$done    = 0;
+		$skipped = 0;
+		$failed  = 0;
+
+		foreach ( $ids as $id ) {
+			if ( ! current_user_can( 'edit_post', $id ) ) {
+				$failed++;
+				continue;
+			}
+			$result = $media->generate_alt_text( $id, false );
+			if ( is_wp_error( $result ) ) {
+				$failed++;
+			} elseif ( ! empty( $result['skipped'] ) ) {
+				$skipped++;
+			} else {
+				$done++;
+			}
+		}
+
+		return add_query_arg(
+			array(
+				'aicfab-alt-done'    => $done,
+				'aicfab-alt-skipped' => $skipped,
+				'aicfab-alt-failed'  => $failed,
+			),
+			$redirect
+		);
+	}
+
+	/**
+	 * Report the outcome of alt text generation on the media screen.
+	 */
+	public function render_media_notice() {
+		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+		if ( ! $screen || 'upload' !== $screen->id ) {
+			return;
+		}
+
+		$single = isset( $_GET['aicfab-alt'] ) ? sanitize_key( wp_unslash( $_GET['aicfab-alt'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( '' !== $single ) {
+			if ( 'saved' === $single ) {
+				$message = __( 'Alt text generated and saved.', 'ai-chat-for-amazon-bedrock' );
+				$class   = 'notice-success';
+			} elseif ( 'skipped' === $single ) {
+				$message = __( 'That image already has alt text, so it was left unchanged.', 'ai-chat-for-amazon-bedrock' );
+				$class   = 'notice-info';
+			} else {
+				$message = __( 'Alt text could not be generated for that image.', 'ai-chat-for-amazon-bedrock' );
+				$class   = 'notice-error';
+			}
+			printf( '<div class="notice %1$s is-dismissible"><p>%2$s</p></div>', esc_attr( $class ), esc_html( $message ) );
+			return;
+		}
+
+		if ( ! isset( $_GET['aicfab-alt-done'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			return;
+		}
+
+		$done    = absint( wp_unslash( $_GET['aicfab-alt-done'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$skipped = isset( $_GET['aicfab-alt-skipped'] ) ? absint( wp_unslash( $_GET['aicfab-alt-skipped'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$failed  = isset( $_GET['aicfab-alt-failed'] ) ? absint( wp_unslash( $_GET['aicfab-alt-failed'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+
+		printf(
+			'<div class="notice %1$s is-dismissible"><p>%2$s</p></div>',
+			esc_attr( $failed > 0 ? 'notice-warning' : 'notice-success' ),
+			esc_html(
+				sprintf(
+					/* translators: 1: number of images described, 2: number skipped, 3: number that failed. */
+					__( 'Alt text generated for %1$d image(s). Skipped %2$d that already had alt text, and %3$d could not be processed.', 'ai-chat-for-amazon-bedrock' ),
+					$done,
+					$skipped,
+					$failed
+				)
+			)
+		);
+	}
+
+	/**
 	 * Generate and store alt text for one attachment.
 	 */
 	public function handle_alt_text_action() {
@@ -222,7 +369,7 @@ class AI_Chat_Bedrock_Admin {
 		check_admin_referer( 'ai_chat_bedrock_save_profile' );
 
 		$fields = array();
-		foreach ( array( 'key', 'label', 'model_id', 'system_prompt', 'chat_title', 'welcome_message', 'max_tokens', 'temperature', 'rate_limit_per_minute', 'context_results', 'allow_public_chat', 'enable_site_context' ) as $field ) {
+		foreach ( array( 'key', 'label', 'model_id', 'system_prompt', 'chat_title', 'welcome_message', 'suggested_questions', 'max_tokens', 'temperature', 'rate_limit_per_minute', 'context_results', 'allow_public_chat', 'enable_site_context' ) as $field ) {
 			$fields[ $field ] = isset( $_POST[ $field ] ) ? wp_unslash( $_POST[ $field ] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
 		}
 
@@ -333,6 +480,7 @@ class AI_Chat_Bedrock_Admin {
 		$this->field( 'system_prompt', __( 'System prompt', 'ai-chat-for-amazon-bedrock' ), 'system_prompt_render', 'aicfab_chat' );
 		$this->field( 'chat_title', __( 'Chat title', 'ai-chat-for-amazon-bedrock' ), 'chat_title_render', 'aicfab_chat' );
 		$this->field( 'welcome_message', __( 'Welcome message', 'ai-chat-for-amazon-bedrock' ), 'welcome_message_render', 'aicfab_chat' );
+		$this->field( 'suggested_questions', __( 'Suggested questions', 'ai-chat-for-amazon-bedrock' ), 'suggested_questions_render', 'aicfab_chat' );
 		$this->field( 'enable_streaming', __( 'Streaming responses', 'ai-chat-for-amazon-bedrock' ), 'enable_streaming_render', 'aicfab_chat' );
 		$this->field( 'allow_public_chat', __( 'Guest access', 'ai-chat-for-amazon-bedrock' ), 'allow_public_chat_render', 'aicfab_chat' );
 		$this->field( 'rate_limit_per_minute', __( 'Requests per visitor per minute', 'ai-chat-for-amazon-bedrock' ), 'rate_limit_render', 'aicfab_chat' );
@@ -477,6 +625,12 @@ class AI_Chat_Bedrock_Admin {
 		echo '<label>' . esc_html__( 'Keep for', 'ai-chat-for-amazon-bedrock' ) . ' <input type="number" name="ai_chat_bedrock_settings[log_retention_days]" value="' . esc_attr( $retention ) . '" min="1" max="' . esc_attr( AI_Chat_Bedrock_Conversations::MAX_DAYS ) . '" style="width:80px"> ' . esc_html__( 'days', 'ai-chat-for-amazon-bedrock' ) . '</label>';
 		echo '<p class="description">' . esc_html__( 'Disabled by default. When enabled, chat content is stored in the database, capped at 200 recent entries, and visible to administrators. Disclose this to your visitors.', 'ai-chat-for-amazon-bedrock' ) . '</p>';
 	}
+	public function suggested_questions_render() {
+		$value = (string) $this->option( 'suggested_questions', '' );
+		echo '<textarea name="ai_chat_bedrock_settings[suggested_questions]" rows="4" class="large-text code" placeholder="' . esc_attr__( 'What are your opening hours?', 'ai-chat-for-amazon-bedrock' ) . '">' . esc_textarea( $value ) . '</textarea>';
+		echo '<p class="description">' . esc_html__( 'One question per line, up to four. They appear as buttons above the input so visitors know what to ask, and disappear once the conversation starts.', 'ai-chat-for-amazon-bedrock' ) . '</p>';
+	}
+
 	public function media_assistant_render() {
 		$checked = ! empty( $this->option( 'media_assistant', false ) );
 		echo '<label><input type="checkbox" name="ai_chat_bedrock_settings[media_assistant]" value="1" ' . checked( $checked, true, false ) . '> ' . esc_html__( 'Generate image alt text and post excerpts', 'ai-chat-for-amazon-bedrock' ) . '</label>';
@@ -574,6 +728,7 @@ class AI_Chat_Bedrock_Admin {
 		$output['system_prompt']         = isset( $input['system_prompt'] ) ? AI_Chat_Bedrock_Security::string_substr( sanitize_textarea_field( $input['system_prompt'] ), 0, 8000 ) : '';
 		$output['chat_title']            = isset( $input['chat_title'] ) ? sanitize_text_field( $input['chat_title'] ) : 'Chat with AI';
 		$output['welcome_message']       = isset( $input['welcome_message'] ) ? sanitize_text_field( $input['welcome_message'] ) : 'Hello! How can I help you today?';
+		$output['suggested_questions']   = isset( $input['suggested_questions'] ) ? AI_Chat_Bedrock_Chat_Request::sanitize_suggestions( $input['suggested_questions'] ) : '';
 		$output['allow_public_chat']     = ! empty( $input['allow_public_chat'] );
 		$output['rate_limit_per_minute'] = max( 1, min( 60, isset( $input['rate_limit_per_minute'] ) ? absint( $input['rate_limit_per_minute'] ) : 5 ) );
 		$output['aws_use_role_credentials'] = ! empty( $input['aws_use_role_credentials'] );

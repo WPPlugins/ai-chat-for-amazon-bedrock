@@ -37,6 +37,7 @@ class AI_Chat_Bedrock_Public {
 				'streaming'         => AI_Chat_Bedrock_Chat_Request::streaming_enabled( $options ),
 				'nonce'             => wp_create_nonce( 'ai_chat_bedrock_nonce' ),
 				'rest_nonce'        => wp_create_nonce( 'wp_rest' ),
+				'feedback_url'      => AI_Chat_Bedrock_Conversations::enabled() ? rest_url( AI_Chat_Bedrock_WP_MCP_Server::NAMESPACE_V1 . AI_Chat_Bedrock_Feedback::REST_ROUTE ) : '',
 				'welcome_message'   => isset( $options['welcome_message'] ) ? $options['welcome_message'] : __( 'Hello! How can I help you today?', 'ai-chat-for-amazon-bedrock' ),
 				'max_message_chars' => 4000,
 				'i18n'              => array(
@@ -45,6 +46,10 @@ class AI_Chat_Bedrock_Public {
 					'copy'          => __( 'Copy', 'ai-chat-for-amazon-bedrock' ),
 					'copied'        => __( 'Copied', 'ai-chat-for-amazon-bedrock' ),
 					'retry'         => __( 'Try again', 'ai-chat-for-amazon-bedrock' ),
+					'feedback_prompt' => __( 'Was this helpful?', 'ai-chat-for-amazon-bedrock' ),
+					'feedback_up'     => __( 'Helpful', 'ai-chat-for-amazon-bedrock' ),
+					'feedback_down'   => __( 'Not helpful', 'ai-chat-for-amazon-bedrock' ),
+					'feedback_thanks' => __( 'Thanks for the feedback.', 'ai-chat-for-amazon-bedrock' ),
 					'too_long'      => __( 'Your message is too long.', 'ai-chat-for-amazon-bedrock' ),
 					/* translators: %d: number of tools being used. */
 					'using_tools'   => __( 'Using %d tool(s) to gather information…', 'ai-chat-for-amazon-bedrock' ),
@@ -162,7 +167,7 @@ class AI_Chat_Bedrock_Public {
 		$response = AI_Chat_Bedrock_Tool_Runner::run( $aws, $built['messages'], $built['message'] );
 
 		if ( ! empty( $response['success'] ) ) {
-			AI_Chat_Bedrock_Conversations::record(
+			$entry = AI_Chat_Bedrock_Conversations::record(
 				$built['message'],
 				isset( $response['data']['message'] ) ? $response['data']['message'] : '',
 				array(
@@ -171,6 +176,9 @@ class AI_Chat_Bedrock_Public {
 					'model'  => isset( $options['model_id'] ) ? $options['model_id'] : '',
 				)
 			);
+			if ( is_string( $entry ) && '' !== $entry ) {
+				$response['data']['entry'] = $entry;
+			}
 		}
 
 		wp_send_json( $response );

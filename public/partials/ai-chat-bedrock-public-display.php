@@ -6,6 +6,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 $profile         = isset( $atts['profile'] ) ? AI_Chat_Bedrock_Profiles::sanitize_key( $atts['profile'] ) : '';
 $options         = AI_Chat_Bedrock_Profiles::resolve( $profile );
 $welcome_message = isset( $options['welcome_message'] ) ? $options['welcome_message'] : __( 'Hello! How can I help you today?', 'ai-chat-for-amazon-bedrock' );
+$suggestions     = AI_Chat_Bedrock_Chat_Request::suggestions( $options );
 $message_id      = wp_unique_id( 'aicfab-message-' );
 $mode            = isset( $atts['mode'] ) && 'popup' === $atts['mode'] ? 'popup' : 'inline';
 $panel_id        = wp_unique_id( 'aicfab-panel-' );
@@ -29,6 +30,13 @@ $launcher        = isset( $atts['launcher'] ) ? $atts['launcher'] : __( 'Chat', 
 			</div>
 		</div>
 	</div>
+	<?php if ( ! empty( $suggestions ) ) : ?>
+		<div class="ai-chat-bedrock-suggestions" aria-label="<?php esc_attr_e( 'Suggested questions', 'ai-chat-for-amazon-bedrock' ); ?>">
+			<?php foreach ( $suggestions as $suggestion ) : ?>
+				<button type="button" class="ai-chat-bedrock-suggestion"><?php echo esc_html( $suggestion ); ?></button>
+			<?php endforeach; ?>
+		</div>
+	<?php endif; ?>
 	<div class="ai-chat-bedrock-input">
 		<form class="ai-chat-bedrock-form">
 			<label class="screen-reader-text" for="<?php echo esc_attr( $message_id ); ?>"><?php esc_html_e( 'Chat message', 'ai-chat-for-amazon-bedrock' ); ?></label>
