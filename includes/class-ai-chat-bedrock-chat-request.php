@@ -21,9 +21,9 @@ class AI_Chat_Bedrock_Chat_Request {
 	 * @return string
 	 */
 	public static function sanitize_suggestions( $value ) {
-		$lines  = preg_split( '/\r\n|\r|\n/', (string) $value );
-		$lines  = is_array( $lines ) ? $lines : array();
-		$kept   = array();
+		$lines = preg_split( '/\r\n|\r|\n/', (string) $value );
+		$lines = is_array( $lines ) ? $lines : array();
+		$kept  = array();
 		foreach ( $lines as $line ) {
 			$line = trim( sanitize_text_field( $line ) );
 			if ( '' === $line ) {
@@ -97,24 +97,40 @@ class AI_Chat_Bedrock_Chat_Request {
 		if ( class_exists( 'AI_Chat_Bedrock_Prompts' ) ) {
 			$system = AI_Chat_Bedrock_Prompts::system_prompt( $system, $options );
 		}
-		$system  = AI_Chat_Bedrock_Security::string_substr( $system, 0, 8000 );
+		$system = AI_Chat_Bedrock_Security::string_substr( $system, 0, 8000 );
 
-		$messages = array( array( 'role' => 'system', 'content' => $system ) );
+		$messages = array(
+			array(
+				'role'    => 'system',
+				'content' => $system,
+			),
+		);
 
 		if ( class_exists( 'AI_Chat_Bedrock_Retrieval' ) ) {
 			$context = AI_Chat_Bedrock_Retrieval::context( $message, $options );
 			if ( '' !== $context ) {
-				$messages[] = array( 'role' => 'system', 'content' => $context );
+				$messages[] = array(
+					'role'    => 'system',
+					'content' => $context,
+				);
 			}
 		}
 
 		$messages = array_merge(
 			$messages,
 			$history,
-			array( array( 'role' => 'user', 'content' => $message ) )
+			array(
+				array(
+					'role'    => 'user',
+					'content' => $message,
+				),
+			)
 		);
 
-		return array( 'messages' => $messages, 'message' => $message );
+		return array(
+			'messages' => $messages,
+			'message'  => $message,
+		);
 	}
 
 	/**

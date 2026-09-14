@@ -20,12 +20,12 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class AI_Chat_Bedrock_AWS_Credentials {
 
-	const IMDS_HOST            = '169.254.169.254';
-	const CONTAINER_HOST       = '169.254.170.2';
-	const ROLE_CACHE_KEY       = 'aicfab_role_credentials';
-	const ROLE_CACHE_MIN_TTL   = 60;
-	const ROLE_CACHE_MAX_TTL   = 900;
-	const ROLE_EXPIRY_BUFFER   = 300;
+	const IMDS_HOST          = '169.254.169.254';
+	const CONTAINER_HOST     = '169.254.170.2';
+	const ROLE_CACHE_KEY     = 'aicfab_role_credentials';
+	const ROLE_CACHE_MIN_TTL = 60;
+	const ROLE_CACHE_MAX_TTL = 900;
+	const ROLE_EXPIRY_BUFFER = 300;
 
 	/**
 	 * Resolve credentials for signing Bedrock requests.

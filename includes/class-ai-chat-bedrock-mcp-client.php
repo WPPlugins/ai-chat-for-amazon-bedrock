@@ -121,7 +121,7 @@ class AI_Chat_Bedrock_MCP_Client {
 			trailingslashit( $this->servers[ $server_name ]['url'] ) . 'mcp/discover',
 			$this->request_args()
 		);
-		$data = $this->decode_response( $response );
+		$data     = $this->decode_response( $response );
 		if ( is_wp_error( $data ) || empty( $data['tools'] ) || ! is_array( $data['tools'] ) ) {
 			return array();
 		}
@@ -168,7 +168,10 @@ class AI_Chat_Bedrock_MCP_Client {
 		$result = AI_Chat_Bedrock_MCP_Transport::call(
 			$this->servers[ $server_name ]['url'],
 			'tools/call',
-			array( 'name' => $tool_name, 'arguments' => is_array( $parameters ) ? $parameters : array() ),
+			array(
+				'name'      => $tool_name,
+				'arguments' => is_array( $parameters ) ? $parameters : array(),
+			),
 			$this->server_auth( $server_name ),
 			$this->timeout
 		);
@@ -181,7 +184,10 @@ class AI_Chat_Bedrock_MCP_Client {
 		}
 
 		$args            = $this->request_args();
-		$args['headers'] = array( 'Accept' => 'application/json', 'Content-Type' => 'application/json' );
+		$args['headers'] = array(
+			'Accept'       => 'application/json',
+			'Content-Type' => 'application/json',
+		);
 		$args['body']    = $body;
 		$response        = wp_safe_remote_post(
 			trailingslashit( $this->servers[ $server_name ]['url'] ) . 'mcp/tools/' . rawurlencode( $tool_name ),
@@ -298,7 +304,7 @@ class AI_Chat_Bedrock_MCP_Client {
 		if ( '' === $name || strlen( $name ) > 64 ) {
 			return array();
 		}
-		$schema     = isset( $tool['parameters'] ) && is_array( $tool['parameters'] ) ? $tool['parameters'] : array();
+		$schema = isset( $tool['parameters'] ) && is_array( $tool['parameters'] ) ? $tool['parameters'] : array();
 		if ( empty( $schema ) && isset( $tool['inputSchema'] ) && is_array( $tool['inputSchema'] ) ) {
 			$schema = $tool['inputSchema'];
 		}
@@ -311,7 +317,7 @@ class AI_Chat_Bedrock_MCP_Client {
 			if ( '' === $key || ! is_array( $property ) ) {
 				continue;
 			}
-			$type = isset( $property['type'] ) && in_array( $property['type'], array( 'string', 'number', 'integer', 'boolean', 'array', 'object' ), true ) ? $property['type'] : 'string';
+			$type               = isset( $property['type'] ) && in_array( $property['type'], array( 'string', 'number', 'integer', 'boolean', 'array', 'object' ), true ) ? $property['type'] : 'string';
 			$properties[ $key ] = array(
 				'type'        => $type,
 				'description' => isset( $property['description'] ) ? sanitize_text_field( $property['description'] ) : '',
@@ -327,7 +333,11 @@ class AI_Chat_Bedrock_MCP_Client {
 		return array(
 			'name'        => $name,
 			'description' => isset( $tool['description'] ) ? sanitize_text_field( $tool['description'] ) : '',
-			'parameters'  => array( 'type' => 'object', 'properties' => empty( $properties ) ? new stdClass() : $properties, 'required' => $required ),
+			'parameters'  => array(
+				'type'       => 'object',
+				'properties' => empty( $properties ) ? new stdClass() : $properties,
+				'required'   => $required,
+			),
 		);
 	}
 }

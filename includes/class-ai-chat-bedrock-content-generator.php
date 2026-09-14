@@ -41,9 +41,21 @@ class AI_Chat_Bedrock_Content_Generator {
 	 */
 	public static function lengths() {
 		return array(
-			'short'  => array( 'label' => __( 'Short (about 300 words)', 'ai-chat-for-amazon-bedrock' ), 'words' => 300, 'tokens' => 900 ),
-			'medium' => array( 'label' => __( 'Medium (about 600 words)', 'ai-chat-for-amazon-bedrock' ), 'words' => 600, 'tokens' => 1600 ),
-			'long'   => array( 'label' => __( 'Long (about 1000 words)', 'ai-chat-for-amazon-bedrock' ), 'words' => 1000, 'tokens' => 2600 ),
+			'short'  => array(
+				'label'  => __( 'Short (about 300 words)', 'ai-chat-for-amazon-bedrock' ),
+				'words'  => 300,
+				'tokens' => 900,
+			),
+			'medium' => array(
+				'label'  => __( 'Medium (about 600 words)', 'ai-chat-for-amazon-bedrock' ),
+				'words'  => 600,
+				'tokens' => 1600,
+			),
+			'long'   => array(
+				'label'  => __( 'Long (about 1000 words)', 'ai-chat-for-amazon-bedrock' ),
+				'words'  => 1000,
+				'tokens' => 2600,
+			),
 		);
 	}
 
@@ -124,8 +136,14 @@ class AI_Chat_Bedrock_Content_Generator {
 			'topic'      => $topic,
 			'max_tokens' => (int) $lengths[ $length ]['tokens'],
 			'messages'   => array(
-				array( 'role' => 'system', 'content' => 'You are a careful editorial writer for a WordPress site. You never fabricate facts and you follow formatting instructions exactly.' ),
-				array( 'role' => 'user', 'content' => $instruction ),
+				array(
+					'role'    => 'system',
+					'content' => 'You are a careful editorial writer for a WordPress site. You never fabricate facts and you follow formatting instructions exactly.',
+				),
+				array(
+					'role'    => 'user',
+					'content' => $instruction,
+				),
 			),
 		);
 	}
@@ -234,8 +252,8 @@ class AI_Chat_Bedrock_Content_Generator {
 			}
 
 			if ( preg_match( '/^(#{2,4})\s*(.+)$/', $chunk, $matches ) ) {
-				$level   = min( 4, max( 2, strlen( $matches[1] ) ) );
-				$heading = esc_html( sanitize_text_field( $matches[2] ) );
+				$level    = min( 4, max( 2, strlen( $matches[1] ) ) );
+				$heading  = esc_html( sanitize_text_field( $matches[2] ) );
 				$blocks[] = sprintf( '<!-- wp:heading {"level":%1$d} --><h%1$d>%2$s</h%1$d><!-- /wp:heading -->', $level, $heading );
 				continue;
 			}

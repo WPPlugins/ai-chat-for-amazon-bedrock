@@ -59,6 +59,7 @@ class AI_Chat_Bedrock_Models {
 	 * @param bool   $refresh Whether to bypass the cache.
 	 * @return array Map of model identifier to label.
 	 */
+	// phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter -- part of the callback signature.
 	public static function options( $region = '', $refresh = false ) {
 		$region = '' !== $region ? sanitize_key( $region ) : self::current_region();
 		$cache  = self::CACHE_PREFIX . $region;
@@ -85,6 +86,7 @@ class AI_Chat_Bedrock_Models {
 	 * @param string $region AWS region.
 	 * @return array|WP_Error
 	 */
+	// phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter -- part of the callback signature.
 	public static function refresh( $region = '' ) {
 		$region = '' !== $region ? sanitize_key( $region ) : self::current_region();
 		$aws    = new AI_Chat_Bedrock_AWS();
@@ -141,6 +143,7 @@ class AI_Chat_Bedrock_Models {
 		);
 	}
 
+	// phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter -- part of the callback signature.
 	private static function discover( $region ) {
 		$aws    = new AI_Chat_Bedrock_AWS();
 		$models = $aws->list_foundation_models();
@@ -198,7 +201,7 @@ class AI_Chat_Bedrock_Models {
 	}
 
 	private static function profile_candidates( $model_id ) {
-		$prefixes  = array( 'us', 'eu', 'apac', 'ap', 'us-gov' );
+		$prefixes   = array( 'us', 'eu', 'apac', 'ap', 'us-gov' );
 		$candidates = array();
 		foreach ( $prefixes as $prefix ) {
 			$candidates[] = $prefix . '.' . $model_id;
@@ -208,8 +211,8 @@ class AI_Chat_Bedrock_Models {
 	}
 
 	private static function with_configured_model( $catalog ) {
-		$options   = get_option( 'ai_chat_bedrock_settings', array() );
-		$options   = is_array( $options ) ? $options : array();
+		$options    = get_option( 'ai_chat_bedrock_settings', array() );
+		$options    = is_array( $options ) ? $options : array();
 		$configured = isset( $options['model_id'] ) ? (string) $options['model_id'] : '';
 
 		if ( '' !== $configured && self::is_valid_id( $configured ) && ! isset( $catalog[ $configured ] ) ) {

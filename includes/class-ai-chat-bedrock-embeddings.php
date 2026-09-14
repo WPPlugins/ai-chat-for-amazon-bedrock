@@ -37,10 +37,10 @@ class AI_Chat_Bedrock_Embeddings {
 		return apply_filters(
 			'ai_chat_bedrock_embedding_models',
 			array(
-				'amazon.titan-embed-text-v2:0'   => __( 'Amazon Titan Text Embeddings V2 (1024)', 'ai-chat-for-amazon-bedrock' ),
-				'amazon.titan-embed-text-v1'     => __( 'Amazon Titan Embeddings G1 Text (1536)', 'ai-chat-for-amazon-bedrock' ),
-				'cohere.embed-english-v3'        => __( 'Cohere Embed English v3 (1024)', 'ai-chat-for-amazon-bedrock' ),
-				'cohere.embed-multilingual-v3'   => __( 'Cohere Embed Multilingual v3 (1024)', 'ai-chat-for-amazon-bedrock' ),
+				'amazon.titan-embed-text-v2:0' => __( 'Amazon Titan Text Embeddings V2 (1024)', 'ai-chat-for-amazon-bedrock' ),
+				'amazon.titan-embed-text-v1'   => __( 'Amazon Titan Embeddings G1 Text (1536)', 'ai-chat-for-amazon-bedrock' ),
+				'cohere.embed-english-v3'      => __( 'Cohere Embed English v3 (1024)', 'ai-chat-for-amazon-bedrock' ),
+				'cohere.embed-multilingual-v3' => __( 'Cohere Embed Multilingual v3 (1024)', 'ai-chat-for-amazon-bedrock' ),
 			)
 		);
 	}
@@ -141,8 +141,8 @@ class AI_Chat_Bedrock_Embeddings {
 
 		$hash = md5( $text );
 		if ( ! $force
-			&& $hash === (string) get_post_meta( $post->ID, self::META_HASH, true )
-			&& $model === (string) get_post_meta( $post->ID, self::META_MODEL, true )
+			&& (string) get_post_meta( $post->ID, self::META_HASH, true ) === $hash
+			&& (string) get_post_meta( $post->ID, self::META_MODEL, true ) === $model
 			&& '' !== (string) get_post_meta( $post->ID, self::META_VECTOR, true ) ) {
 			return 'skipped';
 		}
@@ -169,21 +169,31 @@ class AI_Chat_Bedrock_Embeddings {
 	public static function index_batch( $batch = self::BATCH_SIZE ) {
 		$model = self::model();
 		if ( '' === $model ) {
-			return array( 'indexed' => 0, 'skipped' => 0, 'failed' => 0, 'remaining' => 0, 'total' => 0 );
+			return array(
+				'indexed'   => 0,
+				'skipped'   => 0,
+				'failed'    => 0,
+				'remaining' => 0,
+				'total'     => 0,
+			);
 		}
 
 		$batch   = max( 1, min( 20, absint( $batch ) ) );
 		$pending = self::pending_ids( $model, $batch );
-		$counts  = array( 'indexed' => 0, 'skipped' => 0, 'failed' => 0 );
+		$counts  = array(
+			'indexed' => 0,
+			'skipped' => 0,
+			'failed'  => 0,
+		);
 
 		foreach ( $pending as $post_id ) {
 			$result = self::index_post( $post_id, $model );
 			if ( 'indexed' === $result ) {
-				$counts['indexed']++;
+				++$counts['indexed'];
 			} elseif ( 'skipped' === $result || 'unsupported' === $result ) {
-				$counts['skipped']++;
+				++$counts['skipped'];
 			} else {
-				$counts['failed']++;
+				++$counts['failed'];
 				// A credential or model problem will repeat for every post, so stop early.
 				if ( in_array( $result, array( 'aicfab_no_credentials', 'aicfab_invalid_model', 'aicfab_no_embedding_model' ), true ) ) {
 					break;
@@ -209,7 +219,12 @@ class AI_Chat_Bedrock_Embeddings {
 		$total = self::count_published();
 
 		if ( '' === $model ) {
-			return array( 'total' => $total, 'indexed' => 0, 'pending' => $total, 'model' => '' );
+			return array(
+				'total'   => $total,
+				'indexed' => 0,
+				'pending' => $total,
+				'model'   => '',
+			);
 		}
 
 		$indexed = new WP_Query(
@@ -225,8 +240,15 @@ class AI_Chat_Bedrock_Embeddings {
 				// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- a vector index has to be selected by meta; the result set is capped.
 				'meta_query'             => array(
 					'relation' => 'AND',
-					array( 'key' => self::META_VECTOR, 'compare' => 'EXISTS' ),
-					array( 'key' => self::META_MODEL, 'value' => $model, 'compare' => '=' ),
+					array(
+						'key'     => self::META_VECTOR,
+						'compare' => 'EXISTS',
+					),
+					array(
+						'key'     => self::META_MODEL,
+						'value'   => $model,
+						'compare' => '=',
+					),
 				),
 			)
 		);
@@ -277,8 +299,15 @@ class AI_Chat_Bedrock_Embeddings {
 				// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- a vector index has to be selected by meta; the result set is capped.
 				'meta_query'             => array(
 					'relation' => 'AND',
-					array( 'key' => self::META_VECTOR, 'compare' => 'EXISTS' ),
-					array( 'key' => self::META_MODEL, 'value' => $model, 'compare' => '=' ),
+					array(
+						'key'     => self::META_VECTOR,
+						'compare' => 'EXISTS',
+					),
+					array(
+						'key'     => self::META_MODEL,
+						'value'   => $model,
+						'compare' => '=',
+					),
 				),
 			)
 		);
@@ -299,7 +328,10 @@ class AI_Chat_Bedrock_Embeddings {
 				continue;
 			}
 
-			$scored[] = array( 'score' => $score, 'post' => $post );
+			$scored[] = array(
+				'score' => $score,
+				'post'  => $post,
+			);
 		}
 
 		wp_reset_postdata();
@@ -392,7 +424,13 @@ class AI_Chat_Bedrock_Embeddings {
 	 */
 	public static function run_scheduled_index() {
 		if ( ! self::enabled() || ! self::background_enabled() ) {
-			return array( 'indexed' => 0, 'skipped' => 0, 'failed' => 0, 'remaining' => 0, 'total' => 0 );
+			return array(
+				'indexed'   => 0,
+				'skipped'   => 0,
+				'failed'    => 0,
+				'remaining' => 0,
+				'total'     => 0,
+			);
 		}
 
 		$batch = (int) apply_filters( 'ai_chat_bedrock_cron_batch', self::CRON_BATCH );
@@ -440,7 +478,10 @@ class AI_Chat_Bedrock_Embeddings {
 				'update_post_meta_cache' => false,
 				// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- a vector index has to be selected by meta; the result set is capped.
 				'meta_query'             => array(
-					array( 'key' => self::META_VECTOR, 'compare' => 'EXISTS' ),
+					array(
+						'key'     => self::META_VECTOR,
+						'compare' => 'EXISTS',
+					),
 				),
 			)
 		);
@@ -450,7 +491,7 @@ class AI_Chat_Bedrock_Embeddings {
 			delete_post_meta( (int) $post_id, self::META_VECTOR );
 			delete_post_meta( (int) $post_id, self::META_MODEL );
 			delete_post_meta( (int) $post_id, self::META_HASH );
-			$cleared++;
+			++$cleared;
 		}
 		return $cleared;
 	}
@@ -463,7 +504,7 @@ class AI_Chat_Bedrock_Embeddings {
 	 * @return float Between -1 and 1, or 0 when either vector is empty.
 	 */
 	public static function cosine( $a, $b ) {
-		$dot   = 0.0;
+		$dot    = 0.0;
 		$norm_a = 0.0;
 		$norm_b = 0.0;
 		$count  = min( count( (array) $a ), count( (array) $b ) );
@@ -493,7 +534,7 @@ class AI_Chat_Bedrock_Embeddings {
 		if ( empty( $floats ) ) {
 			return '';
 		}
-		return base64_encode( pack( 'g*', ...$floats ) );
+		return base64_encode( pack( 'g*', ...$floats ) ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- packing a float vector for storage, not obfuscation.
 	}
 
 	/**
@@ -507,7 +548,7 @@ class AI_Chat_Bedrock_Embeddings {
 		if ( '' === $packed ) {
 			return array();
 		}
-		$binary = base64_decode( $packed, true );
+		$binary = base64_decode( $packed, true ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- packing a float vector for storage, not obfuscation.
 		if ( false === $binary || 0 !== strlen( $binary ) % 4 ) {
 			return array();
 		}
@@ -532,9 +573,19 @@ class AI_Chat_Bedrock_Embeddings {
 				// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- a vector index has to be selected by meta; the result set is capped.
 				'meta_query'             => array(
 					'relation' => 'OR',
-					array( 'key' => self::META_VECTOR, 'compare' => 'NOT EXISTS' ),
-					array( 'key' => self::META_HASH, 'compare' => 'NOT EXISTS' ),
-					array( 'key' => self::META_MODEL, 'value' => $model, 'compare' => '!=' ),
+					array(
+						'key'     => self::META_VECTOR,
+						'compare' => 'NOT EXISTS',
+					),
+					array(
+						'key'     => self::META_HASH,
+						'compare' => 'NOT EXISTS',
+					),
+					array(
+						'key'     => self::META_MODEL,
+						'value'   => $model,
+						'compare' => '!=',
+					),
 				),
 			)
 		);

@@ -16,10 +16,10 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class AI_Chat_Bedrock_Site_Abilities {
 
-	const MAX_RESULTS      = 10;
-	const MAX_EXCERPT      = 1500;
-	const MAX_DRAFT_CHARS  = 20000;
-	const MAX_TITLE_CHARS  = 200;
+	const MAX_RESULTS     = 10;
+	const MAX_EXCERPT     = 1500;
+	const MAX_DRAFT_CHARS = 20000;
+	const MAX_TITLE_CHARS = 200;
 
 	/**
 	 * Whether abilities were already registered in this request.
@@ -55,8 +55,14 @@ class AI_Chat_Bedrock_Site_Abilities {
 				'input_schema'        => array(
 					'type'       => 'object',
 					'properties' => array(
-						'query'    => array( 'type' => 'string', 'description' => __( 'Search terms.', 'ai-chat-for-amazon-bedrock' ) ),
-						'per_page' => array( 'type' => 'integer', 'description' => __( 'Maximum results, up to 10.', 'ai-chat-for-amazon-bedrock' ) ),
+						'query'    => array(
+							'type'        => 'string',
+							'description' => __( 'Search terms.', 'ai-chat-for-amazon-bedrock' ),
+						),
+						'per_page' => array(
+							'type'        => 'integer',
+							'description' => __( 'Maximum results, up to 10.', 'ai-chat-for-amazon-bedrock' ),
+						),
 					),
 					'required'   => array( 'query' ),
 				),
@@ -73,7 +79,12 @@ class AI_Chat_Bedrock_Site_Abilities {
 				'description'         => __( 'Return the title, URL and plain-text content of one published post or page. Read only.', 'ai-chat-for-amazon-bedrock' ),
 				'input_schema'        => array(
 					'type'       => 'object',
-					'properties' => array( 'id' => array( 'type' => 'integer', 'description' => __( 'Post ID.', 'ai-chat-for-amazon-bedrock' ) ) ),
+					'properties' => array(
+						'id' => array(
+							'type'        => 'integer',
+							'description' => __( 'Post ID.', 'ai-chat-for-amazon-bedrock' ),
+						),
+					),
 					'required'   => array( 'id' ),
 				),
 				'output_schema'       => array( 'type' => 'object' ),
@@ -90,8 +101,14 @@ class AI_Chat_Bedrock_Site_Abilities {
 				'input_schema'        => array(
 					'type'       => 'object',
 					'properties' => array(
-						'title'   => array( 'type' => 'string', 'description' => __( 'Draft title.', 'ai-chat-for-amazon-bedrock' ) ),
-						'content' => array( 'type' => 'string', 'description' => __( 'Draft body text.', 'ai-chat-for-amazon-bedrock' ) ),
+						'title'   => array(
+							'type'        => 'string',
+							'description' => __( 'Draft title.', 'ai-chat-for-amazon-bedrock' ),
+						),
+						'content' => array(
+							'type'        => 'string',
+							'description' => __( 'Draft body text.', 'ai-chat-for-amazon-bedrock' ),
+						),
 					),
 					'required'   => array( 'title', 'content' ),
 				),
@@ -108,7 +125,12 @@ class AI_Chat_Bedrock_Site_Abilities {
 				'description'         => __( 'Analyse a published post and return suggested title and meta description text. Nothing is saved.', 'ai-chat-for-amazon-bedrock' ),
 				'input_schema'        => array(
 					'type'       => 'object',
-					'properties' => array( 'id' => array( 'type' => 'integer', 'description' => __( 'Post ID.', 'ai-chat-for-amazon-bedrock' ) ) ),
+					'properties' => array(
+						'id' => array(
+							'type'        => 'integer',
+							'description' => __( 'Post ID.', 'ai-chat-for-amazon-bedrock' ),
+						),
+					),
 					'required'   => array( 'id' ),
 				),
 				'output_schema'       => array( 'type' => 'object' ),
@@ -126,8 +148,14 @@ class AI_Chat_Bedrock_Site_Abilities {
 					'input_schema'        => array(
 						'type'       => 'object',
 						'properties' => array(
-							'query'    => array( 'type' => 'string', 'description' => __( 'Product search terms.', 'ai-chat-for-amazon-bedrock' ) ),
-							'per_page' => array( 'type' => 'integer', 'description' => __( 'Maximum results, up to 10.', 'ai-chat-for-amazon-bedrock' ) ),
+							'query'    => array(
+								'type'        => 'string',
+								'description' => __( 'Product search terms.', 'ai-chat-for-amazon-bedrock' ),
+							),
+							'per_page' => array(
+								'type'        => 'integer',
+								'description' => __( 'Maximum results, up to 10.', 'ai-chat-for-amazon-bedrock' ),
+							),
 						),
 					),
 					'output_schema'       => array( 'type' => 'object' ),
@@ -169,7 +197,10 @@ class AI_Chat_Bedrock_Site_Abilities {
 		$per_page = max( 1, min( self::MAX_RESULTS, $per_page ) );
 
 		if ( '' === $query ) {
-			return array( 'results' => array(), 'count' => 0 );
+			return array(
+				'results' => array(),
+				'count'   => 0,
+			);
 		}
 
 		$search = new WP_Query(
@@ -200,7 +231,10 @@ class AI_Chat_Bedrock_Site_Abilities {
 		}
 		wp_reset_postdata();
 
-		return array( 'results' => $results, 'count' => count( $results ) );
+		return array(
+			'results' => $results,
+			'count'   => count( $results ),
+		);
 	}
 
 	/**
@@ -288,8 +322,7 @@ class AI_Chat_Bedrock_Site_Abilities {
 		$description = AI_Chat_Bedrock_Security::string_substr( $content, 0, 155 );
 		$suggested   = AI_Chat_Bedrock_Security::string_substr( $title, 0, 60 );
 
-		return array
-		(
+		return array(
 			'id'                    => (int) $post->ID,
 			'current_title'         => $title,
 			'suggested_title'       => $suggested,
@@ -309,7 +342,10 @@ class AI_Chat_Bedrock_Site_Abilities {
 	 */
 	public function get_products( $input ) {
 		if ( ! class_exists( 'WooCommerce' ) ) {
-			return array( 'results' => array(), 'count' => 0 );
+			return array(
+				'results' => array(),
+				'count'   => 0,
+			);
 		}
 
 		$input    = is_array( $input ) ? $input : array();
@@ -337,9 +373,9 @@ class AI_Chat_Bedrock_Site_Abilities {
 				continue;
 			}
 			$entry = array(
-				'id'    => (int) $post->ID,
-				'name'  => get_the_title( $post ),
-				'url'   => get_permalink( $post ),
+				'id'   => (int) $post->ID,
+				'name' => get_the_title( $post ),
+				'url'  => get_permalink( $post ),
 			);
 
 			if ( function_exists( 'wc_get_product' ) ) {
@@ -354,7 +390,10 @@ class AI_Chat_Bedrock_Site_Abilities {
 		}
 		wp_reset_postdata();
 
-		return array( 'results' => $results, 'count' => count( $results ) );
+		return array(
+			'results' => $results,
+			'count'   => count( $results ),
+		);
 	}
 
 	private function resolve_public_post( $input ) {

@@ -21,39 +21,39 @@ $settings = admin_url( 'admin.php?page=ai-chat-for-amazon-bedrock-settings' );
 
 // Read-only list filters, so a nonce is not required here.
 // phpcs:disable WordPress.Security.NonceVerification.Recommended
-$search = isset( $_GET['aicfab_s'] ) ? sanitize_text_field( wp_unslash( $_GET['aicfab_s'] ) ) : '';
-$source = isset( $_GET['aicfab_source'] ) ? sanitize_key( wp_unslash( $_GET['aicfab_source'] ) ) : '';
-$rating = isset( $_GET['aicfab_rating'] ) ? sanitize_key( wp_unslash( $_GET['aicfab_rating'] ) ) : '';
-$paged  = isset( $_GET['paged'] ) ? absint( wp_unslash( $_GET['paged'] ) ) : 1;
+$aicfab_search = isset( $_GET['aicfab_s'] ) ? sanitize_text_field( wp_unslash( $_GET['aicfab_s'] ) ) : '';
+$source        = isset( $_GET['aicfab_source'] ) ? sanitize_key( wp_unslash( $_GET['aicfab_source'] ) ) : '';
+$rating        = isset( $_GET['aicfab_rating'] ) ? sanitize_key( wp_unslash( $_GET['aicfab_rating'] ) ) : '';
+$aicfab_paged  = isset( $_GET['paged'] ) ? absint( wp_unslash( $_GET['paged'] ) ) : 1;
 // phpcs:enable WordPress.Security.NonceVerification.Recommended
 
 $sources = array( 'chat', 'stream', 'editor', 'ability' );
 $source  = in_array( $source, $sources, true ) ? $source : '';
 $rating  = in_array( $rating, array( 'up', 'down', 'none' ), true ) ? $rating : '';
 
-$results = AI_Chat_Bedrock_Conversations::query(
-    array(
-        'search'   => $search,
-        'source'   => $source,
-        'rating'   => $rating,
-        'page'     => $paged,
-        'per_page' => 20,
-    )
+$results    = AI_Chat_Bedrock_Conversations::query(
+	array(
+		'search'   => $aicfab_search,
+		'source'   => $source,
+		'rating'   => $rating,
+		'page'     => $aicfab_paged,
+		'per_page' => 20,
+	)
 );
 $entries    = $results['entries'];
 $page_base  = admin_url( 'admin.php?page=ai-chat-for-amazon-bedrock-conversations' );
 $filter_url = add_query_arg(
-    array_filter(
-        array(
-            'aicfab_s'      => $search,
-            'aicfab_source' => $source,
-            'aicfab_rating' => $rating,
-        ),
-        static function ( $value ) {
-            return '' !== $value;
-        }
-    ),
-    $page_base
+	array_filter(
+		array(
+			'aicfab_s'      => $aicfab_search,
+			'aicfab_source' => $source,
+			'aicfab_rating' => $rating,
+		),
+		static function ( $value ) {
+			return '' !== $value;
+		}
+	),
+	$page_base
 );
 ?>
 <div class="wrap aicfab-dashboard">
@@ -107,7 +107,7 @@ $filter_url = add_query_arg(
 		<form method="get" action="<?php echo esc_url( admin_url( 'admin.php' ) ); ?>" class="aicfab-log-filters">
 			<input type="hidden" name="page" value="ai-chat-for-amazon-bedrock-conversations">
 			<label class="screen-reader-text" for="aicfab-log-search"><?php esc_html_e( 'Search conversations', 'ai-chat-for-amazon-bedrock' ); ?></label>
-			<input type="search" id="aicfab-log-search" name="aicfab_s" value="<?php echo esc_attr( $search ); ?>" placeholder="<?php esc_attr_e( 'Search questions and answers', 'ai-chat-for-amazon-bedrock' ); ?>" class="regular-text">
+			<input type="search" id="aicfab-log-search" name="aicfab_s" value="<?php echo esc_attr( $aicfab_search ); ?>" placeholder="<?php esc_attr_e( 'Search questions and answers', 'ai-chat-for-amazon-bedrock' ); ?>" class="regular-text">
 
 			<label class="screen-reader-text" for="aicfab-log-source"><?php esc_html_e( 'Source', 'ai-chat-for-amazon-bedrock' ); ?></label>
 			<select id="aicfab-log-source" name="aicfab_source">
@@ -126,7 +126,7 @@ $filter_url = add_query_arg(
 			</select>
 
 			<button type="submit" class="button"><?php esc_html_e( 'Filter', 'ai-chat-for-amazon-bedrock' ); ?></button>
-			<?php if ( '' !== $search || '' !== $source || '' !== $rating ) : ?>
+			<?php if ( '' !== $aicfab_search || '' !== $source || '' !== $rating ) : ?>
 				<a class="button-link" href="<?php echo esc_url( $page_base ); ?>"><?php esc_html_e( 'Reset', 'ai-chat-for-amazon-bedrock' ); ?></a>
 			<?php endif; ?>
 		</form>
@@ -213,7 +213,7 @@ $filter_url = add_query_arg(
 	<?php elseif ( $enabled ) : ?>
 		<p class="aicfab-tool-log-empty">
 			<?php
-			if ( '' !== $search || '' !== $source || '' !== $rating ) {
+			if ( '' !== $aicfab_search || '' !== $source || '' !== $rating ) {
 				esc_html_e( 'No conversations match these filters.', 'ai-chat-for-amazon-bedrock' );
 			} else {
 				esc_html_e( 'No conversations recorded yet.', 'ai-chat-for-amazon-bedrock' );

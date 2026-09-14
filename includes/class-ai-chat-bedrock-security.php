@@ -32,7 +32,7 @@ class AI_Chat_Bedrock_Security {
 		try {
 			$nonce      = random_bytes( SODIUM_CRYPTO_SECRETBOX_NONCEBYTES );
 			$ciphertext = sodium_crypto_secretbox( $value, $nonce, self::encryption_key() );
-			return self::ENCRYPTION_PREFIX . base64_encode( $nonce . $ciphertext );
+			return self::ENCRYPTION_PREFIX . base64_encode( $nonce . $ciphertext ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- storing an encrypted value as text, not obfuscation.
 		} catch ( Exception $exception ) {
 			return '';
 		}
@@ -54,7 +54,7 @@ class AI_Chat_Bedrock_Security {
 			return '';
 		}
 
-		$decoded = base64_decode( substr( $value, strlen( self::ENCRYPTION_PREFIX ) ), true );
+		$decoded = base64_decode( substr( $value, strlen( self::ENCRYPTION_PREFIX ) ), true ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- storing an encrypted value as text, not obfuscation.
 		if ( false === $decoded || strlen( $decoded ) <= SODIUM_CRYPTO_SECRETBOX_NONCEBYTES ) {
 			return '';
 		}
@@ -198,7 +198,10 @@ class AI_Chat_Bedrock_Security {
 				$content = self::string_substr( $content, 0, $max_chars );
 			}
 			if ( '' !== $content ) {
-				$clean[] = array( 'role' => $role, 'content' => $content );
+				$clean[] = array(
+					'role'    => $role,
+					'content' => $content,
+				);
 			}
 		}
 		return $clean;

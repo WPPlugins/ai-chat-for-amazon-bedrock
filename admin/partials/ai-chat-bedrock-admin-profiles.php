@@ -20,8 +20,8 @@ $current  = $editing && isset( $profiles[ $editing ] ) ? $profiles[ $editing ] :
 $notice   = isset( $_GET['aicfab-profile'] ) ? sanitize_key( wp_unslash( $_GET['aicfab-profile'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 $models   = AI_Chat_Bedrock_Models::options();
 
-$value = function ( $key, $default = '' ) use ( $current ) {
-	return isset( $current[ $key ] ) && '' !== $current[ $key ] ? $current[ $key ] : $default;
+$value = function ( $key, $fallback = '' ) use ( $current ) {
+	return isset( $current[ $key ] ) && '' !== $current[ $key ] ? $current[ $key ] : $fallback;
 };
 ?>
 <div class="wrap aicfab-dashboard">

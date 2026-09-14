@@ -14,11 +14,11 @@ if ( ! current_user_can( 'edit_posts' ) ) {
 	return;
 }
 
-$state   = isset( $_GET['aicfab-generated'] ) ? sanitize_key( wp_unslash( $_GET['aicfab-generated'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-$post_id = isset( $_GET['post_id'] ) ? absint( wp_unslash( $_GET['post_id'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-$draft   = $post_id ? get_post( $post_id ) : null;
-$tones   = AI_Chat_Bedrock_Content_Generator::tones();
-$lengths = AI_Chat_Bedrock_Content_Generator::lengths();
+$state          = isset( $_GET['aicfab-generated'] ) ? sanitize_key( wp_unslash( $_GET['aicfab-generated'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+$aicfab_post_id = isset( $_GET['post_id'] ) ? absint( wp_unslash( $_GET['post_id'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+$draft          = $aicfab_post_id ? get_post( $aicfab_post_id ) : null;
+$tones          = AI_Chat_Bedrock_Content_Generator::tones();
+$lengths        = AI_Chat_Bedrock_Content_Generator::lengths();
 ?>
 <div class="wrap aicfab-dashboard">
 	<h1><?php echo esc_html( get_admin_page_title() ); ?></h1>

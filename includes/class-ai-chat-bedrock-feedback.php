@@ -30,8 +30,14 @@ class AI_Chat_Bedrock_Feedback {
 				'callback'            => array( $this, 'handle_request' ),
 				'permission_callback' => array( $this, 'check_permission' ),
 				'args'                => array(
-					'entry'  => array( 'required' => true, 'type' => 'string' ),
-					'rating' => array( 'required' => true, 'type' => 'string' ),
+					'entry'  => array(
+						'required' => true,
+						'type'     => 'string',
+					),
+					'rating' => array(
+						'required' => true,
+						'type'     => 'string',
+					),
 				),
 			)
 		);

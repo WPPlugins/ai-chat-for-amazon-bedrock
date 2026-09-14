@@ -33,7 +33,12 @@ class AI_Chat_Bedrock_Usage {
 		$output = isset( $usage['output_tokens'] ) ? (int) $usage['output_tokens'] : 0;
 
 		if ( ! isset( $totals[ $today ] ) || ! is_array( $totals[ $today ] ) ) {
-			$totals[ $today ] = array( 'requests' => 0, 'input_tokens' => 0, 'output_tokens' => 0, 'models' => array() );
+			$totals[ $today ] = array(
+				'requests'      => 0,
+				'input_tokens'  => 0,
+				'output_tokens' => 0,
+				'models'        => array(),
+			);
 		}
 
 		$totals[ $today ]['requests']      = (int) $totals[ $today ]['requests'] + 1;
@@ -51,7 +56,11 @@ class AI_Chat_Bedrock_Usage {
 
 			if ( '' !== $model ) {
 				if ( ! isset( $models[ $model ] ) || ! is_array( $models[ $model ] ) ) {
-					$models[ $model ] = array( 'requests' => 0, 'input_tokens' => 0, 'output_tokens' => 0 );
+					$models[ $model ] = array(
+						'requests'      => 0,
+						'input_tokens'  => 0,
+						'output_tokens' => 0,
+					);
 				}
 				$models[ $model ]['requests']      = (int) $models[ $model ]['requests'] + 1;
 				$models[ $model ]['input_tokens']  = (int) $models[ $model ]['input_tokens'] + $input;
@@ -81,7 +90,12 @@ class AI_Chat_Bedrock_Usage {
 			}
 			foreach ( $totals[ $day ]['models'] as $model => $entry ) {
 				if ( ! isset( $rows[ $model ] ) ) {
-					$rows[ $model ] = array( 'model' => (string) $model, 'requests' => 0, 'input_tokens' => 0, 'output_tokens' => 0 );
+					$rows[ $model ] = array(
+						'model'         => (string) $model,
+						'requests'      => 0,
+						'input_tokens'  => 0,
+						'output_tokens' => 0,
+					);
 				}
 				$rows[ $model ]['requests']      += isset( $entry['requests'] ) ? (int) $entry['requests'] : 0;
 				$rows[ $model ]['input_tokens']  += isset( $entry['input_tokens'] ) ? (int) $entry['input_tokens'] : 0;
@@ -205,7 +219,12 @@ class AI_Chat_Bedrock_Usage {
 	public static function totals( $days = 7 ) {
 		$days   = max( 1, min( self::RETENTION_DAYS, absint( $days ) ) );
 		$totals = self::all();
-		$result = array( 'requests' => 0, 'input_tokens' => 0, 'output_tokens' => 0, 'days' => $days );
+		$result = array(
+			'requests'      => 0,
+			'input_tokens'  => 0,
+			'output_tokens' => 0,
+			'days'          => $days,
+		);
 
 		for ( $offset = 0; $offset < $days; $offset++ ) {
 			$day = gmdate( 'Y-m-d', time() - ( $offset * DAY_IN_SECONDS ) );

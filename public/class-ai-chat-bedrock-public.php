@@ -41,18 +41,18 @@ class AI_Chat_Bedrock_Public {
 				'welcome_message'   => isset( $options['welcome_message'] ) ? $options['welcome_message'] : __( 'Hello! How can I help you today?', 'ai-chat-for-amazon-bedrock' ),
 				'max_message_chars' => 4000,
 				'i18n'              => array(
-					'generic_error' => __( 'The request could not be completed. Please try again.', 'ai-chat-for-amazon-bedrock' ),
-					'clear_confirm' => __( 'Clear this conversation?', 'ai-chat-for-amazon-bedrock' ),
-					'copy'          => __( 'Copy', 'ai-chat-for-amazon-bedrock' ),
-					'copied'        => __( 'Copied', 'ai-chat-for-amazon-bedrock' ),
-					'retry'         => __( 'Try again', 'ai-chat-for-amazon-bedrock' ),
-					'feedback_prompt' => __( 'Was this helpful?', 'ai-chat-for-amazon-bedrock' ),
-					'feedback_up'     => __( 'Helpful', 'ai-chat-for-amazon-bedrock' ),
-					'feedback_down'   => __( 'Not helpful', 'ai-chat-for-amazon-bedrock' ),
-					'feedback_thanks' => __( 'Thanks for the feedback.', 'ai-chat-for-amazon-bedrock' ),
-					'too_long'      => __( 'Your message is too long.', 'ai-chat-for-amazon-bedrock' ),
+					'generic_error'     => __( 'The request could not be completed. Please try again.', 'ai-chat-for-amazon-bedrock' ),
+					'clear_confirm'     => __( 'Clear this conversation?', 'ai-chat-for-amazon-bedrock' ),
+					'copy'              => __( 'Copy', 'ai-chat-for-amazon-bedrock' ),
+					'copied'            => __( 'Copied', 'ai-chat-for-amazon-bedrock' ),
+					'retry'             => __( 'Try again', 'ai-chat-for-amazon-bedrock' ),
+					'feedback_prompt'   => __( 'Was this helpful?', 'ai-chat-for-amazon-bedrock' ),
+					'feedback_up'       => __( 'Helpful', 'ai-chat-for-amazon-bedrock' ),
+					'feedback_down'     => __( 'Not helpful', 'ai-chat-for-amazon-bedrock' ),
+					'feedback_thanks'   => __( 'Thanks for the feedback.', 'ai-chat-for-amazon-bedrock' ),
+					'too_long'          => __( 'Your message is too long.', 'ai-chat-for-amazon-bedrock' ),
 					/* translators: %d: number of tools being used. */
-					'using_tools'   => __( 'Using %d tool(s) to gather information…', 'ai-chat-for-amazon-bedrock' ),
+					'using_tools'       => __( 'Using %d tool(s) to gather information…', 'ai-chat-for-amazon-bedrock' ),
 					/* translators: %s: comma separated list of tool names. */
 					'using_named_tools' => __( 'Using %s…', 'ai-chat-for-amazon-bedrock' ),
 					/* translators: %d: number of tool calls the agent made. */
@@ -65,7 +65,7 @@ class AI_Chat_Bedrock_Public {
 					/* translators: %s: model identifier that answered instead of the main model. */
 					'fallback_used'     => __( 'The main model was unavailable, so %s answered.', 'ai-chat-for-amazon-bedrock' ),
 					/* translators: 1: input tokens, 2: output tokens. */
-					'usage'         => __( 'Tokens: %1$d in / %2$d out', 'ai-chat-for-amazon-bedrock' ),
+					'usage'             => __( 'Tokens: %1$d in / %2$d out', 'ai-chat-for-amazon-bedrock' ),
 				),
 			)
 		);
@@ -82,7 +82,7 @@ class AI_Chat_Bedrock_Public {
 			return;
 		}
 
-		$directory = plugin_dir_path( dirname( __FILE__ ) ) . 'blocks/chat';
+		$directory = plugin_dir_path( __DIR__ ) . 'blocks/chat';
 		if ( ! file_exists( $directory . '/block.json' ) ) {
 			return;
 		}
@@ -112,15 +112,16 @@ class AI_Chat_Bedrock_Public {
 		return $this->display_chat_interface( $atts );
 	}
 
-	public function display_chat_interface( $atts ) {		$this->enqueue_styles();
+	public function display_chat_interface( $atts ) {
+		$this->enqueue_styles();
 		$this->enqueue_scripts();
 		wp_enqueue_style( $this->plugin_name );
 		wp_enqueue_script( $this->plugin_name );
 
-		$requested = isset( $atts['profile'] ) ? AI_Chat_Bedrock_Profiles::sanitize_key( $atts['profile'] ) : '';
-		$options   = AI_Chat_Bedrock_Profiles::resolve( $requested );
-		$profile   = isset( $options['profile'] ) ? $options['profile'] : '';
-		$atts      = shortcode_atts(
+		$requested        = isset( $atts['profile'] ) ? AI_Chat_Bedrock_Profiles::sanitize_key( $atts['profile'] ) : '';
+		$options          = AI_Chat_Bedrock_Profiles::resolve( $requested );
+		$profile          = isset( $options['profile'] ) ? $options['profile'] : '';
+		$atts             = shortcode_atts(
 			array(
 				'profile'     => $profile,
 				'mode'        => 'inline',
@@ -135,8 +136,8 @@ class AI_Chat_Bedrock_Public {
 			$atts,
 			'ai_chat_bedrock'
 		);
-		$atts['width']   = $this->sanitize_dimension( $atts['width'], '100%' );
-		$atts['height']  = $this->sanitize_dimension( $atts['height'], '500px' );
+		$atts['width']    = $this->sanitize_dimension( $atts['width'], '100%' );
+		$atts['height']   = $this->sanitize_dimension( $atts['height'], '500px' );
 		$atts['profile']  = AI_Chat_Bedrock_Profiles::sanitize_key( isset( $atts['profile'] ) ? $atts['profile'] : '' );
 		$atts['mode']     = in_array( isset( $atts['mode'] ) ? $atts['mode'] : 'inline', array( 'inline', 'popup' ), true ) ? $atts['mode'] : 'inline';
 		$atts['launcher'] = sanitize_text_field( isset( $atts['launcher'] ) ? $atts['launcher'] : __( 'Chat', 'ai-chat-for-amazon-bedrock' ) );
@@ -195,7 +196,7 @@ class AI_Chat_Bedrock_Public {
 				$response['data']['fallback_model'] = sanitize_text_field( (string) $response['fallback_model'] );
 			}
 			if ( ! empty( $response['steps'] ) && is_array( $response['steps'] ) ) {
-				$response['data']['steps'] = $response['steps'];
+				$response['data']['steps']           = $response['steps'];
 				$response['data']['steps_truncated'] = ! empty( $response['steps_truncated'] );
 			}
 		}
@@ -235,7 +236,11 @@ class AI_Chat_Bedrock_Public {
 		$options = get_option( 'ai_chat_bedrock_settings', array() );
 		$options = is_array( $options ) ? $options : array();
 		$profile = isset( $options['popup_profile'] ) ? AI_Chat_Bedrock_Profiles::sanitize_key( $options['popup_profile'] ) : '';
-		$atts    = array( 'mode' => 'popup', 'height' => '460px', 'width' => '360px' );
+		$atts    = array(
+			'mode'   => 'popup',
+			'height' => '460px',
+			'width'  => '360px',
+		);
 		if ( '' !== $profile ) {
 			$atts['profile'] = $profile;
 		}

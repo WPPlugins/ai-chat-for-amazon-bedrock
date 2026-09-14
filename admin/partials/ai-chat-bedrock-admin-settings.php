@@ -14,30 +14,30 @@ if ( ! current_user_can( 'manage_options' ) ) {
 	return;
 }
 
-$tabs    = AI_Chat_Bedrock_Admin::tabs();
-$current = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : 'aws'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-$current = isset( $tabs[ $current ] ) ? $current : 'aws';
-$page    = $tabs[ $current ]['page'];
-$base    = admin_url( 'admin.php?page=ai-chat-for-amazon-bedrock-settings' );
+$aicfab_tabs = AI_Chat_Bedrock_Admin::tabs();
+$current     = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : 'aws'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+$current     = isset( $aicfab_tabs[ $current ] ) ? $current : 'aws';
+$aicfab_page = $aicfab_tabs[ $current ]['page'];
+$base        = admin_url( 'admin.php?page=ai-chat-for-amazon-bedrock-settings' );
 ?>
 <div class="wrap">
 	<h1><?php echo esc_html( get_admin_page_title() ); ?></h1>
 	<?php settings_errors( 'ai_chat_bedrock_settings' ); ?>
 
 	<nav class="nav-tab-wrapper" aria-label="<?php esc_attr_e( 'Settings sections', 'ai-chat-for-amazon-bedrock' ); ?>">
-		<?php foreach ( $tabs as $key => $tab ) : ?>
+		<?php foreach ( $aicfab_tabs as $key => $aicfab_tab ) : ?>
 			<a class="nav-tab <?php echo $key === $current ? 'nav-tab-active' : ''; ?>"
-				href="<?php echo esc_url( add_query_arg( 'tab', $key, $base ) ); ?>"><?php echo esc_html( $tab['label'] ); ?></a>
+				href="<?php echo esc_url( add_query_arg( 'tab', $key, $base ) ); ?>"><?php echo esc_html( $aicfab_tab['label'] ); ?></a>
 		<?php endforeach; ?>
 	</nav>
 
 	<form method="post" action="options.php">
 		<?php
 		settings_fields( 'ai_chat_bedrock_settings' );
-		foreach ( AI_Chat_Bedrock_Admin::fields_for_page( $page ) as $field ) {
+		foreach ( AI_Chat_Bedrock_Admin::fields_for_page( $aicfab_page ) as $field ) {
 			printf( '<input type="hidden" name="ai_chat_bedrock_settings[_aicfab_fields][]" value="%s">', esc_attr( $field ) );
 		}
-		do_settings_sections( $page );
+		do_settings_sections( $aicfab_page );
 		submit_button();
 		?>
 	</form>

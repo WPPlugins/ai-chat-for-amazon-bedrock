@@ -15,9 +15,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class AI_Chat_Bedrock_Editor_Assistant {
 
-	const REST_ROUTE   = '/assist';
-	const MAX_INPUT    = 6000;
-	const RATE_LIMIT   = 20;
+	const REST_ROUTE = '/assist';
+	const MAX_INPUT  = 6000;
+	const RATE_LIMIT = 20;
 
 	/**
 	 * Whether the assistant is enabled.
@@ -77,9 +77,18 @@ class AI_Chat_Bedrock_Editor_Assistant {
 				'callback'            => array( $this, 'handle_request' ),
 				'permission_callback' => array( $this, 'check_permission' ),
 				'args'                => array(
-					'action_type' => array( 'required' => true, 'type' => 'string' ),
-					'text'        => array( 'required' => true, 'type' => 'string' ),
-					'language'    => array( 'required' => false, 'type' => 'string' ),
+					'action_type' => array(
+						'required' => true,
+						'type'     => 'string',
+					),
+					'text'        => array(
+						'required' => true,
+						'type'     => 'string',
+					),
+					'language'    => array(
+						'required' => false,
+						'type'     => 'string',
+					),
 				),
 			)
 		);
@@ -189,14 +198,14 @@ class AI_Chat_Bedrock_Editor_Assistant {
 		}
 
 		$handle = 'ai-chat-bedrock-editor-assistant';
-		$path   = plugin_dir_path( dirname( __FILE__ ) ) . 'admin/js/ai-chat-bedrock-editor.js';
+		$path   = plugin_dir_path( __DIR__ ) . 'admin/js/ai-chat-bedrock-editor.js';
 		if ( ! file_exists( $path ) ) {
 			return;
 		}
 
 		wp_enqueue_script(
 			$handle,
-			plugin_dir_url( dirname( __FILE__ ) ) . 'admin/js/ai-chat-bedrock-editor.js',
+			plugin_dir_url( __DIR__ ) . 'admin/js/ai-chat-bedrock-editor.js',
 			array( 'wp-plugins', 'wp-edit-post', 'wp-element', 'wp-components', 'wp-data', 'wp-i18n', 'wp-api-fetch' ),
 			AI_CHAT_BEDROCK_VERSION,
 			true
@@ -212,9 +221,9 @@ class AI_Chat_Bedrock_Editor_Assistant {
 			'aiChatBedrockEditor',
 			array(
 				'excerptEndpoint' => AI_Chat_Bedrock_Media_Assistant::enabled() ? '/' . AI_Chat_Bedrock_WP_MCP_Server::NAMESPACE_V1 . '/excerpt' : '',
-				'endpoint' => AI_Chat_Bedrock_WP_MCP_Server::NAMESPACE_V1 . self::REST_ROUTE,
-				'actions'  => $labels,
-				'i18n'     => array(
+				'endpoint'        => AI_Chat_Bedrock_WP_MCP_Server::NAMESPACE_V1 . self::REST_ROUTE,
+				'actions'         => $labels,
+				'i18n'            => array(
 					'title'       => __( 'Bedrock assistant', 'ai-chat-for-amazon-bedrock' ),
 					'intro'       => __( 'Paste or select text, choose an action, then copy or insert the suggestion. Nothing is saved automatically.', 'ai-chat-for-amazon-bedrock' ),
 					'placeholder' => __( 'Text to work on…', 'ai-chat-for-amazon-bedrock' ),

@@ -32,10 +32,22 @@ class AI_Chat_Bedrock_Stream {
 				'callback'            => array( $this, 'stream' ),
 				'permission_callback' => array( $this, 'check_permission' ),
 				'args'                => array(
-					'message' => array( 'required' => true, 'type' => 'string' ),
-					'history' => array( 'required' => false, 'type' => 'string' ),
-					'nonce'   => array( 'required' => true, 'type' => 'string' ),
-					'profile' => array( 'required' => false, 'type' => 'string' ),
+					'message' => array(
+						'required' => true,
+						'type'     => 'string',
+					),
+					'history' => array(
+						'required' => false,
+						'type'     => 'string',
+					),
+					'nonce'   => array(
+						'required' => true,
+						'type'     => 'string',
+					),
+					'profile' => array(
+						'required' => false,
+						'type'     => 'string',
+					),
 				),
 			)
 		);
@@ -87,8 +99,8 @@ class AI_Chat_Bedrock_Stream {
 			$this->finish();
 		}
 
-		$aws  = new AI_Chat_Bedrock_AWS( AI_Chat_Bedrock_Profiles::overrides_for_client( $options ) );
-		$emit = function ( $delta ) {
+		$aws   = new AI_Chat_Bedrock_AWS( AI_Chat_Bedrock_Profiles::overrides_for_client( $options ) );
+		$emit  = function ( $delta ) {
 			$this->send_event( 'delta', array( 'text' => (string) $delta ) );
 		};
 		$round = function ( $number, $tools, $names = array(), $labels = array() ) {
@@ -164,5 +176,4 @@ class AI_Chat_Bedrock_Stream {
 	private function finish() {
 		$this->sse()->close();
 	}
-
 }

@@ -70,7 +70,12 @@ class AI_Chat_Bedrock_MCP_Integration {
 		if ( is_array( $server ) && isset( $server['auth']['token'] ) ) {
 			$server['auth']['token'] = '';
 		}
-		wp_send_json_success( array( 'message' => __( 'MCP server registered.', 'ai-chat-for-amazon-bedrock' ), 'server' => $server ) );
+		wp_send_json_success(
+			array(
+				'message' => __( 'MCP server registered.', 'ai-chat-for-amazon-bedrock' ),
+				'server'  => $server,
+			)
+		);
 	}
 
 	public function ajax_unregister_mcp_server() {
@@ -105,9 +110,15 @@ class AI_Chat_Bedrock_MCP_Integration {
 		if ( empty( $tools ) ) {
 			wp_send_json_error( array( 'message' => __( 'No valid tools were discovered.', 'ai-chat-for-amazon-bedrock' ) ), 400 );
 		}
-		wp_send_json_success( array( 'message' => __( 'Tools refreshed.', 'ai-chat-for-amazon-bedrock' ), 'tools' => $tools ) );
+		wp_send_json_success(
+			array(
+				'message' => __( 'Tools refreshed.', 'ai-chat-for-amazon-bedrock' ),
+				'tools'   => $tools,
+			)
+		);
 	}
 
+	// phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter -- part of the callback signature.
 	public function add_mcp_tools_to_payload( $payload, $message ) {
 		if ( ! AI_Chat_Bedrock_Tool_Policy::current_user_may_use_tools() ) {
 			return $payload;
@@ -127,6 +138,7 @@ class AI_Chat_Bedrock_MCP_Integration {
 		return $payload;
 	}
 
+	// phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter -- part of the callback signature.
 	public function process_mcp_tool_calls( $response, $message ) {
 		if ( ! is_array( $response ) ) {
 			return $response;
@@ -140,7 +152,11 @@ class AI_Chat_Bedrock_MCP_Integration {
 		if ( isset( $response['content'] ) && is_array( $response['content'] ) ) {
 			foreach ( $response['content'] as $item ) {
 				if ( is_array( $item ) && isset( $item['type'], $item['name'] ) && 'tool_use' === $item['type'] ) {
-					$calls[] = array( 'id' => isset( $item['id'] ) ? sanitize_key( $item['id'] ) : wp_generate_uuid4(), 'name' => $item['name'], 'parameters' => isset( $item['input'] ) ? $item['input'] : array() );
+					$calls[] = array(
+						'id'         => isset( $item['id'] ) ? sanitize_key( $item['id'] ) : wp_generate_uuid4(),
+						'name'       => $item['name'],
+						'parameters' => isset( $item['input'] ) ? $item['input'] : array(),
+					);
 				}
 			}
 		}
@@ -172,7 +188,10 @@ class AI_Chat_Bedrock_MCP_Integration {
 			$parsed     = $this->mcp_client->parse_tool_name( $call['name'] );
 			$tool_name  = $parsed['server_name'] . '___' . $parsed['tool_name'];
 			$parameters = isset( $call['parameters'] ) && is_array( $call['parameters'] ) ? $call['parameters'] : array();
-			$clean      = array( 'id' => isset( $call['id'] ) ? sanitize_key( $call['id'] ) : wp_generate_uuid4(), 'name' => $tool_name );
+			$clean      = array(
+				'id'   => isset( $call['id'] ) ? sanitize_key( $call['id'] ) : wp_generate_uuid4(),
+				'name' => $tool_name,
+			);
 
 			if ( ! AI_Chat_Bedrock_Tool_Policy::is_tool_allowed( $tool_name, $this->tool_description( $tool_name ) ) ) {
 				$clean['error'] = array(
@@ -197,7 +216,10 @@ class AI_Chat_Bedrock_MCP_Integration {
 			$elapsed = (int) round( ( microtime( true ) - $started ) * 1000 );
 
 			if ( is_wp_error( $result ) ) {
-				$clean['error'] = array( 'code' => $result->get_error_code(), 'message' => $result->get_error_message() );
+				$clean['error'] = array(
+					'code'    => $result->get_error_code(),
+					'message' => $result->get_error_message(),
+				);
 				AI_Chat_Bedrock_Tool_Log::record(
 					array(
 						'tool'     => $tool_name,
@@ -260,7 +282,7 @@ class AI_Chat_Bedrock_MCP_Integration {
 		}
 		AI_Chat_Bedrock_Tool_Policy::save_policy( $policy );
 
-		$capability  = isset( $_POST['mcp_capability'] ) ? sanitize_key( wp_unslash( $_POST['mcp_capability'] ) ) : AI_Chat_Bedrock_Tool_Policy::DEFAULT_CAPABILITY; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- verified in authorize_admin_request().
+		$capability   = isset( $_POST['mcp_capability'] ) ? sanitize_key( wp_unslash( $_POST['mcp_capability'] ) ) : AI_Chat_Bedrock_Tool_Policy::DEFAULT_CAPABILITY; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- verified in authorize_admin_request().
 		$capabilities = array( 'read', 'edit_posts', 'edit_others_posts', 'manage_options' );
 		update_option( AI_Chat_Bedrock_Tool_Policy::OPTION_CAPABILITY, in_array( $capability, $capabilities, true ) ? $capability : AI_Chat_Bedrock_Tool_Policy::DEFAULT_CAPABILITY, false );
 

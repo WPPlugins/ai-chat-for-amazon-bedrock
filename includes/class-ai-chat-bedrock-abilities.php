@@ -17,9 +17,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class AI_Chat_Bedrock_Abilities {
 
-	const TOOL_PREFIX  = 'wpability___';
-	const MAX_TOOLS    = 20;
-	const MAX_TEXT     = 4000;
+	const TOOL_PREFIX = 'wpability___';
+	const MAX_TOOLS   = 20;
+	const MAX_TEXT    = 4000;
 
 	/**
 	 * Whether abilities were already registered in this request.
@@ -92,7 +92,10 @@ class AI_Chat_Bedrock_Abilities {
 			array(
 				'label'               => __( 'Read Amazon Bedrock chat status', 'ai-chat-for-amazon-bedrock' ),
 				'description'         => __( 'Return the plugin configuration status, including credential source, region, model and streaming state. No secret values are returned.', 'ai-chat-for-amazon-bedrock' ),
-				'input_schema'        => array( 'type' => 'object', 'properties' => array() ),
+				'input_schema'        => array(
+					'type'       => 'object',
+					'properties' => array(),
+				),
 				'output_schema'       => array( 'type' => 'object' ),
 				'execute_callback'    => array( $this, 'ability_get_status' ),
 				'permission_callback' => array( $this, 'can_manage' ),
@@ -136,9 +139,15 @@ class AI_Chat_Bedrock_Abilities {
 		$prompt   = AI_Chat_Bedrock_Security::string_substr( $prompt, 0, self::MAX_TEXT );
 		$messages = array();
 		if ( '' !== $system ) {
-			$messages[] = array( 'role' => 'system', 'content' => AI_Chat_Bedrock_Security::string_substr( $system, 0, self::MAX_TEXT ) );
+			$messages[] = array(
+				'role'    => 'system',
+				'content' => AI_Chat_Bedrock_Security::string_substr( $system, 0, self::MAX_TEXT ),
+			);
 		}
-		$messages[] = array( 'role' => 'user', 'content' => $prompt );
+		$messages[] = array(
+			'role'    => 'user',
+			'content' => $prompt,
+		);
 
 		$aws      = new AI_Chat_Bedrock_AWS();
 		$response = $aws->handle_chat_message( array( 'messages' => $messages ) );
@@ -233,7 +242,10 @@ class AI_Chat_Bedrock_Abilities {
 			$tool_name  = (string) $call['name'];
 			$ability_id = $this->ability_id_from_tool( $tool_name );
 			$parameters = isset( $call['parameters'] ) && is_array( $call['parameters'] ) ? $call['parameters'] : array();
-			$clean      = array( 'id' => isset( $call['id'] ) ? sanitize_key( $call['id'] ) : wp_generate_uuid4(), 'name' => $tool_name );
+			$clean      = array(
+				'id'   => isset( $call['id'] ) ? sanitize_key( $call['id'] ) : wp_generate_uuid4(),
+				'name' => $tool_name,
+			);
 
 			$ability = '' !== $ability_id ? $this->get_ability( $ability_id ) : null;
 			if ( null === $ability || ! AI_Chat_Bedrock_Tool_Policy::is_tool_allowed( $tool_name, $this->ability_description( $ability ) ) ) {
@@ -241,7 +253,15 @@ class AI_Chat_Bedrock_Abilities {
 					'code'    => 'ability_not_allowed',
 					'message' => __( 'This ability is not allowed by the site policy.', 'ai-chat-for-amazon-bedrock' ),
 				);
-				AI_Chat_Bedrock_Tool_Log::record( array( 'tool' => $tool_name, 'status' => 'error', 'error' => 'ability_not_allowed', 'keys' => array_keys( $parameters ), 'round' => $round ) );
+				AI_Chat_Bedrock_Tool_Log::record(
+					array(
+						'tool'   => $tool_name,
+						'status' => 'error',
+						'error'  => 'ability_not_allowed',
+						'keys'   => array_keys( $parameters ),
+						'round'  => $round,
+					)
+				);
 				$calls[] = $clean;
 				continue;
 			}
@@ -251,11 +271,31 @@ class AI_Chat_Bedrock_Abilities {
 			$elapsed = (int) round( ( microtime( true ) - $started ) * 1000 );
 
 			if ( is_wp_error( $result ) ) {
-				$clean['error'] = array( 'code' => $result->get_error_code(), 'message' => $result->get_error_message() );
-				AI_Chat_Bedrock_Tool_Log::record( array( 'tool' => $tool_name, 'status' => 'error', 'error' => $result->get_error_code(), 'duration' => $elapsed, 'keys' => array_keys( $parameters ), 'round' => $round ) );
+				$clean['error'] = array(
+					'code'    => $result->get_error_code(),
+					'message' => $result->get_error_message(),
+				);
+				AI_Chat_Bedrock_Tool_Log::record(
+					array(
+						'tool'     => $tool_name,
+						'status'   => 'error',
+						'error'    => $result->get_error_code(),
+						'duration' => $elapsed,
+						'keys'     => array_keys( $parameters ),
+						'round'    => $round,
+					)
+				);
 			} else {
 				$clean['result'] = $result;
-				AI_Chat_Bedrock_Tool_Log::record( array( 'tool' => $tool_name, 'status' => 'ok', 'duration' => $elapsed, 'keys' => array_keys( $parameters ), 'round' => $round ) );
+				AI_Chat_Bedrock_Tool_Log::record(
+					array(
+						'tool'     => $tool_name,
+						'status'   => 'ok',
+						'duration' => $elapsed,
+						'keys'     => array_keys( $parameters ),
+						'round'    => $round,
+					)
+				);
 			}
 			$calls[] = $clean;
 		}
@@ -358,7 +398,10 @@ class AI_Chat_Bedrock_Abilities {
 	}
 
 	private function ability_schema( $ability ) {
-		$schema = array( 'type' => 'object', 'properties' => new stdClass() );
+		$schema = array(
+			'type'       => 'object',
+			'properties' => new stdClass(),
+		);
 		if ( is_object( $ability ) && method_exists( $ability, 'get_input_schema' ) ) {
 			$candidate = $ability->get_input_schema();
 			if ( is_array( $candidate ) && ! empty( $candidate ) ) {
@@ -399,7 +442,10 @@ class AI_Chat_Bedrock_Abilities {
 	private function truncate_result( $result ) {
 		$encoded = wp_json_encode( $result );
 		if ( is_string( $encoded ) && strlen( $encoded ) > 20000 ) {
-			return array( 'truncated' => true, 'preview' => substr( $encoded, 0, 20000 ) );
+			return array(
+				'truncated' => true,
+				'preview'   => substr( $encoded, 0, 20000 ),
+			);
 		}
 		return $result;
 	}

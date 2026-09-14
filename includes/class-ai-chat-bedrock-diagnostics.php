@@ -123,7 +123,7 @@ class AI_Chat_Bedrock_Diagnostics {
 			return $this->result( 'credentials', __( 'AWS credentials', 'ai-chat-for-amazon-bedrock' ), 'fail', __( 'No usable AWS credentials were found. Add credentials or enable IAM role credentials.', 'ai-chat-for-amazon-bedrock' ) );
 		}
 
-		$state = in_array( $status['source'], array( 'options' ), true ) ? 'warn' : 'pass';
+		$state   = in_array( $status['source'], array( 'options' ), true ) ? 'warn' : 'pass';
 		$message = $status['message'];
 		if ( 'options' === $status['source'] ) {
 			$message .= ' ' . __( 'Consider wp-config.php constants or an IAM role so keys are not stored in the database.', 'ai-chat-for-amazon-bedrock' );

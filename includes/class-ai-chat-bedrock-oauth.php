@@ -24,15 +24,15 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class AI_Chat_Bedrock_OAuth {
 
-	const OPTION_CLIENTS   = 'ai_chat_bedrock_oauth_clients';
-	const OPTION_GRANTS    = 'ai_chat_bedrock_oauth_grants';
-	const CODE_PREFIX      = 'aicfab_oauth_code_';
-	const CODE_TTL         = 600;
-	const ACCESS_TTL       = 3600;
-	const REFRESH_TTL      = 2592000;
-	const MAX_CLIENTS      = 25;
-	const MAX_GRANTS       = 50;
-	const SCOPE            = 'mcp';
+	const OPTION_CLIENTS = 'ai_chat_bedrock_oauth_clients';
+	const OPTION_GRANTS  = 'ai_chat_bedrock_oauth_grants';
+	const CODE_PREFIX    = 'aicfab_oauth_code_';
+	const CODE_TTL       = 600;
+	const ACCESS_TTL     = 3600;
+	const REFRESH_TTL    = 2592000;
+	const MAX_CLIENTS    = 25;
+	const MAX_GRANTS     = 50;
+	const SCOPE          = 'mcp';
 
 	/**
 	 * Whether OAuth connections are enabled.
@@ -96,10 +96,10 @@ class AI_Chat_Bedrock_OAuth {
 	 *
 	 * Intercepting the request avoids depending on flushed rewrite rules.
 	 *
-	 * @param bool $continue Whether WordPress should keep parsing the request.
+	 * @param bool $should_continue Whether WordPress should keep parsing the request.
 	 * @return bool
 	 */
-	public function maybe_handle_root_request( $continue ) {
+	public function maybe_handle_root_request( $should_continue ) {
 		$path = isset( $_SERVER['REQUEST_URI'] ) ? wp_parse_url( wp_unslash( $_SERVER['REQUEST_URI'] ), PHP_URL_PATH ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
 		$path = trim( (string) $path, '/' );
 
@@ -118,7 +118,7 @@ class AI_Chat_Bedrock_OAuth {
 			$this->render_authorization_screen();
 		}
 
-		return $continue;
+		return $should_continue;
 	}
 
 	/**
@@ -148,9 +148,9 @@ class AI_Chat_Bedrock_OAuth {
 	 */
 	public function protected_resource_metadata() {
 		return array(
-			'resource'              => rest_url( AI_Chat_Bedrock_WP_MCP_Server::NAMESPACE_V1 . '/mcp' ),
-			'authorization_servers' => array( home_url( '/' ) ),
-			'scopes_supported'      => array( self::SCOPE ),
+			'resource'                 => rest_url( AI_Chat_Bedrock_WP_MCP_Server::NAMESPACE_V1 . '/mcp' ),
+			'authorization_servers'    => array( home_url( '/' ) ),
+			'scopes_supported'         => array( self::SCOPE ),
 			'bearer_methods_supported' => array( 'header' ),
 		);
 	}
@@ -205,7 +205,7 @@ class AI_Chat_Bedrock_OAuth {
 			$clients = array_slice( $clients, -self::MAX_CLIENTS + 1, null, true );
 		}
 
-		$client_id = 'aicfab_' . wp_generate_password( 24, false, false );
+		$client_id             = 'aicfab_' . wp_generate_password( 24, false, false );
 		$clients[ $client_id ] = array(
 			'client_id'     => $client_id,
 			'client_name'   => '' !== $name ? AI_Chat_Bedrock_Security::string_substr( $name, 0, 120 ) : __( 'MCP client', 'ai-chat-for-amazon-bedrock' ),
@@ -216,13 +216,13 @@ class AI_Chat_Bedrock_OAuth {
 
 		return new WP_REST_Response(
 			array(
-				'client_id'                => $client_id,
-				'client_name'              => $clients[ $client_id ]['client_name'],
-				'redirect_uris'            => $clean_redirects,
-				'grant_types'              => array( 'authorization_code', 'refresh_token' ),
-				'response_types'           => array( 'code' ),
+				'client_id'                  => $client_id,
+				'client_name'                => $clients[ $client_id ]['client_name'],
+				'redirect_uris'              => $clean_redirects,
+				'grant_types'                => array( 'authorization_code', 'refresh_token' ),
+				'response_types'             => array( 'code' ),
 				'token_endpoint_auth_method' => 'none',
-				'scope'                    => self::SCOPE,
+				'scope'                      => self::SCOPE,
 			),
 			201
 		);
@@ -413,7 +413,7 @@ class AI_Chat_Bedrock_OAuth {
 			return $this->token_error( 'invalid_grant', __( 'The authorization code does not match this client.', 'ai-chat-for-amazon-bedrock' ) );
 		}
 
-		$expected = rtrim( strtr( base64_encode( hash( 'sha256', $verifier, true ) ), '+/', '-_' ), '=' );
+		$expected = rtrim( strtr( base64_encode( hash( 'sha256', $verifier, true ) ), '+/', '-_' ), '=' ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- PKCE challenge encoding required by the spec, not obfuscation.
 		if ( ! hash_equals( $stored['challenge'], $expected ) ) {
 			return $this->token_error( 'invalid_grant', __( 'The code verifier does not match the challenge.', 'ai-chat-for-amazon-bedrock' ) );
 		}
@@ -541,14 +541,14 @@ class AI_Chat_Bedrock_OAuth {
 		$clients = $this->clients();
 		$rows    = array();
 		foreach ( $this->grants() as $id => $grant ) {
-			$user = get_userdata( (int) $grant['user'] );
+			$user   = get_userdata( (int) $grant['user'] );
 			$rows[] = array(
-				'id'          => $id,
-				'client'      => isset( $clients[ $grant['client_id'] ]['client_name'] ) ? $clients[ $grant['client_id'] ]['client_name'] : $grant['client_id'],
-				'user'        => $user ? $user->display_name : __( 'Unknown user', 'ai-chat-for-amazon-bedrock' ),
-				'created'     => isset( $grant['created'] ) ? (int) $grant['created'] : 0,
-				'expires'     => isset( $grant['access_expires'] ) ? (int) $grant['access_expires'] : 0,
-				'active'      => isset( $grant['access_expires'] ) && (int) $grant['access_expires'] > time(),
+				'id'      => $id,
+				'client'  => isset( $clients[ $grant['client_id'] ]['client_name'] ) ? $clients[ $grant['client_id'] ]['client_name'] : $grant['client_id'],
+				'user'    => $user ? $user->display_name : __( 'Unknown user', 'ai-chat-for-amazon-bedrock' ),
+				'created' => isset( $grant['created'] ) ? (int) $grant['created'] : 0,
+				'expires' => isset( $grant['access_expires'] ) ? (int) $grant['access_expires'] : 0,
+				'active'  => isset( $grant['access_expires'] ) && (int) $grant['access_expires'] > time(),
 			);
 		}
 		return $rows;
@@ -651,7 +651,10 @@ class AI_Chat_Bedrock_OAuth {
 
 	private function token_error( $code, $description, $status = 400 ) {
 		return new WP_REST_Response(
-			array( 'error' => sanitize_key( $code ), 'error_description' => $description ),
+			array(
+				'error'             => sanitize_key( $code ),
+				'error_description' => $description,
+			),
 			$status
 		);
 	}

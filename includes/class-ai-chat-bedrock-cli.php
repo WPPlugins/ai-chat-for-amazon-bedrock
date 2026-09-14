@@ -71,7 +71,11 @@ class AI_Chat_Bedrock_CLI {
 			return;
 		}
 
-		$totals   = array( 'indexed' => 0, 'skipped' => 0, 'failed' => 0 );
+		$totals   = array(
+			'indexed' => 0,
+			'skipped' => 0,
+			'failed'  => 0,
+		);
 		$rounds   = 0;
 		$progress = class_exists( 'WP_CLI\Utils\ProgressBar' ) || function_exists( 'WP_CLI\Utils\make_progress_bar' )
 			? WP_CLI\Utils\make_progress_bar( 'Indexing', (int) $status['pending'] )
@@ -79,7 +83,7 @@ class AI_Chat_Bedrock_CLI {
 
 		do {
 			$counts = AI_Chat_Bedrock_Embeddings::index_batch( $batch );
-			$rounds++;
+			++$rounds;
 
 			$done = (int) $counts['indexed'] + (int) $counts['skipped'];
 			foreach ( array( 'indexed', 'skipped', 'failed' ) as $key ) {
@@ -170,7 +174,7 @@ class AI_Chat_Bedrock_CLI {
 		foreach ( (array) $checks as $check ) {
 			$status = isset( $check['status'] ) ? (string) $check['status'] : 'warn';
 			if ( 'fail' === $status ) {
-				$failed++;
+				++$failed;
 			}
 			$rows[] = array(
 				'check'   => isset( $check['label'] ) ? (string) $check['label'] : '',

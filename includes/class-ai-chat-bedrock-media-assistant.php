@@ -58,8 +58,14 @@ class AI_Chat_Bedrock_Media_Assistant {
 				'callback'            => array( $this, 'handle_alt_text' ),
 				'permission_callback' => array( $this, 'check_permission' ),
 				'args'                => array(
-					'attachment' => array( 'required' => true, 'type' => 'integer' ),
-					'overwrite'  => array( 'required' => false, 'type' => 'boolean' ),
+					'attachment' => array(
+						'required' => true,
+						'type'     => 'integer',
+					),
+					'overwrite'  => array(
+						'required' => false,
+						'type'     => 'boolean',
+					),
 				),
 			)
 		);
@@ -71,8 +77,14 @@ class AI_Chat_Bedrock_Media_Assistant {
 				'callback'            => array( $this, 'handle_excerpt' ),
 				'permission_callback' => array( $this, 'check_permission' ),
 				'args'                => array(
-					'post' => array( 'required' => true, 'type' => 'integer' ),
-					'save' => array( 'required' => false, 'type' => 'boolean' ),
+					'post' => array(
+						'required' => true,
+						'type'     => 'integer',
+					),
+					'save' => array(
+						'required' => false,
+						'type'     => 'boolean',
+					),
 				),
 			)
 		);
@@ -151,12 +163,23 @@ class AI_Chat_Bedrock_Media_Assistant {
 			$prompt .= ' The file is titled: ' . $context . '.';
 		}
 
-		$aws      = new AI_Chat_Bedrock_AWS( array( 'max_tokens' => 200, 'temperature' => 0.2 ) );
+		$aws      = new AI_Chat_Bedrock_AWS(
+			array(
+				'max_tokens'  => 200,
+				'temperature' => 0.2,
+			)
+		);
 		$response = $aws->handle_chat_message(
 			array(
 				'messages' => array(
-					array( 'role' => 'system', 'content' => 'You write concise, factual alternative text for website images. You never speculate about identities or unreadable text.' ),
-					array( 'role' => 'user', 'content' => $prompt ),
+					array(
+						'role'    => 'system',
+						'content' => 'You write concise, factual alternative text for website images. You never speculate about identities or unreadable text.',
+					),
+					array(
+						'role'    => 'user',
+						'content' => $prompt,
+					),
 				),
 				'image'    => $image,
 			)
@@ -207,11 +230,19 @@ class AI_Chat_Bedrock_Media_Assistant {
 			return new WP_Error( 'aicfab_empty_post', __( 'This post has no content to summarize.', 'ai-chat-for-amazon-bedrock' ), array( 'status' => 400 ) );
 		}
 
-		$aws      = new AI_Chat_Bedrock_AWS( array( 'max_tokens' => 300, 'temperature' => 0.2 ) );
+		$aws      = new AI_Chat_Bedrock_AWS(
+			array(
+				'max_tokens'  => 300,
+				'temperature' => 0.2,
+			)
+		);
 		$response = $aws->handle_chat_message(
 			array(
 				'messages' => array(
-					array( 'role' => 'system', 'content' => 'You write short, factual excerpts for WordPress posts. Use only the supplied content and never add new claims.' ),
+					array(
+						'role'    => 'system',
+						'content' => 'You write short, factual excerpts for WordPress posts. Use only the supplied content and never add new claims.',
+					),
 					array(
 						'role'    => 'user',
 						'content' => 'Summarize the following post in one or two sentences, at most 40 words, in the language of the text. Return only the summary.' . "\n\n" . AI_Chat_Bedrock_Security::string_substr( $content, 0, 6000 ),
@@ -228,7 +259,13 @@ class AI_Chat_Bedrock_Media_Assistant {
 		$excerpt = AI_Chat_Bedrock_Security::string_substr( sanitize_text_field( (string) $response['data']['message'] ), 0, self::EXCERPT_MAX );
 		$saved   = false;
 		if ( $save && '' !== $excerpt ) {
-			$updated = wp_update_post( array( 'ID' => $post_id, 'post_excerpt' => $excerpt ), true );
+			$updated = wp_update_post(
+				array(
+					'ID'           => $post_id,
+					'post_excerpt' => $excerpt,
+				),
+				true
+			);
 			if ( is_wp_error( $updated ) ) {
 				return $updated;
 			}
@@ -287,7 +324,10 @@ class AI_Chat_Bedrock_Media_Assistant {
 				$bytes = file_get_contents( $save['path'] ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
 				wp_delete_file( $save['path'] );
 				if ( false !== $bytes && strlen( $bytes ) <= self::MAX_IMAGE_BYTES ) {
-					return array( 'media_type' => 'image/jpeg', 'data' => base64_encode( $bytes ) );
+					return array(
+						'media_type' => 'image/jpeg',
+						'data'       => base64_encode( $bytes ), // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- encoding image bytes for the vision model, not obfuscation.
+					);
 				}
 			}
 			if ( file_exists( $temp ) ) {
@@ -303,6 +343,9 @@ class AI_Chat_Bedrock_Media_Assistant {
 		if ( false === $bytes ) {
 			return new WP_Error( 'aicfab_missing_file', __( 'The image file could not be read.', 'ai-chat-for-amazon-bedrock' ), array( 'status' => 404 ) );
 		}
-		return array( 'media_type' => $mime, 'data' => base64_encode( $bytes ) );
+		return array(
+			'media_type' => $mime,
+			'data'       => base64_encode( $bytes ), // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- encoding image bytes for the vision model, not obfuscation.
+		);
 	}
 }

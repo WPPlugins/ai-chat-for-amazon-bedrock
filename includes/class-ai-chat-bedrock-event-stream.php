@@ -37,7 +37,8 @@ class AI_Chat_Bedrock_Event_Stream {
 			return $events;
 		}
 
-		while ( strlen( $buffer ) >= 12 ) {
+		$length = strlen( $buffer );
+		while ( $length >= 12 ) {
 			$prelude = unpack( 'Ntotal/Nheaders', substr( $buffer, 0, 8 ) );
 			if ( ! is_array( $prelude ) ) {
 				$buffer = '';
@@ -50,12 +51,13 @@ class AI_Chat_Bedrock_Event_Stream {
 				$buffer = '';
 				break;
 			}
-			if ( strlen( $buffer ) < $total ) {
+			if ( $length < $total ) {
 				break;
 			}
 
 			$frame        = substr( $buffer, 0, $total );
 			$buffer       = substr( $buffer, $total );
+			$length       = $length - $total;
 			$header_bytes = substr( $frame, 12, $headers );
 			$payload      = substr( $frame, 12 + $headers, $total - $headers - 16 );
 			$parsed       = self::decode_payload( $payload );
@@ -140,7 +142,7 @@ class AI_Chat_Bedrock_Event_Stream {
 
 		$usage = array();
 		foreach ( $candidates as $candidate ) {
-			$input = self::first_numeric( $candidate, array( 'input_tokens', 'inputTokens', 'inputTokenCount', 'prompt_tokens' ) );
+			$input  = self::first_numeric( $candidate, array( 'input_tokens', 'inputTokens', 'inputTokenCount', 'prompt_tokens' ) );
 			$output = self::first_numeric( $candidate, array( 'output_tokens', 'outputTokens', 'outputTokenCount', 'completion_tokens' ) );
 			if ( null !== $input ) {
 				$usage['input_tokens'] = $input;
@@ -190,7 +192,7 @@ class AI_Chat_Bedrock_Event_Stream {
 		}
 
 		if ( isset( $decoded['bytes'] ) && is_string( $decoded['bytes'] ) ) {
-			$inner = base64_decode( $decoded['bytes'], true );
+			$inner = base64_decode( $decoded['bytes'], true ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- decoding the Bedrock event stream payload, not obfuscation.
 			if ( false === $inner ) {
 				return null;
 			}
@@ -206,20 +208,20 @@ class AI_Chat_Bedrock_Event_Stream {
 
 		while ( $offset + 1 <= $length ) {
 			$name_length = ord( $header_bytes[ $offset ] );
-			$offset++;
+			++$offset;
 			if ( $offset + $name_length + 1 > $length ) {
 				return '';
 			}
 			$header_name = substr( $header_bytes, $offset, $name_length );
 			$offset     += $name_length;
 			$value_type  = ord( $header_bytes[ $offset ] );
-			$offset++;
+			++$offset;
 
 			if ( 7 === $value_type ) {
 				if ( $offset + 2 > $length ) {
 					return '';
 				}
-				$size = unpack( 'n', substr( $header_bytes, $offset, 2 ) );
+				$size    = unpack( 'n', substr( $header_bytes, $offset, 2 ) );
 				$offset += 2;
 				$value   = substr( $header_bytes, $offset, (int) $size[1] );
 				$offset += (int) $size[1];

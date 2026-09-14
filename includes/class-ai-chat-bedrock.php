@@ -25,7 +25,7 @@ class AI_Chat_Bedrock {
 	}
 
 	private function load_dependencies() {
-		$base = plugin_dir_path( dirname( __FILE__ ) );
+		$base = plugin_dir_path( __DIR__ );
 		require_once $base . 'includes/class-ai-chat-bedrock-loader.php';
 		require_once $base . 'includes/class-ai-chat-bedrock-security.php';
 		require_once $base . 'includes/class-ai-chat-bedrock-aws-credentials.php';
@@ -64,7 +64,6 @@ class AI_Chat_Bedrock {
 	}
 
 	private function set_locale() {
-
 	}
 
 	private function define_admin_hooks() {

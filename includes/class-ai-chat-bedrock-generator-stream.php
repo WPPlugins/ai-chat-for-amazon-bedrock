@@ -30,11 +30,26 @@ class AI_Chat_Bedrock_Generator_Stream {
 				'callback'            => array( $this, 'handle_request' ),
 				'permission_callback' => array( $this, 'check_permission' ),
 				'args'                => array(
-					'topic'    => array( 'required' => true, 'type' => 'string' ),
-					'notes'    => array( 'required' => false, 'type' => 'string' ),
-					'tone'     => array( 'required' => false, 'type' => 'string' ),
-					'length'   => array( 'required' => false, 'type' => 'string' ),
-					'language' => array( 'required' => false, 'type' => 'string' ),
+					'topic'    => array(
+						'required' => true,
+						'type'     => 'string',
+					),
+					'notes'    => array(
+						'required' => false,
+						'type'     => 'string',
+					),
+					'tone'     => array(
+						'required' => false,
+						'type'     => 'string',
+					),
+					'length'   => array(
+						'required' => false,
+						'type'     => 'string',
+					),
+					'language' => array(
+						'required' => false,
+						'type'     => 'string',
+					),
 				),
 			)
 		);
@@ -109,7 +124,13 @@ class AI_Chat_Bedrock_Generator_Stream {
 		$draft = $generator->create_draft( $raw, $prepared['topic'], isset( $response['usage'] ) ? $response['usage'] : array() );
 
 		if ( is_wp_error( $draft ) ) {
-			$sse->send( 'error', array( 'message' => $draft->get_error_message(), 'code' => sanitize_key( $draft->get_error_code() ) ) );
+			$sse->send(
+				'error',
+				array(
+					'message' => $draft->get_error_message(),
+					'code'    => sanitize_key( $draft->get_error_code() ),
+				)
+			);
 			$sse->close();
 		}
 

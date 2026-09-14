@@ -21,14 +21,14 @@ class AI_Chat_Bedrock_AWS {
 	private $overrides = array();
 
 	public function __construct( $overrides = array() ) {
-		$this->overrides     = is_array( $overrides ) ? $overrides : array();
-		$options             = get_option( 'ai_chat_bedrock_settings', array() );
-		$options             = is_array( $options ) ? $options : array();
-		$options             = array_merge( $options, $this->overrides );
-		$this->region        = isset( $options['aws_region'] ) ? sanitize_key( $options['aws_region'] ) : 'us-east-1';
-		$this->access_key    = '';
-		$this->secret_key    = '';
-		$this->session_token = '';
+		$this->overrides         = is_array( $overrides ) ? $overrides : array();
+		$options                 = get_option( 'ai_chat_bedrock_settings', array() );
+		$options                 = is_array( $options ) ? $options : array();
+		$options                 = array_merge( $options, $this->overrides );
+		$this->region            = isset( $options['aws_region'] ) ? sanitize_key( $options['aws_region'] ) : 'us-east-1';
+		$this->access_key        = '';
+		$this->secret_key        = '';
+		$this->session_token     = '';
 		$this->credential_source = 'none';
 		$this->credential_error  = '';
 		$this->debug             = isset( $options['debug_mode'] ) && 'on' === $options['debug_mode'];
@@ -89,7 +89,13 @@ class AI_Chat_Bedrock_AWS {
 			return $response;
 		}
 
-		$this->log_debug( 'Falling back to another model', array( 'from' => $prepared['model_id'], 'to' => $fallback ) );
+		$this->log_debug(
+			'Falling back to another model',
+			array(
+				'from' => $prepared['model_id'],
+				'to'   => $fallback,
+			)
+		);
 		$second = $this->invoke_model( $retry['payload'], $fallback );
 		if ( empty( $second['success'] ) ) {
 			// The primary failure is the more useful one to report, but keep the retry visible.
@@ -178,7 +184,10 @@ class AI_Chat_Bedrock_AWS {
 
 		$text    = AI_Chat_Bedrock_Security::string_substr( $text, 0, 8000 );
 		$payload = false !== strpos( $model_id, 'cohere' )
-			? array( 'texts' => array( $text ), 'input_type' => 'search_document' )
+			? array(
+				'texts'      => array( $text ),
+				'input_type' => 'search_document',
+			)
 			: array( 'inputText' => $text );
 
 		$response = $this->invoke_model( $payload, $model_id );
@@ -320,10 +329,10 @@ class AI_Chat_Bedrock_AWS {
 			return new WP_Error( 'aicfab_invalid_region', __( 'The configured AWS region is invalid.', 'ai-chat-for-amazon-bedrock' ) );
 		}
 
-		$options     = get_option( 'ai_chat_bedrock_settings', array() );
-		$options     = is_array( $options ) ? $options : array();
-		$options     = array_merge( $options, $this->overrides );
-		$model_id    = isset( $options['model_id'] ) ? sanitize_text_field( $options['model_id'] ) : 'anthropic.claude-3-haiku-20240307-v1:0';
+		$options  = get_option( 'ai_chat_bedrock_settings', array() );
+		$options  = is_array( $options ) ? $options : array();
+		$options  = array_merge( $options, $this->overrides );
+		$model_id = isset( $options['model_id'] ) ? sanitize_text_field( $options['model_id'] ) : 'anthropic.claude-3-haiku-20240307-v1:0';
 		if ( '' !== $force_model ) {
 			$model_id = sanitize_text_field( (string) $force_model );
 		}
@@ -341,7 +350,10 @@ class AI_Chat_Bedrock_AWS {
 		if ( is_wp_error( $payload ) ) {
 			return $payload;
 		}
-		return array( 'payload' => $payload, 'model_id' => $model_id );
+		return array(
+			'payload'  => $payload,
+			'model_id' => $model_id,
+		);
 	}
 
 	/**
@@ -398,7 +410,13 @@ class AI_Chat_Bedrock_AWS {
 			return $response;
 		}
 
-		$this->log_debug( 'Falling back to another model for streaming', array( 'from' => $prepared['model_id'], 'to' => $fallback ) );
+		$this->log_debug(
+			'Falling back to another model for streaming',
+			array(
+				'from' => $prepared['model_id'],
+				'to'   => $fallback,
+			)
+		);
 		$second = $this->stream_once( $observer, $retry );
 		if ( empty( $second['success'] ) ) {
 			return $this->with_fallback_failure( $response, $second );
@@ -422,8 +440,8 @@ class AI_Chat_Bedrock_AWS {
 			return $this->error( __( 'The Bedrock request could not be encoded.', 'ai-chat-for-amazon-bedrock' ) );
 		}
 
-		$endpoint = $this->service_endpoint( 'bedrock-runtime' ) . '/model/' . rawurlencode( $model_id ) . '/invoke-with-response-stream';
-		$headers  = $this->signed_headers( $endpoint, $body, 'POST', 'bedrock', $this->guardrail_headers() );
+		$endpoint          = $this->service_endpoint( 'bedrock-runtime' ) . '/model/' . rawurlencode( $model_id ) . '/invoke-with-response-stream';
+		$headers           = $this->signed_headers( $endpoint, $body, 'POST', 'bedrock', $this->guardrail_headers() );
 		$headers['Accept'] = 'application/vnd.amazon.eventstream';
 
 		$curl_headers = array();
@@ -431,7 +449,7 @@ class AI_Chat_Bedrock_AWS {
 			$curl_headers[] = $name . ': ' . $value;
 		}
 
-		$state = array(
+		$state   = array(
 			'buffer'     => '',
 			'raw'        => '',
 			'text'       => '',
@@ -443,7 +461,14 @@ class AI_Chat_Bedrock_AWS {
 		$limit   = (int) apply_filters( 'ai_chat_bedrock_stream_max_bytes', 4194304 );
 		$timeout = max( 10, min( 300, (int) apply_filters( 'ai_chat_bedrock_http_timeout', 120 ) ) );
 
-		$this->log_debug( 'Streaming request', array( 'model' => $model_id, 'region' => $this->region, 'payload_bytes' => strlen( $body ) ) );
+		$this->log_debug(
+			'Streaming request',
+			array(
+				'model'         => $model_id,
+				'region'        => $this->region,
+				'payload_bytes' => strlen( $body ),
+			)
+		);
 
 		$handle = curl_init(); // phpcs:ignore WordPress.WP.AlternativeFunctions.curl_curl_init
 		curl_setopt_array( // phpcs:ignore WordPress.WP.AlternativeFunctions.curl_curl_setopt_array
@@ -489,7 +514,11 @@ class AI_Chat_Bedrock_AWS {
 						if ( is_array( $fragment ) ) {
 							$index = $fragment['index'];
 							if ( 'start' === $fragment['stage'] ) {
-								$state['tools'][ $index ] = array( 'id' => $fragment['id'], 'name' => $fragment['name'], 'json' => '' );
+								$state['tools'][ $index ] = array(
+									'id'   => $fragment['id'],
+									'name' => $fragment['name'],
+									'json' => '',
+								);
 							} elseif ( isset( $state['tools'][ $index ] ) ) {
 								$state['tools'][ $index ]['json'] .= $fragment['partial'];
 							}
@@ -510,7 +539,13 @@ class AI_Chat_Bedrock_AWS {
 		$errno     = curl_errno( $handle ); // phpcs:ignore WordPress.WP.AlternativeFunctions.curl_curl_errno
 		curl_close( $handle ); // phpcs:ignore WordPress.WP.AlternativeFunctions.curl_curl_close
 
-		$this->log_debug( 'Streaming response', array( 'status' => $status, 'code' => $errno ) );
+		$this->log_debug(
+			'Streaming response',
+			array(
+				'status' => $status,
+				'code'   => $errno,
+			)
+		);
 
 		if ( $status >= 400 ) {
 			/* translators: %d: HTTP status code returned by Amazon Bedrock. */
@@ -540,14 +575,21 @@ class AI_Chat_Bedrock_AWS {
 				$decoded    = json_decode( $tool['json'], true );
 				$parameters = is_array( $decoded ) ? $decoded : array();
 			}
-			$tool_calls[] = array( 'id' => $tool['id'], 'name' => $tool['name'], 'parameters' => $parameters );
+			$tool_calls[] = array(
+				'id'         => $tool['id'],
+				'name'       => $tool['name'],
+				'parameters' => $parameters,
+			);
 		}
 
 		if ( '' === trim( $state['text'] ) && empty( $tool_calls ) ) {
 			return $this->error( __( 'Amazon Bedrock returned no usable content.', 'ai-chat-for-amazon-bedrock' ) );
 		}
 
-		$result = array( 'success' => true, 'data' => array( 'message' => $state['text'] ) );
+		$result = array(
+			'success' => true,
+			'data'    => array( 'message' => $state['text'] ),
+		);
 		if ( ! empty( $tool_calls ) ) {
 			$result['tool_calls'] = $tool_calls;
 		}
@@ -571,7 +613,10 @@ class AI_Chat_Bedrock_AWS {
 			if ( 'system' === $role ) {
 				$system .= ( '' === $system ? '' : "\n\n" ) . $content;
 			} elseif ( in_array( $role, array( 'user', 'assistant' ), true ) && '' !== trim( $content ) ) {
-				$chat[] = array( 'role' => $role, 'content' => $content );
+				$chat[] = array(
+					'role'    => $role,
+					'content' => $content,
+				);
 			}
 		}
 		if ( empty( $chat ) ) {
@@ -587,14 +632,21 @@ class AI_Chat_Bedrock_AWS {
 				$media = isset( $image['media_type'] ) ? (string) $image['media_type'] : '';
 				$data  = isset( $image['data'] ) ? (string) $image['data'] : '';
 				if ( in_array( $media, array( 'image/jpeg', 'image/png', 'image/gif', 'image/webp' ), true ) && '' !== $data ) {
-					$last = count( $messages_out ) - 1;
-					$text = isset( $messages_out[ $last ]['content'] ) ? (string) $messages_out[ $last ]['content'] : '';
+					$last                             = count( $messages_out ) - 1;
+					$text                             = isset( $messages_out[ $last ]['content'] ) ? (string) $messages_out[ $last ]['content'] : '';
 					$messages_out[ $last ]['content'] = array(
 						array(
 							'type'   => 'image',
-							'source' => array( 'type' => 'base64', 'media_type' => $media, 'data' => $data ),
+							'source' => array(
+								'type'       => 'base64',
+								'media_type' => $media,
+								'data'       => $data,
+							),
 						),
-						array( 'type' => 'text', 'text' => $text ),
+						array(
+							'type' => 'text',
+							'text' => $text,
+						),
 					);
 				}
 			}
@@ -618,9 +670,18 @@ class AI_Chat_Bedrock_AWS {
 		if ( false !== strpos( $model_id, 'amazon.nova' ) ) {
 			$nova_messages = array();
 			foreach ( $chat as $message ) {
-				$nova_messages[] = array( 'role' => $message['role'], 'content' => array( array( 'text' => $message['content'] ) ) );
+				$nova_messages[] = array(
+					'role'    => $message['role'],
+					'content' => array( array( 'text' => $message['content'] ) ),
+				);
 			}
-			$payload = array( 'messages' => $nova_messages, 'inferenceConfig' => array( 'maxTokens' => $max_tokens, 'temperature' => $temperature ) );
+			$payload = array(
+				'messages'        => $nova_messages,
+				'inferenceConfig' => array(
+					'maxTokens'   => $max_tokens,
+					'temperature' => $temperature,
+				),
+			);
 			if ( '' !== $system ) {
 				$payload['system'] = array( array( 'text' => $system ) );
 			}
@@ -634,12 +695,26 @@ class AI_Chat_Bedrock_AWS {
 		$prompt .= 'Assistant: ';
 
 		if ( false !== strpos( $model_id, 'amazon.titan' ) ) {
-			return array( 'inputText' => $prompt, 'textGenerationConfig' => array( 'maxTokenCount' => $max_tokens, 'temperature' => $temperature ) );
+			return array(
+				'inputText'            => $prompt,
+				'textGenerationConfig' => array(
+					'maxTokenCount' => $max_tokens,
+					'temperature'   => $temperature,
+				),
+			);
 		}
 		if ( false !== strpos( $model_id, 'meta.llama' ) ) {
-			return array( 'prompt' => $prompt, 'max_gen_len' => $max_tokens, 'temperature' => $temperature );
+			return array(
+				'prompt'      => $prompt,
+				'max_gen_len' => $max_tokens,
+				'temperature' => $temperature,
+			);
 		}
-		return array( 'prompt' => $prompt, 'max_tokens' => $max_tokens, 'temperature' => $temperature );
+		return array(
+			'prompt'      => $prompt,
+			'max_tokens'  => $max_tokens,
+			'temperature' => $temperature,
+		);
 	}
 
 	private function normalize_claude_messages( $messages ) {
@@ -653,7 +728,13 @@ class AI_Chat_Bedrock_AWS {
 			}
 		}
 		if ( 'user' !== $normalized[0]['role'] ) {
-			array_unshift( $normalized, array( 'role' => 'user', 'content' => 'Continue the conversation.' ) );
+			array_unshift(
+				$normalized,
+				array(
+					'role'    => 'user',
+					'content' => 'Continue the conversation.',
+				)
+			);
 		}
 		return $normalized;
 	}
@@ -667,7 +748,14 @@ class AI_Chat_Bedrock_AWS {
 
 		$headers = $this->signed_headers( $endpoint, $body, 'POST', 'bedrock', $this->guardrail_headers() );
 		$timeout = (int) apply_filters( 'ai_chat_bedrock_http_timeout', 120 );
-		$this->log_debug( 'Sending request', array( 'model' => $model_id, 'region' => $this->region, 'payload_bytes' => strlen( $body ) ) );
+		$this->log_debug(
+			'Sending request',
+			array(
+				'model'         => $model_id,
+				'region'        => $this->region,
+				'payload_bytes' => strlen( $body ),
+			)
+		);
 		$response = wp_safe_remote_post(
 			$endpoint,
 			array(
@@ -686,7 +774,13 @@ class AI_Chat_Bedrock_AWS {
 		}
 		$status     = (int) wp_remote_retrieve_response_code( $response );
 		$request_id = wp_remote_retrieve_header( $response, 'x-amzn-requestid' );
-		$this->log_debug( 'Response received', array( 'status' => $status, 'request_id' => sanitize_text_field( $request_id ) ) );
+		$this->log_debug(
+			'Response received',
+			array(
+				'status'     => $status,
+				'request_id' => sanitize_text_field( $request_id ),
+			)
+		);
 		if ( $status < 200 || $status >= 300 ) {
 			$failure = $this->error(
 				/* translators: %d: HTTP status code returned by Amazon Bedrock. */
@@ -841,20 +935,36 @@ class AI_Chat_Bedrock_AWS {
 
 		if ( ! $this->has_credentials() ) {
 			$message = '' !== $this->credential_error ? $this->credential_error : __( 'Amazon Bedrock credentials are not configured.', 'ai-chat-for-amazon-bedrock' );
-			return array( 'success' => false, 'message' => $message );
+			return array(
+				'success' => false,
+				'message' => $message,
+			);
 		}
 		if ( ! preg_match( '/^[A-Za-z0-9._:-]{1,200}$/', (string) $model_id ) ) {
-			return array( 'success' => false, 'message' => __( 'The configured model ID is invalid.', 'ai-chat-for-amazon-bedrock' ) );
+			return array(
+				'success' => false,
+				'message' => __( 'The configured model ID is invalid.', 'ai-chat-for-amazon-bedrock' ),
+			);
 		}
 
 		$payload = $this->format_payload_for_model(
 			$model_id,
-			array( 'messages' => array( array( 'role' => 'user', 'content' => 'Reply with the single word: ok' ) ) ),
+			array(
+				'messages' => array(
+					array(
+						'role'    => 'user',
+						'content' => 'Reply with the single word: ok',
+					),
+				),
+			),
 			16,
 			0
 		);
 		if ( is_wp_error( $payload ) ) {
-			return array( 'success' => false, 'message' => $payload->get_error_message() );
+			return array(
+				'success' => false,
+				'message' => $payload->get_error_message(),
+			);
 		}
 
 		$started  = microtime( true );
@@ -913,7 +1023,7 @@ class AI_Chat_Bedrock_AWS {
 				'vectorSearchConfiguration' => array( 'numberOfResults' => $limit ),
 			),
 		);
-		$body = wp_json_encode( $payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
+		$body     = wp_json_encode( $payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
 		if ( false === $body ) {
 			return new WP_Error( 'aicfab_encode_failed', __( 'The retrieval request could not be encoded.', 'ai-chat-for-amazon-bedrock' ) );
 		}
@@ -958,8 +1068,8 @@ class AI_Chat_Bedrock_AWS {
 
 		$host_prefix = preg_match( '/^[a-z][a-z0-9-]{0,40}$/', (string) $host_prefix ) ? (string) $host_prefix : 'bedrock';
 		$endpoint    = $this->service_endpoint( $host_prefix ) . $path;
-		$headers  = $this->signed_headers( $endpoint, '', 'GET' );
-		$response = wp_safe_remote_get(
+		$headers     = $this->signed_headers( $endpoint, '', 'GET' );
+		$response    = wp_safe_remote_get(
 			$endpoint,
 			array(
 				'timeout'            => 15,
@@ -1086,9 +1196,9 @@ class AI_Chat_Bedrock_AWS {
 			if ( '' === $pair ) {
 				continue;
 			}
-			$parts = explode( '=', $pair, 2 );
-			$name  = rawurlencode( rawurldecode( $parts[0] ) );
-			$value = isset( $parts[1] ) ? rawurlencode( rawurldecode( $parts[1] ) ) : '';
+			$parts   = explode( '=', $pair, 2 );
+			$name    = rawurlencode( rawurldecode( $parts[0] ) );
+			$value   = isset( $parts[1] ) ? rawurlencode( rawurldecode( $parts[1] ) ) : '';
 			$pairs[] = $name . '=' . $value;
 		}
 		sort( $pairs );
@@ -1141,9 +1251,16 @@ class AI_Chat_Bedrock_AWS {
 		// Embedding models answer with a vector rather than text.
 		$vector = self::extract_embedding( $data );
 		if ( ! empty( $vector ) ) {
-			$result = array( 'success' => true, 'data' => array( 'message' => '' ), 'embedding' => $vector );
+			$result = array(
+				'success'   => true,
+				'data'      => array( 'message' => '' ),
+				'embedding' => $vector,
+			);
 			if ( isset( $data['inputTextTokenCount'] ) ) {
-				$result['usage'] = array( 'input_tokens' => (int) $data['inputTextTokenCount'], 'output_tokens' => 0 );
+				$result['usage'] = array(
+					'input_tokens'  => (int) $data['inputTextTokenCount'],
+					'output_tokens' => 0,
+				);
 			}
 			return $result;
 		}
@@ -1155,7 +1272,11 @@ class AI_Chat_Bedrock_AWS {
 				if ( isset( $block['type'] ) && 'text' === $block['type'] && isset( $block['text'] ) ) {
 					$content .= $block['text'];
 				} elseif ( isset( $block['type'], $block['name'] ) && 'tool_use' === $block['type'] ) {
-					$tool_calls[] = array( 'id' => isset( $block['id'] ) ? $block['id'] : '', 'name' => $block['name'], 'parameters' => isset( $block['input'] ) ? $block['input'] : array() );
+					$tool_calls[] = array(
+						'id'         => isset( $block['id'] ) ? $block['id'] : '',
+						'name'       => $block['name'],
+						'parameters' => isset( $block['input'] ) ? $block['input'] : array(),
+					);
 				}
 			}
 		} elseif ( isset( $data['results'][0]['outputText'] ) ) {
@@ -1177,7 +1298,10 @@ class AI_Chat_Bedrock_AWS {
 		if ( '' === trim( (string) $content ) && empty( $tool_calls ) ) {
 			return $this->error( __( 'Amazon Bedrock returned no usable content.', 'ai-chat-for-amazon-bedrock' ) );
 		}
-		$result = array( 'success' => true, 'data' => array( 'message' => (string) $content ) );
+		$result = array(
+			'success' => true,
+			'data'    => array( 'message' => (string) $content ),
+		);
 		if ( ! empty( $tool_calls ) ) {
 			$result['tool_calls'] = $tool_calls;
 		}
@@ -1240,7 +1364,10 @@ class AI_Chat_Bedrock_AWS {
 
 		$this->log_debug(
 			'Fallback model also failed',
-			array( 'code' => $primary['data']['fallback_code'], 'status' => $primary['data']['fallback_status'] )
+			array(
+				'code'   => $primary['data']['fallback_code'],
+				'status' => $primary['data']['fallback_status'],
+			)
 		);
 
 		return $primary;

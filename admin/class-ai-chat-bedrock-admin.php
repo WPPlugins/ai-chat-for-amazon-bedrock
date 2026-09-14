@@ -44,50 +44,50 @@ class AI_Chat_Bedrock_Admin {
 			$this->plugin_name,
 			'ai_chat_bedrock_admin',
 			array(
-				'ajax_url'  => admin_url( 'admin-ajax.php' ),
-				'nonce'     => wp_create_nonce( 'ai_chat_bedrock_nonce' ),
-				'mcp_nonce' => wp_create_nonce( 'ai_chat_bedrock_mcp_nonce' ),
-				'rest_nonce'    => wp_create_nonce( 'wp_rest' ),
-				'generate_url'  => rest_url( AI_Chat_Bedrock_WP_MCP_Server::NAMESPACE_V1 . AI_Chat_Bedrock_Generator_Stream::REST_ROUTE ),
-				'i18n'      => array(
-					'settings_saved'       => __( 'Setting saved.', 'ai-chat-for-amazon-bedrock' ),
-					'generating'           => __( 'Writing the draft…', 'ai-chat-for-amazon-bedrock' ),
-					'indexing'             => __( 'Indexing…', 'ai-chat-for-amazon-bedrock' ),
-					'index_button'         => __( 'Index content now', 'ai-chat-for-amazon-bedrock' ),
+				'ajax_url'     => admin_url( 'admin-ajax.php' ),
+				'nonce'        => wp_create_nonce( 'ai_chat_bedrock_nonce' ),
+				'mcp_nonce'    => wp_create_nonce( 'ai_chat_bedrock_mcp_nonce' ),
+				'rest_nonce'   => wp_create_nonce( 'wp_rest' ),
+				'generate_url' => rest_url( AI_Chat_Bedrock_WP_MCP_Server::NAMESPACE_V1 . AI_Chat_Bedrock_Generator_Stream::REST_ROUTE ),
+				'i18n'         => array(
+					'settings_saved'        => __( 'Setting saved.', 'ai-chat-for-amazon-bedrock' ),
+					'generating'            => __( 'Writing the draft…', 'ai-chat-for-amazon-bedrock' ),
+					'indexing'              => __( 'Indexing…', 'ai-chat-for-amazon-bedrock' ),
+					'index_button'          => __( 'Index content now', 'ai-chat-for-amazon-bedrock' ),
 					/* translators: 1: items indexed so far, 2: items still pending. */
-					'index_progress'       => __( '%1$d indexed, %2$d remaining…', 'ai-chat-for-amazon-bedrock' ),
+					'index_progress'        => __( '%1$d indexed, %2$d remaining…', 'ai-chat-for-amazon-bedrock' ),
 					/* translators: 1: items indexed, 2: items skipped, 3: items that failed. */
-					'index_done'           => __( 'Finished: %1$d indexed, %2$d already current, %3$d failed.', 'ai-chat-for-amazon-bedrock' ),
+					'index_done'            => __( 'Finished: %1$d indexed, %2$d already current, %3$d failed.', 'ai-chat-for-amazon-bedrock' ),
 					/* translators: %s: title the model chose for the draft. */
-					'generating_titled'    => __( 'Writing “%s”…', 'ai-chat-for-amazon-bedrock' ),
-					'generate_button'      => __( 'Generate draft', 'ai-chat-for-amazon-bedrock' ),
-					'generate_topic'       => __( 'Enter a topic first.', 'ai-chat-for-amazon-bedrock' ),
+					'generating_titled'     => __( 'Writing “%s”…', 'ai-chat-for-amazon-bedrock' ),
+					'generate_button'       => __( 'Generate draft', 'ai-chat-for-amazon-bedrock' ),
+					'generate_topic'        => __( 'Enter a topic first.', 'ai-chat-for-amazon-bedrock' ),
 					/* translators: 1: draft title, 2: word count. */
-					'generate_done'        => __( 'Draft "%1$s" created with about %2$d words.', 'ai-chat-for-amazon-bedrock' ),
-					'generate_edit'        => __( 'Open the draft', 'ai-chat-for-amazon-bedrock' ),
+					'generate_done'         => __( 'Draft "%1$s" created with about %2$d words.', 'ai-chat-for-amazon-bedrock' ),
+					'generate_edit'         => __( 'Open the draft', 'ai-chat-for-amazon-bedrock' ),
 					/* translators: %s: model identifier that answered instead of the main model. */
-					'generate_fallback'    => __( 'The main model was unavailable, so %s wrote this draft.', 'ai-chat-for-amazon-bedrock' ),
-					'ajax_error'           => __( 'The request could not be completed.', 'ai-chat-for-amazon-bedrock' ),
-					'testing'              => __( 'Testing…', 'ai-chat-for-amazon-bedrock' ),
-					'status_pass'          => __( 'Pass', 'ai-chat-for-amazon-bedrock' ),
-					'status_warn'          => __( 'Review', 'ai-chat-for-amazon-bedrock' ),
-					'status_fail'          => __( 'Action required', 'ai-chat-for-amazon-bedrock' ),
-					'no_servers'           => __( 'No MCP servers registered.', 'ai-chat-for-amazon-bedrock' ),
+					'generate_fallback'     => __( 'The main model was unavailable, so %s wrote this draft.', 'ai-chat-for-amazon-bedrock' ),
+					'ajax_error'            => __( 'The request could not be completed.', 'ai-chat-for-amazon-bedrock' ),
+					'testing'               => __( 'Testing…', 'ai-chat-for-amazon-bedrock' ),
+					'status_pass'           => __( 'Pass', 'ai-chat-for-amazon-bedrock' ),
+					'status_warn'           => __( 'Review', 'ai-chat-for-amazon-bedrock' ),
+					'status_fail'           => __( 'Action required', 'ai-chat-for-amazon-bedrock' ),
+					'no_servers'            => __( 'No MCP servers registered.', 'ai-chat-for-amazon-bedrock' ),
 					'missing_fields'        => __( 'A server name and HTTPS URL are required.', 'ai-chat-for-amazon-bedrock' ),
 					'adding'                => __( 'Adding…', 'ai-chat-for-amazon-bedrock' ),
-					'add_server'             => __( 'Add server', 'ai-chat-for-amazon-bedrock' ),
-					'removing'               => __( 'Removing…', 'ai-chat-for-amazon-bedrock' ),
-					'remove'                 => __( 'Remove', 'ai-chat-for-amazon-bedrock' ),
-					'refreshing'             => __( 'Refreshing…', 'ai-chat-for-amazon-bedrock' ),
-					'refresh'                => __( 'Refresh', 'ai-chat-for-amazon-bedrock' ),
-					'loading_tools'           => __( 'Loading tools…', 'ai-chat-for-amazon-bedrock' ),
-					'no_tools'                => __( 'No tools found.', 'ai-chat-for-amazon-bedrock' ),
-					'no_parameters'           => __( 'No parameters required.', 'ai-chat-for-amazon-bedrock' ),
-					'available'               => __( 'Available', 'ai-chat-for-amazon-bedrock' ),
-					'unavailable'             => __( 'Unavailable', 'ai-chat-for-amazon-bedrock' ),
-					'confirm_remove_server'   => __( 'Remove this MCP server?', 'ai-chat-for-amazon-bedrock' ),
-					'view_tools'              => __( 'View tools', 'ai-chat-for-amazon-bedrock' ),
-					'parameters'              => __( 'Parameters', 'ai-chat-for-amazon-bedrock' ),
+					'add_server'            => __( 'Add server', 'ai-chat-for-amazon-bedrock' ),
+					'removing'              => __( 'Removing…', 'ai-chat-for-amazon-bedrock' ),
+					'remove'                => __( 'Remove', 'ai-chat-for-amazon-bedrock' ),
+					'refreshing'            => __( 'Refreshing…', 'ai-chat-for-amazon-bedrock' ),
+					'refresh'               => __( 'Refresh', 'ai-chat-for-amazon-bedrock' ),
+					'loading_tools'         => __( 'Loading tools…', 'ai-chat-for-amazon-bedrock' ),
+					'no_tools'              => __( 'No tools found.', 'ai-chat-for-amazon-bedrock' ),
+					'no_parameters'         => __( 'No parameters required.', 'ai-chat-for-amazon-bedrock' ),
+					'available'             => __( 'Available', 'ai-chat-for-amazon-bedrock' ),
+					'unavailable'           => __( 'Unavailable', 'ai-chat-for-amazon-bedrock' ),
+					'confirm_remove_server' => __( 'Remove this MCP server?', 'ai-chat-for-amazon-bedrock' ),
+					'view_tools'            => __( 'View tools', 'ai-chat-for-amazon-bedrock' ),
+					'parameters'            => __( 'Parameters', 'ai-chat-for-amazon-bedrock' ),
 				),
 			)
 		);
@@ -141,9 +141,12 @@ class AI_Chat_Bedrock_Admin {
 			return $actions;
 		}
 
-		$url = wp_nonce_url(
+		$url                        = wp_nonce_url(
 			add_query_arg(
-				array( 'action' => 'ai_chat_bedrock_alt_text', 'attachment' => $post->ID ),
+				array(
+					'action'     => 'ai_chat_bedrock_alt_text',
+					'attachment' => $post->ID,
+				),
 				admin_url( 'admin-post.php' )
 			),
 			'ai_chat_bedrock_alt_text_' . $post->ID
@@ -262,16 +265,16 @@ class AI_Chat_Bedrock_Admin {
 
 		foreach ( $ids as $id ) {
 			if ( ! current_user_can( 'edit_post', $id ) ) {
-				$failed++;
+				++$failed;
 				continue;
 			}
 			$result = $media->generate_alt_text( $id, false );
 			if ( is_wp_error( $result ) ) {
-				$failed++;
+				++$failed;
 			} elseif ( ! empty( $result['skipped'] ) ) {
-				$skipped++;
+				++$skipped;
 			} else {
-				$done++;
+				++$done;
 			}
 		}
 
@@ -407,7 +410,15 @@ class AI_Chat_Bedrock_Admin {
 			exit;
 		}
 
-		wp_safe_redirect( add_query_arg( array( 'aicfab-generated' => 'draft', 'post_id' => (int) $result['id'] ), $base ) );
+		wp_safe_redirect(
+			add_query_arg(
+				array(
+					'aicfab-generated' => 'draft',
+					'post_id'          => (int) $result['id'],
+				),
+				$base
+			)
+		);
 		exit;
 	}
 
@@ -500,7 +511,15 @@ class AI_Chat_Bedrock_Admin {
 	}
 
 	public function register_settings() {
-		register_setting( 'ai_chat_bedrock_settings', 'ai_chat_bedrock_settings', array( 'type' => 'array', 'sanitize_callback' => array( $this, 'validate_settings' ), 'default' => array() ) );
+		register_setting(
+			'ai_chat_bedrock_settings',
+			'ai_chat_bedrock_settings',
+			array(
+				'type'              => 'array',
+				'sanitize_callback' => array( $this, 'validate_settings' ),
+				'default'           => array(),
+			)
+		);
 		add_settings_section( 'aicfab_aws', __( 'AWS authentication', 'ai-chat-for-amazon-bedrock' ), array( $this, 'aws_settings_section_callback' ), 'aicfab_tab_aws' );
 		$this->field( 'aws_region', __( 'AWS Region', 'ai-chat-for-amazon-bedrock' ), 'aws_region_render', 'aicfab_aws' );
 		$this->field( 'aws_access_key', __( 'AWS Access Key ID', 'ai-chat-for-amazon-bedrock' ), 'aws_access_key_render', 'aicfab_aws' );
@@ -825,9 +844,9 @@ class AI_Chat_Bedrock_Admin {
 		$submitted = isset( $input['_aicfab_fields'] ) ? (array) $input['_aicfab_fields'] : array();
 		$submitted = array_filter( array_map( 'sanitize_key', $submitted ) );
 		unset( $input['_aicfab_fields'] );
-		$regions = AI_Chat_Bedrock_Models::regions();
-		$region  = isset( $input['aws_region'] ) ? sanitize_key( $input['aws_region'] ) : 'us-east-1';
-		$model   = isset( $input['model_id'] ) ? sanitize_text_field( $input['model_id'] ) : AI_Chat_Bedrock_Models::DEFAULT_MODEL;
+		$regions              = AI_Chat_Bedrock_Models::regions();
+		$region               = isset( $input['aws_region'] ) ? sanitize_key( $input['aws_region'] ) : 'us-east-1';
+		$model                = isset( $input['model_id'] ) ? sanitize_text_field( $input['model_id'] ) : AI_Chat_Bedrock_Models::DEFAULT_MODEL;
 		$output['aws_region'] = isset( $regions[ $region ] ) ? $region : 'us-east-1';
 		$output['model_id']   = AI_Chat_Bedrock_Models::is_valid_id( $model ) ? $model : AI_Chat_Bedrock_Models::DEFAULT_MODEL;
 
@@ -860,37 +879,37 @@ class AI_Chat_Bedrock_Admin {
 			}
 		}
 
-		$output['max_tokens']            = max( 100, min( 4000, isset( $input['max_tokens'] ) ? absint( $input['max_tokens'] ) : 1000 ) );
-		$output['temperature']           = max( 0, min( 1, isset( $input['temperature'] ) ? (float) $input['temperature'] : 0.7 ) );
-		$output['system_prompt']         = isset( $input['system_prompt'] ) ? AI_Chat_Bedrock_Security::string_substr( sanitize_textarea_field( $input['system_prompt'] ), 0, 8000 ) : '';
-		$output['chat_title']            = isset( $input['chat_title'] ) ? sanitize_text_field( $input['chat_title'] ) : 'Chat with AI';
-		$output['welcome_message']       = isset( $input['welcome_message'] ) ? sanitize_text_field( $input['welcome_message'] ) : 'Hello! How can I help you today?';
-		$output['suggested_questions']   = isset( $input['suggested_questions'] ) ? AI_Chat_Bedrock_Chat_Request::sanitize_suggestions( $input['suggested_questions'] ) : '';
-		$output['allow_public_chat']     = ! empty( $input['allow_public_chat'] );
-		$output['rate_limit_per_minute'] = max( 1, min( 60, isset( $input['rate_limit_per_minute'] ) ? absint( $input['rate_limit_per_minute'] ) : 5 ) );
+		$output['max_tokens']               = max( 100, min( 4000, isset( $input['max_tokens'] ) ? absint( $input['max_tokens'] ) : 1000 ) );
+		$output['temperature']              = max( 0, min( 1, isset( $input['temperature'] ) ? (float) $input['temperature'] : 0.7 ) );
+		$output['system_prompt']            = isset( $input['system_prompt'] ) ? AI_Chat_Bedrock_Security::string_substr( sanitize_textarea_field( $input['system_prompt'] ), 0, 8000 ) : '';
+		$output['chat_title']               = isset( $input['chat_title'] ) ? sanitize_text_field( $input['chat_title'] ) : 'Chat with AI';
+		$output['welcome_message']          = isset( $input['welcome_message'] ) ? sanitize_text_field( $input['welcome_message'] ) : 'Hello! How can I help you today?';
+		$output['suggested_questions']      = isset( $input['suggested_questions'] ) ? AI_Chat_Bedrock_Chat_Request::sanitize_suggestions( $input['suggested_questions'] ) : '';
+		$output['allow_public_chat']        = ! empty( $input['allow_public_chat'] );
+		$output['rate_limit_per_minute']    = max( 1, min( 60, isset( $input['rate_limit_per_minute'] ) ? absint( $input['rate_limit_per_minute'] ) : 5 ) );
 		$output['aws_use_role_credentials'] = ! empty( $input['aws_use_role_credentials'] );
-		$output['enable_streaming']      = empty( $input['enable_streaming'] ) ? 'off' : 'on';
-		$output['debug_mode']            = ! empty( $input['debug_mode'] ) ? 'on' : 'off';
-		$output['popup_site_wide']       = ! empty( $input['popup_site_wide'] );
-		$output['popup_profile']         = isset( $input['popup_profile'] ) ? AI_Chat_Bedrock_Profiles::sanitize_key( $input['popup_profile'] ) : '';
+		$output['enable_streaming']         = empty( $input['enable_streaming'] ) ? 'off' : 'on';
+		$output['debug_mode']               = ! empty( $input['debug_mode'] ) ? 'on' : 'off';
+		$output['popup_site_wide']          = ! empty( $input['popup_site_wide'] );
+		$output['popup_profile']            = isset( $input['popup_profile'] ) ? AI_Chat_Bedrock_Profiles::sanitize_key( $input['popup_profile'] ) : '';
 
-		$guardrail_id = isset( $input['guardrail_id'] ) ? trim( sanitize_text_field( $input['guardrail_id'] ) ) : '';
+		$guardrail_id           = isset( $input['guardrail_id'] ) ? trim( sanitize_text_field( $input['guardrail_id'] ) ) : '';
 		$output['guardrail_id'] = preg_match( '#^[A-Za-z0-9._:/-]{0,200}$#', $guardrail_id ) ? $guardrail_id : '';
 		if ( '' !== $guardrail_id && '' === $output['guardrail_id'] ) {
 			add_settings_error( 'ai_chat_bedrock_settings', 'guardrail_id', __( 'The guardrail identifier contained unsupported characters and was cleared.', 'ai-chat-for-amazon-bedrock' ) );
 		}
 
-		$guardrail_version = isset( $input['guardrail_version'] ) ? strtoupper( trim( sanitize_text_field( $input['guardrail_version'] ) ) ) : 'DRAFT';
-		$output['guardrail_version'] = preg_match( '/^(?:DRAFT|[0-9]{1,10})$/', $guardrail_version ) ? $guardrail_version : 'DRAFT';
+		$guardrail_version             = isset( $input['guardrail_version'] ) ? strtoupper( trim( sanitize_text_field( $input['guardrail_version'] ) ) ) : 'DRAFT';
+		$output['guardrail_version']   = preg_match( '/^(?:DRAFT|[0-9]{1,10})$/', $guardrail_version ) ? $guardrail_version : 'DRAFT';
 		$output['daily_request_limit'] = min( 100000, isset( $input['daily_request_limit'] ) ? absint( $input['daily_request_limit'] ) : 0 );
 
 		$output['enable_site_context'] = ! empty( $input['enable_site_context'] );
 		$output['context_results']     = max( 1, min( 8, isset( $input['context_results'] ) ? absint( $input['context_results'] ) : 3 ) );
 		$output['abilities_tools']     = ! empty( $input['abilities_tools'] );
-		$output['site_abilities']     = ! empty( $input['site_abilities'] );
-		$output['editor_assistant']   = ! empty( $input['editor_assistant'] );
-		$output['log_conversations']  = ! empty( $input['log_conversations'] );
-		$output['media_assistant']    = ! empty( $input['media_assistant'] );
+		$output['site_abilities']      = ! empty( $input['site_abilities'] );
+		$output['editor_assistant']    = ! empty( $input['editor_assistant'] );
+		$output['log_conversations']   = ! empty( $input['log_conversations'] );
+		$output['media_assistant']     = ! empty( $input['media_assistant'] );
 
 		$embedding = isset( $input['embedding_model_id'] ) ? sanitize_text_field( $input['embedding_model_id'] ) : '';
 		$known     = AI_Chat_Bedrock_Embeddings::models();
@@ -898,7 +917,7 @@ class AI_Chat_Bedrock_Admin {
 			add_settings_error( 'ai_chat_bedrock_settings', 'embedding_model_id', __( 'That embedding model is not supported; semantic search was left off.', 'ai-chat-for-amazon-bedrock' ) );
 			$embedding = '';
 		}
-		$output['embedding_model_id'] = $embedding;
+		$output['embedding_model_id']   = $embedding;
 		$output['embedding_background'] = ! empty( $input['embedding_background'] );
 
 		$prompt_id = isset( $input['prompt_id'] ) ? trim( sanitize_text_field( $input['prompt_id'] ) ) : '';
@@ -908,7 +927,7 @@ class AI_Chat_Bedrock_Admin {
 		}
 		$output['prompt_id'] = $prompt_id;
 
-		$prompt_version = isset( $input['prompt_version'] ) ? strtoupper( trim( sanitize_text_field( $input['prompt_version'] ) ) ) : '';
+		$prompt_version           = isset( $input['prompt_version'] ) ? strtoupper( trim( sanitize_text_field( $input['prompt_version'] ) ) ) : '';
 		$output['prompt_version'] = preg_match( '/^(?:DRAFT|[0-9]{1,10})$/', $prompt_version ) ? $prompt_version : '';
 
 		if ( class_exists( 'AI_Chat_Bedrock_Prompts' ) ) {
@@ -978,7 +997,7 @@ class AI_Chat_Bedrock_Admin {
 		'log_conversations',
 		'media_assistant',
 		'popup_site_wide',
-		'site_abilities'
+		'site_abilities',
 	);
 
 	/**
@@ -999,7 +1018,7 @@ class AI_Chat_Bedrock_Admin {
 			'aicfab_knowledge'  => 'aicfab_tab_knowledge',
 			'aicfab_chat'       => 'aicfab_tab_chat',
 		);
-		$page = isset( $pages[ $section ] ) ? $pages[ $section ] : 'aicfab_tab_chat';
+		$page  = isset( $pages[ $section ] ) ? $pages[ $section ] : 'aicfab_tab_chat';
 
 		/*
 		 * Associate the row title with the control so screen readers announce a name.
@@ -1017,11 +1036,26 @@ class AI_Chat_Bedrock_Admin {
 	 */
 	public static function tabs() {
 		return array(
-			'aws'        => array( 'page' => 'aicfab_tab_aws', 'label' => __( 'AWS', 'ai-chat-for-amazon-bedrock' ) ),
-			'model'      => array( 'page' => 'aicfab_tab_model', 'label' => __( 'Model', 'ai-chat-for-amazon-bedrock' ) ),
-			'chat'       => array( 'page' => 'aicfab_tab_chat', 'label' => __( 'Chat', 'ai-chat-for-amazon-bedrock' ) ),
-			'knowledge'  => array( 'page' => 'aicfab_tab_knowledge', 'label' => __( 'Grounding', 'ai-chat-for-amazon-bedrock' ) ),
-			'governance' => array( 'page' => 'aicfab_tab_governance', 'label' => __( 'Safety and spend', 'ai-chat-for-amazon-bedrock' ) ),
+			'aws'        => array(
+				'page'  => 'aicfab_tab_aws',
+				'label' => __( 'AWS', 'ai-chat-for-amazon-bedrock' ),
+			),
+			'model'      => array(
+				'page'  => 'aicfab_tab_model',
+				'label' => __( 'Model', 'ai-chat-for-amazon-bedrock' ),
+			),
+			'chat'       => array(
+				'page'  => 'aicfab_tab_chat',
+				'label' => __( 'Chat', 'ai-chat-for-amazon-bedrock' ),
+			),
+			'knowledge'  => array(
+				'page'  => 'aicfab_tab_knowledge',
+				'label' => __( 'Grounding', 'ai-chat-for-amazon-bedrock' ),
+			),
+			'governance' => array(
+				'page'  => 'aicfab_tab_governance',
+				'label' => __( 'Safety and spend', 'ai-chat-for-amazon-bedrock' ),
+			),
 		);
 	}
 
@@ -1034,15 +1068,15 @@ class AI_Chat_Bedrock_Admin {
 	public static function fields_for_page( $page ) {
 		return isset( self::$tab_fields[ $page ] ) ? self::$tab_fields[ $page ] : array();
 	}
-	private function option( $key, $default = '' ) {
+	private function option( $key, $fallback = '' ) {
 		$options = get_option( 'ai_chat_bedrock_settings', array() );
-		return isset( $options[ $key ] ) ? $options[ $key ] : $default;
+		return isset( $options[ $key ] ) ? $options[ $key ] : $fallback;
 	}
-	private function text_input( $key, $default, $maxlength ) {
-		echo '<input type="text" class="regular-text" id="' . esc_attr( self::control_id( $key ) ) . '" name="ai_chat_bedrock_settings[' . esc_attr( $key ) . ']" value="' . esc_attr( $this->option( $key, $default ) ) . '" maxlength="' . absint( $maxlength ) . '">';
+	private function text_input( $key, $fallback, $maxlength ) {
+		echo '<input type="text" class="regular-text" id="' . esc_attr( self::control_id( $key ) ) . '" name="ai_chat_bedrock_settings[' . esc_attr( $key ) . ']" value="' . esc_attr( $this->option( $key, $fallback ) ) . '" maxlength="' . absint( $maxlength ) . '">';
 	}
 	private function credential_input( $key, $password ) {
-		$constants = array(
+		$constants  = array(
 			'aws_access_key'    => 'AI_CHAT_BEDROCK_AWS_ACCESS_KEY',
 			'aws_secret_key'    => 'AI_CHAT_BEDROCK_AWS_SECRET_KEY',
 			'aws_session_token' => 'AI_CHAT_BEDROCK_AWS_SESSION_TOKEN',
@@ -1050,8 +1084,8 @@ class AI_Chat_Bedrock_Admin {
 		$configured = ( isset( $constants[ $key ] ) && defined( $constants[ $key ] ) ) || '' !== $this->option( $key, '' );
 		echo '<input type="' . ( $password ? 'password' : 'text' ) . '" class="regular-text" id="' . esc_attr( self::control_id( $key ) ) . '" name="ai_chat_bedrock_settings[' . esc_attr( $key ) . ']" value="" autocomplete="new-password" placeholder="' . esc_attr( $configured ? __( 'Configured — enter a value to replace', 'ai-chat-for-amazon-bedrock' ) : '' ) . '">';
 	}
-	private function select( $key, $values, $default ) {
-		$current = $this->option( $key, $default );
+	private function select( $key, $values, $fallback ) {
+		$current = $this->option( $key, $fallback );
 		echo '<select id="' . esc_attr( self::control_id( $key ) ) . '" name="ai_chat_bedrock_settings[' . esc_attr( $key ) . ']">';
 		foreach ( $values as $value => $label ) {
 			echo '<option value="' . esc_attr( $value ) . '" ' . selected( $current, $value, false ) . '>' . esc_html( $label ) . '</option>';

@@ -170,10 +170,10 @@ $mcp_client = class_exists( 'AI_Chat_Bedrock_MCP_Client' ) ? new AI_Chat_Bedrock
 						<select id="aicfab_mcp_capability" name="mcp_capability">
 							<?php
 							$capabilities = array(
-								'read'             => __( 'Any signed-in user', 'ai-chat-for-amazon-bedrock' ),
-								'edit_posts'       => __( 'Contributors and above (edit_posts)', 'ai-chat-for-amazon-bedrock' ),
+								'read'              => __( 'Any signed-in user', 'ai-chat-for-amazon-bedrock' ),
+								'edit_posts'        => __( 'Contributors and above (edit_posts)', 'ai-chat-for-amazon-bedrock' ),
 								'edit_others_posts' => __( 'Editors and above (edit_others_posts)', 'ai-chat-for-amazon-bedrock' ),
-								'manage_options'   => __( 'Administrators only (manage_options)', 'ai-chat-for-amazon-bedrock' ),
+								'manage_options'    => __( 'Administrators only (manage_options)', 'ai-chat-for-amazon-bedrock' ),
 							);
 							foreach ( $capabilities as $value => $label ) {
 								echo '<option value="' . esc_attr( $value ) . '" ' . selected( $capability, $value, false ) . '>' . esc_html( $label ) . '</option>';

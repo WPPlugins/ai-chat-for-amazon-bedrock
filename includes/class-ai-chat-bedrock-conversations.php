@@ -20,10 +20,10 @@ class AI_Chat_Bedrock_Conversations {
 	const OPTION_ENABLED   = 'ai_chat_bedrock_log_conversations';
 	const OPTION_RETENTION = 'ai_chat_bedrock_log_retention_days';
 
-	const MAX_ENTRIES      = 200;
-	const MAX_TEXT         = 2000;
-	const DEFAULT_DAYS     = 14;
-	const MAX_DAYS         = 90;
+	const MAX_ENTRIES  = 200;
+	const MAX_TEXT     = 2000;
+	const DEFAULT_DAYS = 14;
+	const MAX_DAYS     = 90;
 
 	/**
 	 * Whether conversation logging is enabled.
@@ -68,7 +68,7 @@ class AI_Chat_Bedrock_Conversations {
 		$context = is_array( $context ) ? $context : array();
 		$usage   = isset( $context['usage'] ) && is_array( $context['usage'] ) ? $context['usage'] : array();
 		$source  = isset( $context['source'] ) ? sanitize_key( $context['source'] ) : 'chat';
-		$model    = isset( $context['model'] ) ? sanitize_text_field( (string) $context['model'] ) : '';
+		$model   = isset( $context['model'] ) ? sanitize_text_field( (string) $context['model'] ) : '';
 
 		$entry = array(
 			'id'            => self::new_id(),
@@ -214,12 +214,15 @@ class AI_Chat_Bedrock_Conversations {
 		foreach ( self::all() as $entry ) {
 			$rating = (int) ( $entry['rating'] ?? 0 );
 			if ( 1 === $rating ) {
-				$up++;
+				++$up;
 			} elseif ( -1 === $rating ) {
-				$down++;
+				++$down;
 			}
 		}
-		return array( 'up' => $up, 'down' => $down );
+		return array(
+			'up'   => $up,
+			'down' => $down,
+		);
 	}
 
 	/**
@@ -325,10 +328,14 @@ class AI_Chat_Bedrock_Conversations {
 	 * @param int    $page  Page number, unused because the log is capped and small.
 	 * @return array
 	 */
+	// phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter -- part of the callback signature.
 	public static function export_personal_data( $email, $page = 1 ) {
 		$user = get_user_by( 'email', $email );
 		if ( ! $user ) {
-			return array( 'data' => array(), 'done' => true );
+			return array(
+				'data' => array(),
+				'done' => true,
+			);
 		}
 
 		$items = array();
@@ -342,16 +349,34 @@ class AI_Chat_Bedrock_Conversations {
 				'group_label' => __( 'AI chat conversations', 'ai-chat-for-amazon-bedrock' ),
 				'item_id'     => 'aicfab-conversation-' . ( isset( $entry['id'] ) && '' !== $entry['id'] ? (string) $entry['id'] : (string) $index ),
 				'data'        => array(
-					array( 'name' => __( 'Date', 'ai-chat-for-amazon-bedrock' ), 'value' => gmdate( 'Y-m-d H:i:s', (int) ( $entry['time'] ?? 0 ) ) . ' UTC' ),
-					array( 'name' => __( 'Source', 'ai-chat-for-amazon-bedrock' ), 'value' => (string) ( $entry['source'] ?? '' ) ),
-					array( 'name' => __( 'Model', 'ai-chat-for-amazon-bedrock' ), 'value' => (string) ( $entry['model'] ?? '' ) ),
-					array( 'name' => __( 'Question', 'ai-chat-for-amazon-bedrock' ), 'value' => (string) ( $entry['question'] ?? '' ) ),
-					array( 'name' => __( 'Answer', 'ai-chat-for-amazon-bedrock' ), 'value' => (string) ( $entry['answer'] ?? '' ) ),
+					array(
+						'name'  => __( 'Date', 'ai-chat-for-amazon-bedrock' ),
+						'value' => gmdate( 'Y-m-d H:i:s', (int) ( $entry['time'] ?? 0 ) ) . ' UTC',
+					),
+					array(
+						'name'  => __( 'Source', 'ai-chat-for-amazon-bedrock' ),
+						'value' => (string) ( $entry['source'] ?? '' ),
+					),
+					array(
+						'name'  => __( 'Model', 'ai-chat-for-amazon-bedrock' ),
+						'value' => (string) ( $entry['model'] ?? '' ),
+					),
+					array(
+						'name'  => __( 'Question', 'ai-chat-for-amazon-bedrock' ),
+						'value' => (string) ( $entry['question'] ?? '' ),
+					),
+					array(
+						'name'  => __( 'Answer', 'ai-chat-for-amazon-bedrock' ),
+						'value' => (string) ( $entry['answer'] ?? '' ),
+					),
 				),
 			);
 		}
 
-		return array( 'data' => $items, 'done' => true );
+		return array(
+			'data' => $items,
+			'done' => true,
+		);
 	}
 
 	/**
@@ -361,10 +386,16 @@ class AI_Chat_Bedrock_Conversations {
 	 * @param int    $page  Page number, unused because the log is capped and small.
 	 * @return array
 	 */
+	// phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter -- part of the callback signature.
 	public static function erase_personal_data( $email, $page = 1 ) {
 		$user = get_user_by( 'email', $email );
 		if ( ! $user ) {
-			return array( 'items_removed' => false, 'items_retained' => false, 'messages' => array(), 'done' => true );
+			return array(
+				'items_removed'  => false,
+				'items_retained' => false,
+				'messages'       => array(),
+				'done'           => true,
+			);
 		}
 
 		$removed = self::forget_user( $user->ID );

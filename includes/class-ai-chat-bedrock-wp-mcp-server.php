@@ -34,10 +34,41 @@ class AI_Chat_Bedrock_WP_MCP_Server {
 
 	private function init_tools() {
 		$this->tools = array(
-			'search_posts'   => $this->tool( 'search_posts', 'Search published WordPress posts.', array( 'query' => 'string', 'category' => 'string', 'tag' => 'string', 'author' => 'string', 'limit' => 'integer' ) ),
-			'get_post'       => $this->tool( 'get_post', 'Get a published WordPress post by ID or slug.', array( 'id' => 'integer', 'slug' => 'string' ) ),
-			'get_categories' => $this->tool( 'get_categories', 'List WordPress categories.', array( 'hide_empty' => 'boolean', 'limit' => 'integer' ) ),
-			'get_tags'       => $this->tool( 'get_tags', 'List WordPress tags.', array( 'hide_empty' => 'boolean', 'limit' => 'integer' ) ),
+			'search_posts'   => $this->tool(
+				'search_posts',
+				'Search published WordPress posts.',
+				array(
+					'query'    => 'string',
+					'category' => 'string',
+					'tag'      => 'string',
+					'author'   => 'string',
+					'limit'    => 'integer',
+				)
+			),
+			'get_post'       => $this->tool(
+				'get_post',
+				'Get a published WordPress post by ID or slug.',
+				array(
+					'id'   => 'integer',
+					'slug' => 'string',
+				)
+			),
+			'get_categories' => $this->tool(
+				'get_categories',
+				'List WordPress categories.',
+				array(
+					'hide_empty' => 'boolean',
+					'limit'      => 'integer',
+				)
+			),
+			'get_tags'       => $this->tool(
+				'get_tags',
+				'List WordPress tags.',
+				array(
+					'hide_empty' => 'boolean',
+					'limit'      => 'integer',
+				)
+			),
 			'get_site_info'  => $this->tool( 'get_site_info', 'Get public WordPress site information.', array() ),
 		);
 	}
@@ -70,10 +101,25 @@ class AI_Chat_Bedrock_WP_MCP_Server {
 
 		$tools = array(
 			'suggest_seo_meta' => $this->tool( 'suggest_seo_meta', 'Suggest an SEO title and meta description for a published post. Nothing is saved.', array( 'id' => 'integer' ), array( 'id' ) ),
-			'create_draft'     => $this->tool( 'create_draft', 'Create a new draft post. Drafts are never published and existing posts are never modified.', array( 'title' => 'string', 'content' => 'string' ), array( 'title', 'content' ) ),
+			'create_draft'     => $this->tool(
+				'create_draft',
+				'Create a new draft post. Drafts are never published and existing posts are never modified.',
+				array(
+					'title'   => 'string',
+					'content' => 'string',
+				),
+				array( 'title', 'content' )
+			),
 		);
 		if ( class_exists( 'WooCommerce' ) ) {
-			$tools['get_products'] = $this->tool( 'get_products', 'Search published WooCommerce products. Read only; orders and customers are never exposed.', array( 'query' => 'string', 'per_page' => 'integer' ) );
+			$tools['get_products'] = $this->tool(
+				'get_products',
+				'Search published WooCommerce products. Read only; orders and customers are never exposed.',
+				array(
+					'query'    => 'string',
+					'per_page' => 'integer',
+				)
+			);
 		}
 		return $tools;
 	}
@@ -107,13 +153,38 @@ class AI_Chat_Bedrock_WP_MCP_Server {
 		);
 
 		// Legacy routes kept for existing integrations.
-		register_rest_route( 'ai-chat-bedrock/v1/mcp', '/discover', array( 'methods' => 'GET', 'callback' => array( $this, 'handle_discover' ), 'permission_callback' => array( $this, 'check_permission' ) ) );
-		register_rest_route( 'ai-chat-bedrock/v1/mcp', '/health', array( 'methods' => 'GET', 'callback' => array( $this, 'handle_health' ), 'permission_callback' => array( $this, 'check_permission' ) ) );
+		register_rest_route(
+			'ai-chat-bedrock/v1/mcp',
+			'/discover',
+			array(
+				'methods'             => 'GET',
+				'callback'            => array( $this, 'handle_discover' ),
+				'permission_callback' => array( $this, 'check_permission' ),
+			)
+		);
+		register_rest_route(
+			'ai-chat-bedrock/v1/mcp',
+			'/health',
+			array(
+				'methods'             => 'GET',
+				'callback'            => array( $this, 'handle_health' ),
+				'permission_callback' => array( $this, 'check_permission' ),
+			)
+		);
 		foreach ( $this->tools as $name => $tool ) {
-			register_rest_route( 'ai-chat-bedrock/v1/mcp/tools', '/' . $name, array( 'methods' => 'POST', 'callback' => array( $this, 'handle_tool_' . $name ), 'permission_callback' => array( $this, 'check_permission' ) ) );
+			register_rest_route(
+				'ai-chat-bedrock/v1/mcp/tools',
+				'/' . $name,
+				array(
+					'methods'             => 'POST',
+					'callback'            => array( $this, 'handle_tool_' . $name ),
+					'permission_callback' => array( $this, 'check_permission' ),
+				)
+			);
 		}
 	}
 
+	// phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter -- part of the callback signature.
 	public function check_permission( $request ) {
 		if ( current_user_can( 'read' ) ) {
 			return true;
@@ -150,6 +221,7 @@ class AI_Chat_Bedrock_WP_MCP_Server {
 	 * @param WP_REST_Request $request Request instance.
 	 * @return WP_REST_Response
 	 */
+	// phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter -- part of the callback signature.
 	public function handle_jsonrpc( $request ) {
 		$payload = $request->get_json_params();
 		if ( ! is_array( $payload ) || empty( $payload ) ) {
@@ -259,7 +331,12 @@ class AI_Chat_Bedrock_WP_MCP_Server {
 				$id,
 				array(
 					'isError' => true,
-					'content' => array( array( 'type' => 'text', 'text' => $result->get_error_message() ) ),
+					'content' => array(
+						array(
+							'type' => 'text',
+							'text' => $result->get_error_message(),
+						),
+					),
 				)
 			);
 		}
@@ -275,7 +352,12 @@ class AI_Chat_Bedrock_WP_MCP_Server {
 		return $this->rpc_result(
 			$id,
 			array(
-				'content'           => array( array( 'type' => 'text', 'text' => $encoded ) ),
+				'content'           => array(
+					array(
+						'type' => 'text',
+						'text' => $encoded,
+					),
+				),
 				'structuredContent' => $result,
 				'isError'           => false,
 			)
@@ -345,17 +427,29 @@ class AI_Chat_Bedrock_WP_MCP_Server {
 	}
 
 	private function rpc_result( $id, $result ) {
-		return array( 'jsonrpc' => '2.0', 'id' => $id, 'result' => $result );
+		return array(
+			'jsonrpc' => '2.0',
+			'id'      => $id,
+			'result'  => $result,
+		);
 	}
 
 	private function rpc_error_body( $id, $code, $message ) {
-		return array( 'jsonrpc' => '2.0', 'id' => $id, 'error' => array( 'code' => (int) $code, 'message' => $message ) );
+		return array(
+			'jsonrpc' => '2.0',
+			'id'      => $id,
+			'error'   => array(
+				'code'    => (int) $code,
+				'message' => $message,
+			),
+		);
 	}
 
 	private function rpc_error( $id, $code, $message ) {
 		return rest_ensure_response( $this->rpc_error_body( $id, $code, $message ) );
 	}
 
+	// phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter -- part of the callback signature.
 	public function handle_discover( $request ) {
 		return rest_ensure_response(
 			array(
@@ -367,14 +461,22 @@ class AI_Chat_Bedrock_WP_MCP_Server {
 		);
 	}
 
+	// phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter -- part of the callback signature.
 	public function handle_health( $request ) {
-		return rest_ensure_response( array( 'status' => 'ok', 'version' => AI_CHAT_BEDROCK_VERSION ) );
+		return rest_ensure_response(
+			array(
+				'status'  => 'ok',
+				'version' => AI_CHAT_BEDROCK_VERSION,
+			)
+		);
 	}
 
+	// phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter -- part of the callback signature.
 	public function handle_tool_search_posts( $request ) {
 		return rest_ensure_response( $this->search_posts( $this->params( $request ) ) );
 	}
 
+	// phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter -- part of the callback signature.
 	public function handle_tool_get_post( $request ) {
 		$result = $this->get_single_post( $this->params( $request ) );
 		if ( is_wp_error( $result ) ) {
@@ -383,21 +485,30 @@ class AI_Chat_Bedrock_WP_MCP_Server {
 		return rest_ensure_response( $result );
 	}
 
+	// phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter -- part of the callback signature.
 	public function handle_tool_get_categories( $request ) {
 		return rest_ensure_response( array( 'categories' => $this->format_terms( get_categories( $this->term_args_from( $this->params( $request ) ) ) ) ) );
 	}
 
+	// phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter -- part of the callback signature.
 	public function handle_tool_get_tags( $request ) {
 		return rest_ensure_response( array( 'tags' => $this->format_terms( get_tags( $this->term_args_from( $this->params( $request ) ) ) ) ) );
 	}
 
+	// phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter -- part of the callback signature.
 	public function handle_tool_get_site_info( $request ) {
 		return rest_ensure_response( array( 'site_info' => $this->site_info() ) );
 	}
 
 	private function search_posts( $params ) {
 		$limit = isset( $params['limit'] ) ? max( 1, min( 20, absint( $params['limit'] ) ) ) : 5;
-		$args  = array( 'post_type' => 'post', 'post_status' => 'publish', 'posts_per_page' => $limit, 'ignore_sticky_posts' => true, 'has_password' => false );
+		$args  = array(
+			'post_type'           => 'post',
+			'post_status'         => 'publish',
+			'posts_per_page'      => $limit,
+			'ignore_sticky_posts' => true,
+			'has_password'        => false,
+		);
 
 		if ( ! empty( $params['query'] ) ) {
 			$args['s'] = sanitize_text_field( $params['query'] );
@@ -422,7 +533,10 @@ class AI_Chat_Bedrock_WP_MCP_Server {
 				$posts[] = $this->format_post( $post );
 			}
 		}
-		return array( 'posts' => $posts, 'total' => (int) $query->found_posts );
+		return array(
+			'posts' => $posts,
+			'total' => (int) $query->found_posts,
+		);
 	}
 
 	private function get_single_post( $params ) {
@@ -430,7 +544,14 @@ class AI_Chat_Bedrock_WP_MCP_Server {
 		if ( ! empty( $params['id'] ) ) {
 			$post = get_post( absint( $params['id'] ) );
 		} elseif ( ! empty( $params['slug'] ) ) {
-			$posts = get_posts( array( 'name' => sanitize_title( $params['slug'] ), 'post_type' => 'post', 'post_status' => 'publish', 'numberposts' => 1 ) );
+			$posts = get_posts(
+				array(
+					'name'        => sanitize_title( $params['slug'] ),
+					'post_type'   => 'post',
+					'post_status' => 'publish',
+					'numberposts' => 1,
+				)
+			);
 			$post  = empty( $posts ) ? null : $posts[0];
 		}
 		if ( ! $this->is_public_post( $post ) || 'post' !== $post->post_type ) {

@@ -44,15 +44,15 @@ class AI_Chat_Bedrock_MCP_Transport {
 			'method'  => $method,
 			'params'  => is_array( $params ) ? $params : array(),
 		);
-		$body = wp_json_encode( $request, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
+		$body    = wp_json_encode( $request, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
 		if ( ! is_string( $body ) || strlen( $body ) > 65536 ) {
 			return new WP_Error( 'aicfab_mcp_payload', __( 'The MCP request payload is invalid or too large.', 'ai-chat-for-amazon-bedrock' ) );
 		}
 
 		$headers = array(
-			'Content-Type'          => 'application/json',
-			'Accept'                => 'application/json, text/event-stream',
-			'MCP-Protocol-Version'  => self::protocol_version(),
+			'Content-Type'         => 'application/json',
+			'Accept'               => 'application/json, text/event-stream',
+			'MCP-Protocol-Version' => self::protocol_version(),
 		);
 		$headers = self::apply_auth( $headers, $endpoint, $body, $auth );
 		if ( is_wp_error( $headers ) ) {
@@ -138,7 +138,7 @@ class AI_Chat_Bedrock_MCP_Transport {
 		}
 
 		if ( 'sigv4' === $type ) {
-			$service        = isset( $auth['service'] ) ? preg_replace( '/[^a-z0-9-]/', '', strtolower( (string) $auth['service'] ) ) : '';
+			$service          = isset( $auth['service'] ) ? preg_replace( '/[^a-z0-9-]/', '', strtolower( (string) $auth['service'] ) ) : '';
 			$clean['service'] = '' !== $service ? $service : 'bedrock-agentcore';
 			$region           = isset( $auth['region'] ) ? sanitize_key( (string) $auth['region'] ) : '';
 			if ( '' !== $region && preg_match( '/^[a-z]{2}(?:-gov)?-[a-z]+-\d$/', $region ) ) {
