@@ -2,9 +2,9 @@
 # This file is distributed under the GPLv2 or later.
 msgid ""
 msgstr ""
-"Project-Id-Version: AI Agents & Chat for Amazon Bedrock 1.14.1\n"
+"Project-Id-Version: AI Agents & Chat for Amazon Bedrock 1.15.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/ai-chat-for-amazon-bedrock/\n"
-"POT-Creation-Date: 2026-09-14 03:12+0000\n"
+"POT-Creation-Date: 2026-09-14 03:42+0000\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -100,7 +100,7 @@ msgstr ""
 msgid "AI clients"
 msgstr ""
 
-#: admin/class-ai-chat-bedrock-admin.php:998
+#: admin/class-ai-chat-bedrock-admin.php:1016
 msgid "AWS"
 msgstr ""
 
@@ -211,7 +211,7 @@ msgstr ""
 msgid "Adding…"
 msgstr ""
 
-#: admin/class-ai-chat-bedrock-admin.php:742
+#: admin/class-ai-chat-bedrock-admin.php:758
 msgid "Adds a Generate alt text action to the media library and an excerpt helper for posts. Alt text needs a model that accepts images, such as Claude. Existing alt text is never replaced unless you ask."
 msgstr ""
 
@@ -240,7 +240,7 @@ msgstr ""
 msgid "Allow guests (incurs AWS charges)"
 msgstr ""
 
-#: admin/class-ai-chat-bedrock-admin.php:774
+#: admin/class-ai-chat-bedrock-admin.php:790
 msgid "Allow unauthenticated visitors to use paid Bedrock requests"
 msgstr ""
 
@@ -322,11 +322,11 @@ msgstr ""
 msgid "Amazon Bedrock returned no usable content."
 msgstr ""
 
-#: includes/class-ai-chat-bedrock-embeddings.php:39
+#: includes/class-ai-chat-bedrock-embeddings.php:41
 msgid "Amazon Titan Embeddings G1 Text (1536)"
 msgstr ""
 
-#: includes/class-ai-chat-bedrock-embeddings.php:38
+#: includes/class-ai-chat-bedrock-embeddings.php:40
 msgid "Amazon Titan Text Embeddings V2 (1024)"
 msgstr ""
 
@@ -425,7 +425,7 @@ msgstr ""
 msgid "Changes data"
 msgstr ""
 
-#: admin/class-ai-chat-bedrock-admin.php:1000
+#: admin/class-ai-chat-bedrock-admin.php:1018
 #: public/class-ai-chat-bedrock-public.php:127
 #: public/class-ai-chat-bedrock-public.php:142
 #: public/partials/ai-chat-bedrock-public-display.php:13
@@ -502,11 +502,11 @@ msgstr ""
 msgid "Close"
 msgstr ""
 
-#: includes/class-ai-chat-bedrock-embeddings.php:40
+#: includes/class-ai-chat-bedrock-embeddings.php:42
 msgid "Cohere Embed English v3 (1024)"
 msgstr ""
 
-#: includes/class-ai-chat-bedrock-embeddings.php:41
+#: includes/class-ai-chat-bedrock-embeddings.php:43
 msgid "Cohere Embed Multilingual v3 (1024)"
 msgstr ""
 
@@ -514,7 +514,7 @@ msgstr ""
 msgid "Common fixes"
 msgstr ""
 
-#: admin/class-ai-chat-bedrock-admin.php:1029
+#: admin/class-ai-chat-bedrock-admin.php:1047
 msgid "Configured — enter a value to replace"
 msgstr ""
 
@@ -641,7 +641,7 @@ msgid "Details"
 msgstr ""
 
 #: admin/class-ai-chat-bedrock-admin.php:107
-#: ai-chat-for-amazon-bedrock.php:43
+#: ai-chat-for-amazon-bedrock.php:55
 msgid "Diagnostics"
 msgstr ""
 
@@ -649,7 +649,7 @@ msgstr ""
 msgid "Disabled"
 msgstr ""
 
-#: admin/class-ai-chat-bedrock-admin.php:775
+#: admin/class-ai-chat-bedrock-admin.php:791
 msgid "Disabled by default. Enabling this can incur AWS charges even with rate limiting."
 msgstr ""
 
@@ -819,7 +819,7 @@ msgstr ""
 msgid "Generate excerpt"
 msgstr ""
 
-#: admin/class-ai-chat-bedrock-admin.php:741
+#: admin/class-ai-chat-bedrock-admin.php:757
 msgid "Generate image alt text and post excerpts"
 msgstr ""
 
@@ -835,7 +835,7 @@ msgstr ""
 msgid "Ground answers in your own content. Retrieved passages are passed to the model as reference data, never as instructions, and only published content is used."
 msgstr ""
 
-#: admin/class-ai-chat-bedrock-admin.php:1001
+#: admin/class-ai-chat-bedrock-admin.php:1019
 #: admin/partials/ai-chat-bedrock-admin-profiles.php:41
 msgid "Grounding"
 msgstr ""
@@ -931,7 +931,7 @@ msgstr ""
 msgid "Indexed %1$d of %2$d published items."
 msgstr ""
 
-#: admin/class-ai-chat-bedrock-admin.php:736
+#: admin/class-ai-chat-bedrock-admin.php:752
 msgid "Indexing runs in small batches. Editing a post marks it for re-indexing on the next run."
 msgstr ""
 
@@ -985,6 +985,10 @@ msgstr ""
 msgid "Keep for"
 msgstr ""
 
+#: admin/class-ai-chat-bedrock-admin.php:737
+msgid "Keep the index up to date in the background"
+msgstr ""
+
 #: includes/class-ai-chat-bedrock-retrieval.php:242
 msgid "Knowledge base passage"
 msgstr ""
@@ -1025,7 +1029,7 @@ msgstr ""
 msgid "Loading tools…"
 msgstr ""
 
-#: admin/class-ai-chat-bedrock-admin.php:795
+#: admin/class-ai-chat-bedrock-admin.php:811
 msgid "Log redacted request metadata"
 msgstr ""
 
@@ -1167,9 +1171,9 @@ msgstr ""
 msgid "Method not found."
 msgstr ""
 
+#: admin/class-ai-chat-bedrock-admin.php:1017
 #: admin/class-ai-chat-bedrock-admin.php:507
 #: admin/class-ai-chat-bedrock-admin.php:508
-#: admin/class-ai-chat-bedrock-admin.php:999
 #: admin/partials/ai-chat-bedrock-admin-display.php:156
 #: admin/partials/ai-chat-bedrock-admin-display.php:71
 #: admin/partials/ai-chat-bedrock-admin-profiles.php:39
@@ -1213,6 +1217,11 @@ msgstr ""
 msgid "Next"
 msgstr ""
 
+#: admin/class-ai-chat-bedrock-admin.php:744
+#. translators: %s: human readable time until the next scheduled run.
+msgid "Next background batch in %s. On a large site, run wp ai-chat-bedrock index once to finish faster."
+msgstr ""
+
 #: admin/partials/ai-chat-bedrock-admin-mcp-tab.php:114
 msgid "No AI clients are connected."
 msgstr ""
@@ -1234,7 +1243,7 @@ msgstr ""
 msgid "No conversations recorded yet."
 msgstr ""
 
-#: admin/class-ai-chat-bedrock-admin.php:751
+#: admin/class-ai-chat-bedrock-admin.php:767
 msgid "No fallback"
 msgstr ""
 
@@ -1420,7 +1429,7 @@ msgstr ""
 msgid "PHP version"
 msgstr ""
 
-#: admin/class-ai-chat-bedrock-admin.php:791
+#: admin/class-ai-chat-bedrock-admin.php:807
 msgid "Pages that already contain the chat block or shortcode are left unchanged. Use a profile with guest access if visitors should be able to chat."
 msgstr ""
 
@@ -1508,7 +1517,7 @@ msgstr ""
 msgid "Professional"
 msgstr ""
 
-#: admin/class-ai-chat-bedrock-admin.php:785
+#: admin/class-ai-chat-bedrock-admin.php:801
 #: admin/partials/ai-chat-bedrock-admin-profiles.php:38
 msgid "Profile"
 msgstr ""
@@ -1588,7 +1597,7 @@ msgstr ""
 msgid "Refresh"
 msgstr ""
 
-#: admin/class-ai-chat-bedrock-admin.php:748
+#: admin/class-ai-chat-bedrock-admin.php:764
 msgid "Refresh model list"
 msgstr ""
 
@@ -1699,7 +1708,7 @@ msgstr ""
 msgid "Run diagnostics"
 msgstr ""
 
-#: admin/class-ai-chat-bedrock-admin.php:1002
+#: admin/class-ai-chat-bedrock-admin.php:1020
 msgid "Safety and spend"
 msgstr ""
 
@@ -1817,7 +1826,7 @@ msgid "Setting saved."
 msgstr ""
 
 #: admin/class-ai-chat-bedrock-admin.php:101
-#: ai-chat-for-amazon-bedrock.php:42
+#: ai-chat-for-amazon-bedrock.php:54
 msgid "Settings"
 msgstr ""
 
@@ -1833,7 +1842,7 @@ msgstr ""
 msgid "Shortcode"
 msgstr ""
 
-#: admin/class-ai-chat-bedrock-admin.php:783
+#: admin/class-ai-chat-bedrock-admin.php:799
 msgid "Show a floating chat button on every page"
 msgstr ""
 
@@ -2040,7 +2049,7 @@ msgstr ""
 msgid "That attachment does not exist."
 msgstr ""
 
-#: admin/class-ai-chat-bedrock-admin.php:878
+#: admin/class-ai-chat-bedrock-admin.php:894
 msgid "That embedding model is not supported; semantic search was left off."
 msgstr ""
 
@@ -2150,6 +2159,11 @@ msgstr ""
 msgid "The authorization code is invalid or expired."
 msgstr ""
 
+#: admin/class-ai-chat-bedrock-admin.php:748
+#. translators: %s: human readable time until the next scheduled run.
+msgid "The background run will be scheduled on the next page load."
+msgstr ""
+
 #: includes/class-ai-chat-bedrock-diagnostics.php:204
 msgid "The built-in WordPress MCP endpoint is publicly readable. Disable public access unless it is required."
 msgstr ""
@@ -2178,7 +2192,7 @@ msgstr ""
 msgid "The configured model ID is invalid."
 msgstr ""
 
-#: admin/class-ai-chat-bedrock-admin.php:836
+#: admin/class-ai-chat-bedrock-admin.php:852
 msgid "The credential could not be encrypted; the existing value was preserved."
 msgstr ""
 
@@ -2203,11 +2217,11 @@ msgstr ""
 msgid "The export could not be created."
 msgstr ""
 
-#: admin/class-ai-chat-bedrock-admin.php:816
+#: admin/class-ai-chat-bedrock-admin.php:832
 msgid "The fallback model must be a valid model that differs from the main model; it was cleared."
 msgstr ""
 
-#: admin/class-ai-chat-bedrock-admin.php:860
+#: admin/class-ai-chat-bedrock-admin.php:876
 msgid "The guardrail identifier contained unsupported characters and was cleared."
 msgstr ""
 
@@ -2224,7 +2238,7 @@ msgstr ""
 msgid "The knowledge base ID is invalid."
 msgstr ""
 
-#: admin/class-ai-chat-bedrock-admin.php:909
+#: admin/class-ai-chat-bedrock-admin.php:926
 msgid "The knowledge base ID must be alphanumeric; the value was cleared."
 msgstr ""
 
@@ -2238,7 +2252,7 @@ msgstr ""
 msgid "The knowledge base returned an invalid response."
 msgstr ""
 
-#: admin/class-ai-chat-bedrock-admin.php:747
+#: admin/class-ai-chat-bedrock-admin.php:763
 msgid "The list is discovered from your AWS account and region. Many current models require a cross-region inference profile ID."
 msgstr ""
 
@@ -2252,7 +2266,7 @@ msgstr ""
 msgid "The main model was unavailable, so %s wrote this draft."
 msgstr ""
 
-#: admin/class-ai-chat-bedrock-admin.php:885
+#: admin/class-ai-chat-bedrock-admin.php:902
 msgid "The managed prompt identifier contained unsupported characters and was cleared."
 msgstr ""
 
@@ -2336,7 +2350,7 @@ msgstr ""
 msgid "The selected text is too long. Choose a smaller passage."
 msgstr ""
 
-#: admin/class-ai-chat-bedrock-admin.php:822
+#: admin/class-ai-chat-bedrock-admin.php:838
 msgid "The submitted model ID was not valid; the default model was kept."
 msgstr ""
 
@@ -2594,7 +2608,7 @@ msgstr ""
 msgid "Use wp-config.php constants, an IAM role, or encrypted settings."
 msgstr ""
 
-#: admin/class-ai-chat-bedrock-admin.php:753
+#: admin/class-ai-chat-bedrock-admin.php:769
 msgid "Used only when the main model cannot answer because access was denied, the request was throttled, or Amazon Bedrock was unreachable. The reply states which model answered. Requests rejected for other reasons are never retried."
 msgstr ""
 

@@ -25,6 +25,8 @@ class AI_Chat_Bedrock_Embeddings {
 	const MAX_TEXT_CHARS = 6000;
 	const MAX_CANDIDATES = 500;
 	const BATCH_SIZE     = 5;
+	const CRON_HOOK      = 'ai_chat_bedrock_index_embeddings';
+	const CRON_BATCH     = 10;
 
 	/**
 	 * Embedding models this plugin knows how to call.
@@ -345,6 +347,65 @@ class AI_Chat_Bedrock_Embeddings {
 		}
 
 		return $passages;
+	}
+
+	/**
+	 * Keep a background indexing run scheduled while semantic search is on.
+	 *
+	 * Indexing from a browser needs the tab to stay open, which does not work for a
+	 * site with hundreds of posts. WP-Cron finishes the job unattended, a batch at a
+	 * time, and stops scheduling itself when the feature is switched off.
+	 */
+	public static function schedule() {
+		$wanted = self::enabled() && self::background_enabled();
+		$next   = wp_next_scheduled( self::CRON_HOOK );
+
+		if ( $wanted && ! $next ) {
+			wp_schedule_event( time() + 60, 'hourly', self::CRON_HOOK );
+			return;
+		}
+		if ( ! $wanted && $next ) {
+			wp_unschedule_event( $next, self::CRON_HOOK );
+		}
+	}
+
+	/**
+	 * Whether background indexing is enabled.
+	 *
+	 * @param array $options Plugin options.
+	 * @return bool
+	 */
+	public static function background_enabled( $options = null ) {
+		if ( ! is_array( $options ) ) {
+			$options = get_option( 'ai_chat_bedrock_settings', array() );
+			$options = is_array( $options ) ? $options : array();
+		}
+		return ! empty( $options['embedding_background'] );
+	}
+
+	/**
+	 * Index one batch from WP-Cron.
+	 *
+	 * @return array Counts from the batch.
+	 */
+	public static function run_scheduled_index() {
+		if ( ! self::enabled() || ! self::background_enabled() ) {
+			return array( 'indexed' => 0, 'skipped' => 0, 'failed' => 0, 'remaining' => 0, 'total' => 0 );
+		}
+
+		$batch = (int) apply_filters( 'ai_chat_bedrock_cron_batch', self::CRON_BATCH );
+		return self::index_batch( $batch );
+	}
+
+	/**
+	 * Remove the scheduled run, for deactivation.
+	 */
+	public static function unschedule() {
+		$next = wp_next_scheduled( self::CRON_HOOK );
+		while ( $next ) {
+			wp_unschedule_event( $next, self::CRON_HOOK );
+			$next = wp_next_scheduled( self::CRON_HOOK );
+		}
 	}
 
 	/**

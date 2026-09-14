@@ -40,3 +40,10 @@ $aicfab_prompt_pattern = $wpdb->esc_like( '_transient_aicfab_prompt_' ) . '%';
 $wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s", $aicfab_prompt_pattern ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
 $aicfab_prompt_timeout = $wpdb->esc_like( '_transient_timeout_aicfab_prompt_' ) . '%';
 $wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s", $aicfab_prompt_timeout ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
+
+// Any scheduled index run is removed with the plugin data.
+$aicfab_cron_next = wp_next_scheduled( 'ai_chat_bedrock_index_embeddings' );
+while ( $aicfab_cron_next ) {
+	wp_unschedule_event( $aicfab_cron_next, 'ai_chat_bedrock_index_embeddings' );
+	$aicfab_cron_next = wp_next_scheduled( 'ai_chat_bedrock_index_embeddings' );
+}

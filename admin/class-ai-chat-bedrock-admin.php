@@ -733,6 +733,22 @@ class AI_Chat_Bedrock_Admin {
 		);
 		echo '</p>';
 		echo '<p><button type="button" class="button" id="aicfab-index-embeddings">' . esc_html__( 'Index content now', 'ai-chat-for-amazon-bedrock' ) . '</button> <span id="aicfab-index-progress"></span></p>';
+		$background = ! empty( $this->option( 'embedding_background', false ) );
+		echo '<p><label><input type="checkbox" name="ai_chat_bedrock_settings[embedding_background]" value="1" ' . checked( $background, true, false ) . '> ' . esc_html__( 'Keep the index up to date in the background', 'ai-chat-for-amazon-bedrock' ) . '</label></p>';
+		if ( $background ) {
+			$next = wp_next_scheduled( AI_Chat_Bedrock_Embeddings::CRON_HOOK );
+			echo '<p class="description">';
+			if ( $next ) {
+				printf(
+					/* translators: %s: human readable time until the next scheduled run. */
+					esc_html__( 'Next background batch in %s. On a large site, run wp ai-chat-bedrock index once to finish faster.', 'ai-chat-for-amazon-bedrock' ),
+					esc_html( human_time_diff( time(), (int) $next ) )
+				);
+			} else {
+				esc_html_e( 'The background run will be scheduled on the next page load.', 'ai-chat-for-amazon-bedrock' );
+			}
+			echo '</p>';
+		}
 		echo '<p class="description">' . esc_html__( 'Indexing runs in small batches. Editing a post marks it for re-indexing on the next run.', 'ai-chat-for-amazon-bedrock' ) . '</p>';
 	}
 
@@ -879,6 +895,7 @@ class AI_Chat_Bedrock_Admin {
 			$embedding = '';
 		}
 		$output['embedding_model_id'] = $embedding;
+		$output['embedding_background'] = ! empty( $input['embedding_background'] );
 
 		$prompt_id = isset( $input['prompt_id'] ) ? trim( sanitize_text_field( $input['prompt_id'] ) ) : '';
 		if ( '' !== $prompt_id && ! preg_match( '#^[A-Za-z0-9:._/-]{1,2048}$#', $prompt_id ) ) {
@@ -946,6 +963,7 @@ class AI_Chat_Bedrock_Admin {
 		return false !== strpos( (string) $hook_suffix, $this->plugin_name );
 	}
 	const CHECKBOX_FIELDS = array(
+		'embedding_background',
 		'abilities_tools',
 		'allow_public_chat',
 		'aws_use_role_credentials',

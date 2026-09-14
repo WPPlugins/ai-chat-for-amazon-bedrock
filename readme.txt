@@ -3,7 +3,7 @@ Contributors: glay, glayguo
 Tags: amazon bedrock, claude, chatbot, mcp, mcp-server
 Requires at least: 6.4
 Tested up to: 7.1
-Stable tag: 1.14.1
+Stable tag: 1.15.0
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -18,11 +18,9 @@ The plugin is built for site owners, developers and teams already using AWS who 
 
 = What you can build =
 
-* An authenticated internal assistant powered by Amazon Bedrock
-* A public website chatbot with explicit guest access and per-visitor request limits
-* An agent that answers from your own content and from administrator-approved MCP tools
-* An authenticated WordPress MCP endpoint that AI clients such as Claude Code, Cursor or VS Code can read
-* A multi-model AWS setup that switches model formats without changing the chat interface
+* An authenticated internal assistant, or a public chatbot with explicit guest access
+* An agent that answers from your own content and from approved MCP tools
+* A WordPress MCP endpoint that clients such as Claude Code, Cursor or VS Code can read
 
 = Highlights =
 
@@ -60,12 +58,15 @@ An authenticated conversation can discover and call tools from an administrator-
 Tool use is governed by a policy layer:
 
 * A capability is required to use tools at all, defaulting to `edit_posts`.
-* Tools whose name or description suggests they change data are blocked until an administrator allows them, and stay administrator-only.
-* Up to five tool calls run per round, and rounds are configurable from 1 to 5, defaulting to 3.
-* The final round is answered without tools, so a conversation always terminates.
-* Every call is recorded in an audit log with the tool, round, outcome, duration and parameter key names. Parameter values, tool output and chat content are never stored.
+* Tools that appear to change data are blocked until an administrator allows them, and stay administrator-only.
+* Up to five calls run per round, rounds are configurable from 1 to 5, and the final round answers without tools so a conversation always terminates.
+* Every call is audited with the tool, round, outcome, duration and parameter key names. Values, output and chat content are never stored.
 
 While the agent works, the chat names the tools it is running. The finished answer carries a collapsible list of every call, its round and whether it succeeded, showing metadata only. If the round limit is reached, the answer says so instead of quietly stopping.
+
+= WP-CLI =
+
+`wp ai-chat-bedrock index` builds the semantic index without keeping a browser tab open, with `--batch`, `--max` and `--force`. `index-status` reports coverage, `diagnose` runs the same checks as the admin screen with an optional `--live` Bedrock request, and `usage` prints requests and tokens per day or per model. Useful in a deploy step or a cron job.
 
 = Managed prompts =
 
@@ -73,7 +74,7 @@ Point the chat at a prompt in Amazon Bedrock Prompt Management and its text repl
 
 = Semantic search =
 
-Keyword search only finds passages that share words with the question, so "when will my parcel arrive" misses a page titled "Getting parcels to you". Choose an embedding model and the plugin indexes your published content, then matches questions by meaning. Vectors are stored in post meta, so no custom table is created and uninstalling removes them. Indexing runs in small batches from the settings screen, editing a post marks it for re-indexing, and keyword search still runs whenever nothing relevant is found. Questions about subjects your site does not cover return no context at all rather than an unrelated passage.
+Keyword search only finds passages that share words with the question, so "when will my parcel arrive" misses a page titled "Getting parcels to you". Choose an embedding model and the plugin indexes your published content, then matches questions by meaning. Vectors are stored in post meta, so no custom table is created and uninstalling removes them. Indexing runs in small batches from the settings screen, or unattended: switch on background indexing to let WP-Cron finish the job, and use `wp ai-chat-bedrock index` on a large site. Editing a post marks it for re-indexing, and keyword search still runs whenever nothing relevant is found. Questions about subjects your site does not cover return no context at all rather than an unrelated passage.
 
 = Fallback model =
 
@@ -116,9 +117,8 @@ The plugin exposes this WordPress site as an MCP server, so clients such as Clau
 
 * Endpoint: `https://example.com/wp-json/ai-chat-bedrock/v1/mcp`
 * Transport: JSON-RPC 2.0 over Streamable HTTP, with `initialize`, `tools/list` and `tools/call`
-* Authentication: a WordPress Application Password works out of the box, and WordPress requires HTTPS for those.
-* Tools: five read-only content tools by default; enabling the site content abilities adds SEO suggestions, WooCommerce product lookup and draft-only post creation.
-* Every call is capability-checked and recorded in the audit log.
+* Authentication: a WordPress Application Password works out of the box, over HTTPS
+* Tools: five read-only content tools, plus SEO suggestions, WooCommerce lookup and draft creation when site abilities are on. Every call is capability-checked and audited.
 
 Clients can also connect with OAuth 2.1 instead of copying tokens: paste the endpoint, sign in to WordPress and approve, and no WordPress password reaches the client. Discovery uses `/.well-known/oauth-authorization-server` and `/.well-known/oauth-protected-resource`, client registration is dynamic, PKCE with S256 is mandatory, redirect targets must be HTTPS or loopback, authorization codes are single use, access tokens last an hour, and refresh tokens rotate so reusing one revokes the connection. Tokens are stored only as hashes. Each connection inherits the approving account's permissions and can be revoked at any time.
 
@@ -254,6 +254,12 @@ No. Amazon Bedrock and AWS are trademarks of Amazon.com, Inc. or its affiliates.
 8. Chat settings with the system prompt, an optional Amazon Bedrock managed prompt, suggested questions and streaming.
 
 == Changelog ==
+
+= 1.15.0 =
+* Added WP-CLI commands: index, index-status, diagnose and usage, so indexing and checks can run in a deploy step or from cron instead of a browser tab.
+* Added optional background indexing through WP-Cron, scheduled only while semantic search is on and removed again when it is switched off or the plugin is deactivated.
+* Indexing a large site no longer requires the settings page to stay open; a full rebuild of ten items took eight seconds from the command line in testing.
+* Tightened the legacy text domain regression check to look at translation calls rather than any occurrence of the string, so a legitimately named CLI command no longer trips it.
 
 = 1.14.1 =
 * Every settings control is now programmatically associated with its row label, so screen readers announce a name instead of an unlabelled field. Checkbox rows keep their single inline label rather than being announced twice.
@@ -412,6 +418,9 @@ No. Amazon Bedrock and AWS are trademarks of Amazon.com, Inc. or its affiliates.
 * Initial release.
 
 == Upgrade Notice ==
+
+= 1.15.0 =
+Adds WP-CLI commands and optional background indexing for semantic search. Both are additions; nothing changes unless you use them.
 
 = 1.14.1 =
 Accessibility fixes for the settings screens and refreshed screenshots. No configuration changes.

@@ -39,6 +39,7 @@ class AI_Chat_Bedrock {
 		require_once $base . 'includes/class-ai-chat-bedrock-chat-request.php';
 		require_once $base . 'includes/class-ai-chat-bedrock-profiles.php';
 		require_once $base . 'includes/class-ai-chat-bedrock-embeddings.php';
+		require_once $base . 'includes/class-ai-chat-bedrock-cli.php';
 		require_once $base . 'includes/class-ai-chat-bedrock-retrieval.php';
 		require_once $base . 'includes/class-ai-chat-bedrock-abilities.php';
 		require_once $base . 'includes/class-ai-chat-bedrock-site-abilities.php';
@@ -92,6 +93,10 @@ class AI_Chat_Bedrock {
 		$this->loader->add_action( 'wp_ajax_ai_chat_bedrock_index_embeddings', $admin, 'ajax_index_embeddings' );
 		$this->loader->add_action( 'admin_post_ai_chat_bedrock_clear_embeddings', $admin, 'handle_clear_embeddings' );
 		$this->loader->add_action( 'save_post', 'AI_Chat_Bedrock_Embeddings', 'invalidate' );
+		$this->loader->add_action( 'init', 'AI_Chat_Bedrock_CLI', 'register' );
+		$this->loader->add_action( 'init', 'AI_Chat_Bedrock_Embeddings', 'schedule' );
+		$this->loader->add_action( 'update_option_ai_chat_bedrock_settings', 'AI_Chat_Bedrock_Embeddings', 'schedule' );
+		$this->loader->add_action( AI_Chat_Bedrock_Embeddings::CRON_HOOK, 'AI_Chat_Bedrock_Embeddings', 'run_scheduled_index' );
 		$this->loader->add_action( 'deleted_post', 'AI_Chat_Bedrock_Embeddings', 'invalidate' );
 
 		$diagnostics = new AI_Chat_Bedrock_Diagnostics();
