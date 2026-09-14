@@ -131,6 +131,9 @@ class AI_Chat_Bedrock_Stream {
 		if ( is_string( $entry ) && '' !== $entry ) {
 			$done['entry'] = $entry;
 		}
+		if ( ! empty( $response['fallback_model'] ) ) {
+			$done['fallback_model'] = sanitize_text_field( (string) $response['fallback_model'] );
+		}
 		if ( ! empty( $response['steps'] ) && is_array( $response['steps'] ) ) {
 			$done['steps'] = $response['steps'];
 			if ( ! empty( $response['steps_truncated'] ) ) {

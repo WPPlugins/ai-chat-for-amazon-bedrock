@@ -111,6 +111,9 @@ class AI_Chat_Bedrock {
 
 		$feedback = new AI_Chat_Bedrock_Feedback();
 		$this->loader->add_action( 'rest_api_init', $feedback, 'register_routes' );
+
+		$this->loader->add_filter( 'wp_privacy_personal_data_exporters', 'AI_Chat_Bedrock_Conversations', 'register_exporter' );
+		$this->loader->add_filter( 'wp_privacy_personal_data_erasers', 'AI_Chat_Bedrock_Conversations', 'register_eraser' );
 		$this->loader->add_action( 'enqueue_block_editor_assets', $assistant, 'enqueue_editor_assets' );
 	}
 

@@ -73,7 +73,84 @@ class AI_Chat_Bedrock_AWS {
 		if ( is_wp_error( $prepared ) ) {
 			return $this->error( $prepared->get_error_message(), $prepared->get_error_code() );
 		}
-		return $this->invoke_model( $prepared['payload'], $prepared['model_id'] );
+
+		$response = $this->invoke_model( $prepared['payload'], $prepared['model_id'] );
+		if ( ! $this->should_fall_back( $response ) ) {
+			return $response;
+		}
+
+		$fallback = $this->fallback_model_id( $prepared['model_id'] );
+		if ( '' === $fallback ) {
+			return $response;
+		}
+
+		$retry = $this->prepare_request( $message_data, $fallback );
+		if ( is_wp_error( $retry ) ) {
+			return $response;
+		}
+
+		$this->log_debug( 'Falling back to another model', array( 'from' => $prepared['model_id'], 'to' => $fallback ) );
+		$second = $this->invoke_model( $retry['payload'], $fallback );
+		if ( empty( $second['success'] ) ) {
+			// The primary failure is the more useful one to report, but keep the retry visible.
+			return $this->with_fallback_failure( $response, $second );
+		}
+
+		$second['fallback_model'] = $fallback;
+		return $second;
+	}
+
+	/**
+	 * Whether a failed response is worth retrying on the fallback model.
+	 *
+	 * Only infrastructure and access problems qualify. A rejected payload, a missing
+	 * credential or the site's own daily limit would fail again on any model.
+	 *
+	 * @param array $response Response from a model invocation.
+	 * @return bool
+	 */
+	private function should_fall_back( $response ) {
+		if ( ! is_array( $response ) || ! empty( $response['success'] ) ) {
+			return false;
+		}
+
+		$code   = isset( $response['data']['code'] ) ? (string) $response['data']['code'] : '';
+		$status = isset( $response['data']['status'] ) ? (int) $response['data']['status'] : 0;
+
+		if ( 'aicfab_unreachable' === $code ) {
+			return true;
+		}
+		if ( 'aicfab_http_error' !== $code ) {
+			return false;
+		}
+
+		// 403 covers a model the account cannot invoke, 429 throttling, 5xx service faults.
+		return 403 === $status || 429 === $status || $status >= 500;
+	}
+
+	/**
+	 * The configured fallback model, when it is usable and different from the primary.
+	 *
+	 * @param string $primary Model that already failed.
+	 * @return string Empty string when no usable fallback is configured.
+	 */
+	private function fallback_model_id( $primary ) {
+		$options  = get_option( 'ai_chat_bedrock_settings', array() );
+		$options  = is_array( $options ) ? $options : array();
+		$options  = array_merge( $options, $this->overrides );
+		$fallback = isset( $options['fallback_model_id'] ) ? sanitize_text_field( (string) $options['fallback_model_id'] ) : '';
+		$fallback = (string) apply_filters( 'ai_chat_bedrock_fallback_model', $fallback, $primary );
+
+		if ( '' === $fallback || $fallback === $primary ) {
+			return '';
+		}
+		if ( ! preg_match( '/^[A-Za-z0-9._:-]{1,200}$/', $fallback ) ) {
+			return '';
+		}
+		if ( class_exists( 'AI_Chat_Bedrock_Models' ) && ! AI_Chat_Bedrock_Models::is_valid_id( $fallback ) ) {
+			return '';
+		}
+		return $fallback;
 	}
 
 	/**
@@ -82,7 +159,7 @@ class AI_Chat_Bedrock_AWS {
 	 * @param array $message_data Request data containing messages and optional tools.
 	 * @return array|WP_Error
 	 */
-	private function prepare_request( $message_data ) {
+	private function prepare_request( $message_data, $force_model = '' ) {
 		if ( ! $this->has_credentials() ) {
 			$message = '' !== $this->credential_error ? $this->credential_error : __( 'Amazon Bedrock credentials are not configured.', 'ai-chat-for-amazon-bedrock' );
 			return new WP_Error( 'aicfab_no_credentials', $message );
@@ -95,6 +172,9 @@ class AI_Chat_Bedrock_AWS {
 		$options     = is_array( $options ) ? $options : array();
 		$options     = array_merge( $options, $this->overrides );
 		$model_id    = isset( $options['model_id'] ) ? sanitize_text_field( $options['model_id'] ) : 'anthropic.claude-3-haiku-20240307-v1:0';
+		if ( '' !== $force_model ) {
+			$model_id = sanitize_text_field( (string) $force_model );
+		}
 		$max_tokens  = max( 100, min( 4000, isset( $options['max_tokens'] ) ? absint( $options['max_tokens'] ) : 1000 ) );
 		$temperature = max( 0, min( 1, isset( $options['temperature'] ) ? (float) $options['temperature'] : 0.7 ) );
 		if ( ! preg_match( '/^[A-Za-z0-9._:-]{1,200}$/', $model_id ) ) {
@@ -139,6 +219,51 @@ class AI_Chat_Bedrock_AWS {
 			return $this->error( $prepared->get_error_message(), $prepared->get_error_code() );
 		}
 
+		/*
+		 * A stream can only be retried while nothing has been sent to the browser yet.
+		 * Once a delta is out, restarting would duplicate text, so the failure stands.
+		 */
+		$emitted  = false;
+		$observer = function ( $delta ) use ( $on_delta, &$emitted ) {
+			$emitted = true;
+			if ( is_callable( $on_delta ) ) {
+				call_user_func( $on_delta, $delta );
+			}
+		};
+
+		$response = $this->stream_once( $observer, $prepared );
+		if ( $emitted || ! $this->should_fall_back( $response ) ) {
+			return $response;
+		}
+
+		$fallback = $this->fallback_model_id( $prepared['model_id'] );
+		if ( '' === $fallback ) {
+			return $response;
+		}
+
+		$retry = $this->prepare_request( $message_data, $fallback );
+		if ( is_wp_error( $retry ) ) {
+			return $response;
+		}
+
+		$this->log_debug( 'Falling back to another model for streaming', array( 'from' => $prepared['model_id'], 'to' => $fallback ) );
+		$second = $this->stream_once( $observer, $retry );
+		if ( empty( $second['success'] ) ) {
+			return $this->with_fallback_failure( $response, $second );
+		}
+
+		$second['fallback_model'] = $fallback;
+		return $second;
+	}
+
+	/**
+	 * Run one streaming attempt against an already prepared request.
+	 *
+	 * @param callable $on_delta Receives each text delta.
+	 * @param array    $prepared Prepared payload and model.
+	 * @return array
+	 */
+	private function stream_once( $on_delta, $prepared ) {
 		$model_id = $prepared['model_id'];
 		$body     = wp_json_encode( $prepared['payload'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
 		if ( false === $body ) {
@@ -233,7 +358,11 @@ class AI_Chat_Bedrock_AWS {
 
 		if ( $status >= 400 ) {
 			/* translators: %d: HTTP status code returned by Amazon Bedrock. */
-			return $this->error( sprintf( __( 'Amazon Bedrock returned HTTP %d. Check the model access and IAM permissions.', 'ai-chat-for-amazon-bedrock' ), $status ) );
+			return $this->error(
+				sprintf( __( 'Amazon Bedrock returned HTTP %d. Check the model access and IAM permissions.', 'ai-chat-for-amazon-bedrock' ), $status ),
+				'aicfab_http_error',
+				$status
+			);
 		}
 		if ( false === $completed && 0 !== $errno && '' === $state['text'] ) {
 			return $this->error( __( 'The Bedrock response stream was interrupted.', 'ai-chat-for-amazon-bedrock' ), 'aicfab_stream_interrupted' );
@@ -391,13 +520,17 @@ class AI_Chat_Bedrock_AWS {
 
 		if ( is_wp_error( $response ) ) {
 			$this->log_debug( 'Transport error', array( 'code' => $response->get_error_code() ) );
-			return $this->error( __( 'Amazon Bedrock could not be reached.', 'ai-chat-for-amazon-bedrock' ) );
+			return $this->error( __( 'Amazon Bedrock could not be reached.', 'ai-chat-for-amazon-bedrock' ), 'aicfab_unreachable', 0 );
 		}
 		$status     = (int) wp_remote_retrieve_response_code( $response );
 		$request_id = wp_remote_retrieve_header( $response, 'x-amzn-requestid' );
 		$this->log_debug( 'Response received', array( 'status' => $status, 'request_id' => sanitize_text_field( $request_id ) ) );
 		if ( $status < 200 || $status >= 300 ) {
-			return $this->error( sprintf( __( 'Amazon Bedrock returned HTTP %d. Check the model access and IAM permissions.', 'ai-chat-for-amazon-bedrock' ), $status ) );
+			return $this->error(
+				sprintf( __( 'Amazon Bedrock returned HTTP %d. Check the model access and IAM permissions.', 'ai-chat-for-amazon-bedrock' ), $status ),
+				'aicfab_http_error',
+				$status
+			);
 		}
 		$data = json_decode( wp_remote_retrieve_body( $response ), true );
 		if ( ! is_array( $data ) ) {
@@ -864,12 +997,41 @@ class AI_Chat_Bedrock_AWS {
 		return $result;
 	}
 
-	private function error( $message, $code = 'aicfab_error' ) {
+	/**
+	 * Record that the fallback model was tried and also failed.
+	 *
+	 * The primary failure is still what gets reported, because that is the model the
+	 * site is configured to use, but the retry outcome is kept so the reason a
+	 * fallback did not help is diagnosable.
+	 *
+	 * @param array $primary  Primary failure response.
+	 * @param array $fallback Fallback failure response.
+	 * @return array
+	 */
+	private function with_fallback_failure( $primary, $fallback ) {
+		if ( ! is_array( $primary ) || ! isset( $primary['data'] ) || ! is_array( $primary['data'] ) ) {
+			return $primary;
+		}
+
+		$primary['data']['fallback_tried']  = true;
+		$primary['data']['fallback_code']   = isset( $fallback['data']['code'] ) ? sanitize_key( (string) $fallback['data']['code'] ) : '';
+		$primary['data']['fallback_status'] = isset( $fallback['data']['status'] ) ? (int) $fallback['data']['status'] : 0;
+
+		$this->log_debug(
+			'Fallback model also failed',
+			array( 'code' => $primary['data']['fallback_code'], 'status' => $primary['data']['fallback_status'] )
+		);
+
+		return $primary;
+	}
+
+	private function error( $message, $code = 'aicfab_error', $status = 0 ) {
 		return array(
 			'success' => false,
 			'data'    => array(
 				'message' => $message,
 				'code'    => sanitize_key( $code ),
+				'status'  => max( 0, (int) $status ),
 			),
 		);
 	}

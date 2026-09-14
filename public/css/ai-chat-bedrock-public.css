@@ -805,3 +805,23 @@
         color: #e5e7eb;
     }
 }
+
+/* Fallback model disclosure */
+.ai-chat-bedrock-fallback-note {
+    margin: 6px 0 0;
+    font-size: 12px;
+    line-height: 1.5;
+    color: #92400e;
+    background: #fffbeb;
+    border-left: 3px solid #f59e0b;
+    padding: 6px 10px;
+    border-radius: 0 4px 4px 0;
+}
+
+@media (prefers-color-scheme: dark) {
+    .ai-chat-bedrock-fallback-note {
+        color: #fde68a;
+        background: #37301c;
+        border-left-color: #d97706;
+    }
+}

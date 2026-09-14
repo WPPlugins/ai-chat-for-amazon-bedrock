@@ -62,6 +62,8 @@ class AI_Chat_Bedrock_Public {
 					/* translators: %d: tool round number. */
 					'step_round'        => __( 'round %d', 'ai-chat-for-amazon-bedrock' ),
 					'steps_truncated'   => __( 'The round limit was reached, so the answer was written with the information gathered so far.', 'ai-chat-for-amazon-bedrock' ),
+					/* translators: %s: model identifier that answered instead of the main model. */
+					'fallback_used'     => __( 'The main model was unavailable, so %s answered.', 'ai-chat-for-amazon-bedrock' ),
 					/* translators: 1: input tokens, 2: output tokens. */
 					'usage'         => __( 'Tokens: %1$d in / %2$d out', 'ai-chat-for-amazon-bedrock' ),
 				),
@@ -187,6 +189,9 @@ class AI_Chat_Bedrock_Public {
 			);
 			if ( is_string( $entry ) && '' !== $entry ) {
 				$response['data']['entry'] = $entry;
+			}
+			if ( ! empty( $response['fallback_model'] ) ) {
+				$response['data']['fallback_model'] = sanitize_text_field( (string) $response['fallback_model'] );
 			}
 			if ( ! empty( $response['steps'] ) && is_array( $response['steps'] ) ) {
 				$response['data']['steps'] = $response['steps'];

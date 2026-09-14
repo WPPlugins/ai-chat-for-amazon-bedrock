@@ -458,6 +458,7 @@ class AI_Chat_Bedrock_Admin {
 
 		add_settings_section( 'aicfab_model', __( 'Model', 'ai-chat-for-amazon-bedrock' ), '__return_false', 'aicfab_tab_model' );
 		$this->field( 'model_id', __( 'Model', 'ai-chat-for-amazon-bedrock' ), 'model_id_render', 'aicfab_model' );
+		$this->field( 'fallback_model_id', __( 'Fallback model', 'ai-chat-for-amazon-bedrock' ), 'fallback_model_render', 'aicfab_model' );
 		$this->field( 'max_tokens', __( 'Maximum output tokens', 'ai-chat-for-amazon-bedrock' ), 'max_tokens_render', 'aicfab_model' );
 		$this->field( 'temperature', __( 'Temperature', 'ai-chat-for-amazon-bedrock' ), 'temperature_render', 'aicfab_model' );
 
@@ -642,6 +643,11 @@ class AI_Chat_Bedrock_Admin {
 		echo '<p class="description">' . esc_html__( 'The list is discovered from your AWS account and region. Many current models require a cross-region inference profile ID.', 'ai-chat-for-amazon-bedrock' ) . '</p>';
 		echo '<p><button type="button" class="button" id="aicfab-refresh-models">' . esc_html__( 'Refresh model list', 'ai-chat-for-amazon-bedrock' ) . '</button> <span id="aicfab-refresh-models-status" role="status"></span></p>';
 	}
+	public function fallback_model_render() {
+		$options = array( '' => __( 'No fallback', 'ai-chat-for-amazon-bedrock' ) ) + AI_Chat_Bedrock_Models::options();
+		$this->select( 'fallback_model_id', $options, '' );
+		echo '<p class="description">' . esc_html__( 'Used only when the main model cannot answer because access was denied, the request was throttled, or Amazon Bedrock was unreachable. The reply states which model answered. Requests rejected for other reasons are never retried.', 'ai-chat-for-amazon-bedrock' ) . '</p>';
+	}
 	public function max_tokens_render() {
 		$value = $this->option( 'max_tokens', 1000 );
 		echo '<input type="number" name="ai_chat_bedrock_settings[max_tokens]" value="' . esc_attr( $value ) . '" min="100" max="4000" step="100">';
@@ -700,6 +706,13 @@ class AI_Chat_Bedrock_Admin {
 		$model   = isset( $input['model_id'] ) ? sanitize_text_field( $input['model_id'] ) : AI_Chat_Bedrock_Models::DEFAULT_MODEL;
 		$output['aws_region'] = isset( $regions[ $region ] ) ? $region : 'us-east-1';
 		$output['model_id']   = AI_Chat_Bedrock_Models::is_valid_id( $model ) ? $model : AI_Chat_Bedrock_Models::DEFAULT_MODEL;
+
+		$fallback = isset( $input['fallback_model_id'] ) ? sanitize_text_field( $input['fallback_model_id'] ) : '';
+		if ( '' !== $fallback && ( ! AI_Chat_Bedrock_Models::is_valid_id( $fallback ) || $fallback === $output['model_id'] ) ) {
+			add_settings_error( 'ai_chat_bedrock_settings', 'fallback_model_id', __( 'The fallback model must be a valid model that differs from the main model; it was cleared.', 'ai-chat-for-amazon-bedrock' ) );
+			$fallback = '';
+		}
+		$output['fallback_model_id'] = $fallback;
 
 		if ( ! AI_Chat_Bedrock_Models::is_valid_id( $model ) ) {
 			add_settings_error( 'ai_chat_bedrock_settings', 'model_id', __( 'The submitted model ID was not valid; the default model was kept.', 'ai-chat-for-amazon-bedrock' ) );

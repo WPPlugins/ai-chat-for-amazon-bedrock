@@ -287,6 +287,97 @@ class AI_Chat_Bedrock_Conversations {
 	}
 
 	/**
+	 * Register the plugin with WordPress' personal data tools.
+	 *
+	 * Site owners are responsible for chat content they choose to store, so the
+	 * stored exchanges must be reachable through the standard export and erase
+	 * requests rather than only through this plugin's own screens.
+	 *
+	 * @param array $exporters Registered exporters.
+	 * @return array
+	 */
+	public static function register_exporter( $exporters ) {
+		$exporters['ai-chat-for-amazon-bedrock'] = array(
+			'exporter_friendly_name' => __( 'AI chat conversations', 'ai-chat-for-amazon-bedrock' ),
+			'callback'               => array( __CLASS__, 'export_personal_data' ),
+		);
+		return $exporters;
+	}
+
+	/**
+	 * Register the eraser for personal data requests.
+	 *
+	 * @param array $erasers Registered erasers.
+	 * @return array
+	 */
+	public static function register_eraser( $erasers ) {
+		$erasers['ai-chat-for-amazon-bedrock'] = array(
+			'eraser_friendly_name' => __( 'AI chat conversations', 'ai-chat-for-amazon-bedrock' ),
+			'callback'             => array( __CLASS__, 'erase_personal_data' ),
+		);
+		return $erasers;
+	}
+
+	/**
+	 * Export stored exchanges for one email address.
+	 *
+	 * @param string $email Email address from the request.
+	 * @param int    $page  Page number, unused because the log is capped and small.
+	 * @return array
+	 */
+	public static function export_personal_data( $email, $page = 1 ) {
+		$user = get_user_by( 'email', $email );
+		if ( ! $user ) {
+			return array( 'data' => array(), 'done' => true );
+		}
+
+		$items = array();
+		foreach ( array_reverse( self::all() ) as $index => $entry ) {
+			if ( ! isset( $entry['user'] ) || (int) $entry['user'] !== (int) $user->ID ) {
+				continue;
+			}
+
+			$items[] = array(
+				'group_id'    => 'ai-chat-bedrock-conversations',
+				'group_label' => __( 'AI chat conversations', 'ai-chat-for-amazon-bedrock' ),
+				'item_id'     => 'aicfab-conversation-' . ( isset( $entry['id'] ) && '' !== $entry['id'] ? (string) $entry['id'] : (string) $index ),
+				'data'        => array(
+					array( 'name' => __( 'Date', 'ai-chat-for-amazon-bedrock' ), 'value' => gmdate( 'Y-m-d H:i:s', (int) ( $entry['time'] ?? 0 ) ) . ' UTC' ),
+					array( 'name' => __( 'Source', 'ai-chat-for-amazon-bedrock' ), 'value' => (string) ( $entry['source'] ?? '' ) ),
+					array( 'name' => __( 'Model', 'ai-chat-for-amazon-bedrock' ), 'value' => (string) ( $entry['model'] ?? '' ) ),
+					array( 'name' => __( 'Question', 'ai-chat-for-amazon-bedrock' ), 'value' => (string) ( $entry['question'] ?? '' ) ),
+					array( 'name' => __( 'Answer', 'ai-chat-for-amazon-bedrock' ), 'value' => (string) ( $entry['answer'] ?? '' ) ),
+				),
+			);
+		}
+
+		return array( 'data' => $items, 'done' => true );
+	}
+
+	/**
+	 * Erase stored exchanges for one email address.
+	 *
+	 * @param string $email Email address from the request.
+	 * @param int    $page  Page number, unused because the log is capped and small.
+	 * @return array
+	 */
+	public static function erase_personal_data( $email, $page = 1 ) {
+		$user = get_user_by( 'email', $email );
+		if ( ! $user ) {
+			return array( 'items_removed' => false, 'items_retained' => false, 'messages' => array(), 'done' => true );
+		}
+
+		$removed = self::forget_user( $user->ID );
+
+		return array(
+			'items_removed'  => $removed > 0,
+			'items_retained' => false,
+			'messages'       => array(),
+			'done'           => true,
+		);
+	}
+
+	/**
 	 * Remove entries for one user, for privacy requests.
 	 *
 	 * @param int $user_id User ID.

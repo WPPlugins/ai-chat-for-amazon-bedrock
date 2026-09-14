@@ -3,7 +3,7 @@ Contributors: glay, glayguo
 Tags: amazon bedrock, claude, chatbot, mcp, mcp-server
 Requires at least: 6.4
 Tested up to: 7.1
-Stable tag: 1.9.1
+Stable tag: 1.10.0
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -12,65 +12,148 @@ Streaming chat and governed tool-using agents on Amazon Bedrock. IAM roles, no s
 
 == Description ==
 
-Connect WordPress directly to **Amazon Bedrock** using your own AWS account. Add a configurable AI chat powered by Claude, Amazon Nova or Titan, Meta Llama, Mistral, or DeepSeek model formats, then extend authenticated conversations with optional Model Context Protocol (MCP) tools.
+Connect WordPress directly to **Amazon Bedrock** using your own AWS account. Add a configurable AI chat powered by Claude, Amazon Nova or Titan, Meta Llama, Mistral, or DeepSeek model formats, then let authenticated conversations use governed tools through the Model Context Protocol (MCP).
 
-The plugin is designed for site owners, developers, and teams already using AWS who want predictable requests and security-focused defaults. Model requests go from your WordPress server to the configured Amazon Bedrock endpoint; the plugin author does not operate an AI relay service.
+The plugin is built for site owners, developers and teams already using AWS who want predictable requests and security-focused defaults. Model requests go from your WordPress server to the configured Amazon Bedrock endpoint; the plugin author does not operate an AI relay service.
 
 = What you can build =
 
 * An authenticated internal assistant powered by Amazon Bedrock
 * A public website chatbot with explicit guest access and per-visitor request limits
-* A Bedrock conversation that can use tools from an administrator-approved external MCP server
-* An authenticated, read-only WordPress MCP endpoint for published posts and pages
-* A multi-model AWS setup that can switch supported model formats without changing the chat interface
+* An agent that answers from your own content and from administrator-approved MCP tools
+* An authenticated WordPress MCP endpoint that AI clients such as Claude Code, Cursor or VS Code can read
+* A multi-model AWS setup that switches model formats without changing the chat interface
 
 = Highlights =
 
-* Add chat with the `[ai_chat_bedrock]` shortcode
+* Add chat with the `[ai_chat_bedrock]` shortcode or the chat block
 * Streaming responses by default, with an automatic buffered fallback
-* Supports Anthropic Claude, Amazon Nova and Titan, Meta Llama, Mistral, and DeepSeek request/response formats
-* Configure the system prompt, model ID, maximum tokens, temperature, title, and welcome message
-* Run without stored AWS keys using an EC2 instance role, ECS or EKS task role, or server environment variables
-* Keep guest access disabled until an administrator deliberately enables it
-* Limit requests per visitor to reduce accidental model usage and AWS spend
-* Encrypt stored AWS credentials, or keep them outside the database in `wp-config.php`
-* Use temporary AWS credentials with an AWS session token
-* Report Bedrock input and output token counts for each answer
-* Connect only to public HTTPS MCP destinations through WordPress safe HTTP requests
-* Execute MCP tools on the server so browsers cannot forge tool results
-* Expose published WordPress content through read-only MCP routes that require authentication by default
-* Verify the selected Bedrock model from the included admin test interface
+* Supports Anthropic Claude, Amazon Nova and Titan, Meta Llama, Mistral and DeepSeek request/response formats
+* Runs without stored AWS keys using an EC2 instance role, ECS or EKS task role, or environment variables
+* Guest access stays disabled until an administrator deliberately enables it
+* Per-visitor request limits and an optional daily site limit to contain AWS spend
+* Reports Bedrock input and output token counts for every answer
+* Executes tools on the server, so a browser cannot forge tool results
 
-= Streaming =
+= Streaming and credentials =
 
-Streaming is enabled by default. Each visitor message sends one authenticated POST request to a plugin REST route, and Amazon Bedrock response events are relayed to the browser with Server-Sent Events. Conversation content is never placed in a URL, and one visitor message still results in exactly one Bedrock invocation.
+Streaming is on by default. Each visitor message sends one authenticated POST request to a plugin REST route, and Bedrock response events are relayed to the browser with Server-Sent Events. Conversation content never appears in a URL, and one visitor message still results in exactly one Bedrock invocation. Streaming needs the PHP cURL extension; when it is unavailable, disabled or interrupted, the chat falls back to a single buffered request so answers are still delivered.
 
-Streaming requires the PHP cURL extension. When streaming is unavailable, disabled, or interrupted, the chat automatically falls back to a single buffered request, so answers are still delivered.
+Credentials are resolved in this order: `wp-config.php` constants, encrypted WordPress settings, server environment variables, an ECS or EKS task role, then an EC2 instance role using IMDSv2. The last three let a site on AWS run with no long-lived access keys in WordPress at all. Temporary role credentials are cached encrypted and refreshed before they expire, role lookups can be disabled in the settings or with the `ai_chat_bedrock_use_role_credentials` filter, and the active source is shown on the settings screen without revealing secret values.
 
-= Credentials without stored keys =
+= Security and cost defaults =
 
-Credentials are resolved in this order:
+* Only signed-in users can chat until guest access is explicitly enabled.
+* External MCP tools are unavailable to anonymous visitors by default.
+* Built-in WordPress MCP routes require authentication unless public read-only access is deliberately enabled.
+* Public read-only MCP requests and chat requests are rate limited.
+* Input, history, token, tool-call, redirect and remote-response limits are enforced server-side.
+* MCP destinations must use public HTTPS URLs; private, loopback, link-local, credential-bearing and unsafe redirect targets are rejected.
+* Debug mode records redacted operational metadata, not prompts, responses, credentials or authorization headers.
 
-1. `wp-config.php` constants
-2. Encrypted WordPress settings
-3. Server environment variables
-4. ECS or EKS task role
-5. EC2 instance role using IMDSv2
+Request limiting reduces accidental usage but is not a billing guarantee. Review Amazon Bedrock pricing and configure AWS Budgets before opening chat to public traffic.
 
-Sources 3 to 5 let a site on AWS run with no long-lived access keys in WordPress at all. Temporary role credentials are cached encrypted and refreshed before they expire. Role lookups can be disabled in the settings or with the `ai_chat_bedrock_use_role_credentials` filter. The active source is displayed on the settings screen without revealing secret values.
+= Tool use and visible agent steps =
 
-= Five-minute setup =
+An authenticated conversation can discover and call tools from an administrator-configured MCP server. Tool calls execute on the WordPress server and their results go back to Bedrock for the final answer, always framed as untrusted data.
 
-Before starting, enable access to the model in the selected AWS Region and create an IAM identity that can invoke only the models the site needs.
+Tool use is governed by a policy layer:
 
-1. Install and activate **AI Chat for Amazon Bedrock**.
+* A capability is required to use tools at all, defaulting to `edit_posts`.
+* Tools whose name or description suggests they change data are blocked until an administrator allows them, and stay administrator-only.
+* Up to five tool calls run per round, and rounds are configurable from 1 to 5, defaulting to 3.
+* The final round is answered without tools, so a conversation always terminates.
+* Every call is recorded in an audit log with the tool, round, outcome, duration and parameter key names. Parameter values, tool output and chat content are never stored.
+
+While the agent works, the chat names the tools it is running. The finished answer carries a collapsible list of every call, its round and whether it succeeded, showing metadata only. If the round limit is reached, the answer says so instead of quietly stopping.
+
+= Fallback model =
+
+Model access is the most common reason a Bedrock chat stops answering: a model is not enabled in the account, a request is throttled, or the service is briefly unreachable. Choose a fallback model and those requests are retried once on it, with the reply stating which model answered. Requests rejected for any other reason, including an invalid payload, missing credentials or the site's own daily limit, are never retried because a second model would fail the same way. A stream is only retried while nothing has reached the browser, so text is never duplicated.
+
+= Chat experience =
+
+The chat is a self-contained, responsive interface with message bubbles, a typing indicator, a live streaming caret, tool activity status and per-answer token counts. Answers can be copied, failed requests can be retried, and every message carries a timestamp. It follows dark-mode and reduced-motion preferences and keeps focus styles and screen-reader labels intact.
+
+Add up to four suggested questions and they appear as buttons above the input, disappear once the conversation starts and return when the chat is cleared. When the conversation log is enabled, each answer also gets a discreet **Was this helpful?** control; only the rating is stored, never anything about the visitor.
+
+= Floating chat =
+
+Any chat can render as a floating button instead of an inline panel:
+
+`[ai_chat_bedrock mode="popup" launcher="Ask us" profile="support"]`
+
+A site-wide floating chat can be enabled in the settings with its own profile. Pages that already contain the chat block or shortcode are left unchanged, so the chat is never duplicated. The launcher is keyboard accessible, closes with Escape, stays open while a visitor browses other pages in the same tab, and adapts to small screens.
+
+= Multiple chats with profiles =
+
+One installation can serve several chats. Each profile has its own key and can override the model, system prompt, title, welcome message, suggested questions, token limit, temperature, request limit, guest access, grounding and passage count. Anything left empty inherits the main settings.
+
+`[ai_chat_bedrock profile="support"]`
+
+Profile keys arriving from a page, block or chat request are validated against the stored profiles, so an unknown or crafted key falls back to the main settings and can never unlock guest access. Requests are rate limited per profile, and up to ten profiles can be stored.
+
+= Content tools =
+
+All content tools are optional, require the capability to edit the item, and are rate limited.
+
+* **Content generator**: turn a topic into a draft post with a chosen tone, length and language, plus source notes the draft should rely on. Output is always a draft, existing posts are never modified, and the model is told not to invent statistics, quotes, prices, dates or named sources.
+* **Editor assistant**: a block editor sidebar with six writing actions, namely improve, shorten, expand, summarize, suggest titles and translate. Suggestions are never saved automatically.
+* **Image alt text**: describe an image with a Bedrock vision model and store the result in the standard WordPress alt text field, one image at a time or as a media library bulk action. Existing alt text is never replaced unless you ask, and only JPEG, PNG, GIF and WebP files are accepted.
+* **Excerpts**: summarize the current post into the excerpt field for review before saving.
+
+= Connect AI clients to this site =
+
+The plugin exposes this WordPress site as an MCP server, so clients such as Claude Code, Cursor, VS Code or an agent framework can read it.
+
+* Endpoint: `https://example.com/wp-json/ai-chat-bedrock/v1/mcp`
+* Transport: JSON-RPC 2.0 over Streamable HTTP, with `initialize`, `tools/list` and `tools/call`
+* Authentication: a WordPress Application Password works out of the box, and WordPress requires HTTPS for those.
+* Tools: five read-only content tools by default; enabling the site content abilities adds SEO suggestions, WooCommerce product lookup and draft-only post creation.
+* Every call is capability-checked and recorded in the audit log.
+
+Clients can also connect with OAuth 2.1 instead of copying tokens: paste the endpoint, sign in to WordPress and approve. The client never receives a WordPress password. Discovery uses `/.well-known/oauth-authorization-server` and `/.well-known/oauth-protected-resource`, dynamic client registration needs no manual setup, PKCE with S256 is mandatory, redirect targets must be HTTPS or loopback, authorization codes are single use, access tokens last one hour, refresh tokens rotate and reusing a rotated token revokes the connection. Tokens are stored only as hashes. Each connection acts as the approving user and inherits that account's permissions, and connections can be revoked individually or all at once.
+
+Anonymous access and OAuth are both disabled by default. If the endpoint returns 404, open Settings > Permalinks and save once so WordPress registers pretty REST routes.
+
+= Connecting an MCP server or Amazon Bedrock AgentCore Gateway =
+
+External servers are called with JSON-RPC over Streamable HTTP with a declared protocol version. Three authentication modes are available:
+
+* None, for a public endpoint.
+* Bearer token, stored encrypted and never displayed again.
+* AWS SigV4, which signs each request with the same AWS credentials already used for Bedrock. An AgentCore Gateway endpoint therefore needs no extra secret; the signing service defaults to `bedrock-agentcore` and the region falls back to the Bedrock region.
+
+Endpoints must be public HTTPS URLs. Private, loopback, link-local and credential-bearing URLs are rejected, redirects are disabled and response size is capped. Discovered tools remain subject to the tool policy above.
+
+= Site content abilities =
+
+An optional set of narrow abilities can be registered for agents and other plugins: search published posts and pages, read one published post or page, suggest an SEO title and meta description without saving, look up published WooCommerce products, and create a draft post.
+
+Reads never return draft, private or password-protected content. The only write operation creates a new draft: nothing is published, updated or deleted, and WooCommerce orders and customers are never exposed. Draft creation requires `edit_posts`, reads require the capability configured for MCP tools, and the feature is disabled by default.
+
+= Stored data and privacy =
+
+Chat messages and the configured system prompt are sent to Amazon Bedrock. When an authenticated user invokes MCP tools, relevant tool parameters go to the configured MCP server and tool results go to Bedrock to complete the answer.
+
+No custom database table is created. The conversation log is optional and disabled by default; when enabled, questions and answers are stored in a WordPress option, capped at the 200 most recent exchanges, with retention configurable from 1 to 90 days. The log can be searched, filtered by source and rating, paginated and exported to CSV, and entries can be deleted for one user or all at once. Stored conversations are also reachable through WordPress' own **Tools > Export Personal Data** and **Erase Personal Data** screens.
+
+Review AWS and each configured MCP provider's privacy terms. Site administrators are responsible for informing users about these data flows, for disclosing conversation logging before enabling it, and for obtaining any consent their deployment requires.
+
+== Installation ==
+
+Before starting, enable access to the model in the selected AWS Region and create an IAM identity that can invoke only the models the site needs. Do not grant broad AWS administrator permissions to a WordPress site.
+
+1. Install and activate the plugin.
 2. Open **AI Chat Bedrock > Settings**.
-3. Enter the AWS Region, credentials, and Bedrock model ID.
-4. Save the settings and run the admin test while signed in.
-5. Add `[ai_chat_bedrock]` to a page or post.
+3. Enter the AWS Region, credentials and Bedrock model ID.
+4. Save the settings and run **Diagnostics** while signed in.
+5. Add `[ai_chat_bedrock]` to a page or post, or insert the chat block.
 6. Review model pricing and request limits before enabling guest chat.
 
-A minimal IAM policy for a foundation model can start with the following pattern. Replace `REGION` and `MODEL_ID` with the actual values required by your deployment. Inference profiles and some model types use different resource ARNs; follow the AWS documentation for the model you select.
+= Minimal IAM policy =
+
+Replace `REGION` and `MODEL_ID` with your own values. Inference profiles and some model types use different resource ARNs; follow the AWS documentation for the model you select.
 
 `{
   "Version": "2012-10-17",
@@ -83,162 +166,15 @@ A minimal IAM policy for a foundation model can start with the following pattern
   ]
 }`
 
-Do not grant broad AWS administrator permissions to a WordPress site.
+= Keeping credentials out of the database =
 
-= Credential options =
-
-For stronger credential isolation, define credentials in `wp-config.php` instead of saving them in the WordPress database:
+For stronger isolation, define credentials in `wp-config.php` instead of saving them in the WordPress database:
 
 `define( 'AI_CHAT_BEDROCK_AWS_ACCESS_KEY', 'replace-with-access-key' );`
 `define( 'AI_CHAT_BEDROCK_AWS_SECRET_KEY', 'replace-with-secret-key' );`
 `define( 'AI_CHAT_BEDROCK_AWS_SESSION_TOKEN', 'replace-with-session-token' ); // Optional.`
 
-When credentials are saved through the settings screen, the plugin encrypts them with authenticated encryption derived from the site's WordPress authentication salts. Saved secrets are never rendered back into the form.
-
-= Security and cost defaults =
-
-* Only signed-in users can chat until guest access is explicitly enabled.
-* External MCP tools are unavailable to anonymous chat visitors by default.
-* Built-in WordPress MCP routes require authentication unless public read-only access is deliberately enabled.
-* Public read-only MCP requests and chat requests are rate limited.
-* Input, history, token, tool-call, redirect, and remote-response limits are enforced server-side.
-* MCP destinations must use public HTTPS URLs; private, loopback, link-local, credential-bearing, and unsafe redirect targets are rejected.
-* Debug mode records redacted operational metadata, not prompts, responses, credentials, or authorization headers.
-
-Request limiting reduces accidental usage but is not a billing guarantee. Review Amazon Bedrock pricing and configure AWS Budgets or other account-level monitoring before opening chat to public traffic.
-
-= MCP behavior =
-
-The optional MCP client lets an authenticated conversation discover and call tools from an administrator-configured external server. Tool calls execute on the WordPress server and their results are returned to Bedrock for the final answer.
-
-Tool use is governed by a policy layer:
-
-* A capability is required to use tools at all, defaulting to `edit_posts`.
-* Tools whose name or description suggests they change data are blocked until an administrator allows them, and remain administrator-only.
-* Up to five tool calls run per round, and the number of rounds is configurable from 1 to 5, defaulting to 3.
-* The final round is answered without tools so a conversation always terminates.
-* Every call is recorded in an audit log with the tool, round, outcome, duration and parameter key names. Parameter values, tool output and chat content are never stored.
-
-The built-in WordPress MCP routes are read-only and return published, non-sensitive content only.
-
-= Floating chat =
-
-Any chat can render as a floating button instead of an inline panel:
-
-`[ai_chat_bedrock mode="popup" launcher="Ask us" profile="support"]`
-
-A site-wide floating chat can also be enabled in the settings, with its own profile. Pages that already contain the chat block or shortcode are left unchanged, so the chat is never duplicated. The launcher is keyboard accessible, closes with Escape and adapts to small screens.
-
-= Content generator =
-
-Turn a topic into a draft post from the admin. Choose a tone, an approximate length and an optional language, and add source notes the draft should rely on. Output is always created as a draft, existing posts are never modified, and the model is instructed not to invent statistics, quotes, prices, dates or named sources. Requires the `edit_posts` capability and is rate limited.
-
-= Visible agent steps =
-
-When an answer needs tools, the chat says which tools are running rather than only how many, and the finished answer carries a collapsible list of every tool call, its round and whether it succeeded. Only metadata is shown: parameter values and tool output never reach the browser, exactly like the audit log. If the configured round limit is reached, the answer says so instead of quietly stopping.
-
-= Suggested questions =
-
-Visitors rarely know what to ask. Add up to four suggested questions and they appear as buttons above the input, disappear once the conversation starts, and come back when the chat is cleared. Each profile can define its own list or inherit the main settings.
-
-= Answer feedback =
-
-When the conversation log is enabled, every answer gets a discreet **Was this helpful?** control. Only the rating is stored, never anything about the visitor, and the log screen can filter by helpful, not helpful or not rated so you can see where answers fall short.
-
-= Image alt text and excerpts =
-
-Optional media helpers, disabled by default. The media library gains a **Generate alt text** action that describes an image with a Bedrock vision model and stores the result in the standard WordPress alt text field, which helps both screen reader users and search engines. Existing alt text is never replaced unless you explicitly ask for it, only JPEG, PNG, GIF and WebP files are accepted, and images are downscaled before they are sent.
-
-The block editor sidebar gains **Generate excerpt**, which summarizes the current post and fills the excerpt field so you can review it before saving. Both helpers require the capability to edit the item, are rate limited, and never change post status or content.
-
-= Multiple chats with profiles =
-
-One installation can serve several chats. Each profile has its own key and can override the model, system prompt, title, welcome message, token limit, temperature, request limit, guest access, grounding and passage count. Anything left empty inherits the main settings.
-
-Use a profile with the shortcode or the block:
-
-`[ai_chat_bedrock profile="support"]`
-
-Profile keys arriving from a page, block or chat request are always validated against the stored profiles, so an unknown or crafted key falls back to the main settings and can never unlock guest access. Requests are rate limited per profile, and up to ten profiles can be stored.
-
-= Editor assistant =
-
-An optional sidebar in the block editor offers six writing actions: improve, shorten, expand, summarize, suggest titles and translate. Suggestions are returned to the editor and never saved automatically, the endpoint requires the `edit_posts` capability, requests are rate limited, and expansion is instructed not to invent facts. Disabled by default.
-
-= Conversation log =
-
-Optional and disabled by default. When enabled, questions and answers are stored so administrators can review answer quality and moderation. The log can be searched, filtered by source and rating, paginated and exported to CSV. Storage is capped at the 200 most recent exchanges, retention is configurable from 1 to 90 days, entries can be deleted for one user or all at once, and nothing is stored while the option is off. Enable it only if you disclose the recording to your visitors.
-
-= One-click connection with OAuth =
-
-Instead of copying tokens, AI clients can connect with OAuth 2.1: paste the MCP endpoint into the client, sign in to WordPress, and approve the request. The client never receives a WordPress password.
-
-* Discovery: `/.well-known/oauth-authorization-server` and `/.well-known/oauth-protected-resource`
-* Dynamic client registration, so no manual client setup is needed
-* PKCE with S256 is mandatory, and redirect targets must be HTTPS or loopback
-* Authorization codes are single use and short lived
-* Access tokens last one hour; refresh tokens rotate, and reusing a rotated token revokes the connection
-* Access and refresh tokens are stored only as hashes
-* Each connection acts as the approving WordPress user and inherits that account's permissions
-* Connections are listed in the MCP settings and can be revoked individually or all at once
-
-OAuth is disabled by default. Approving a connection requires the capability configured for MCP tools.
-
-= Connect an AI client to this site =
-
-The plugin also exposes this WordPress site as a Model Context Protocol server, so MCP clients such as Claude Code, Cursor, VS Code or an agent framework can read the site.
-
-* Endpoint: `https://example.com/wp-json/ai-chat-bedrock/v1/mcp`
-* Transport: JSON-RPC 2.0 over Streamable HTTP, with `initialize`, `tools/list` and `tools/call`
-* Authentication: a WordPress Application Password works out of the box. WordPress requires HTTPS for Application Passwords.
-* Tools: five read-only content tools by default. Enabling the site content abilities adds SEO suggestions, WooCommerce product lookup and draft-only post creation.
-* Every call is capability-checked and recorded in the audit log.
-
-Anonymous access is disabled by default. It can be enabled explicitly for read-only tools and is then rate limited. If the endpoint returns 404, open Settings > Permalinks and save once so WordPress registers pretty REST routes.
-
-= Connecting an MCP server or Amazon Bedrock AgentCore Gateway =
-
-External servers are called with JSON-RPC over Streamable HTTP, the transport current MCP servers and AgentCore Gateway expose, with a declared protocol version. Three authentication modes are available:
-
-* None, for a public endpoint.
-* Bearer token, stored encrypted and never displayed again.
-* AWS SigV4, which signs each request with the same AWS credentials already used for Bedrock. An AgentCore Gateway endpoint therefore needs no extra secret; the signing service defaults to `bedrock-agentcore` and the region falls back to the Bedrock region.
-
-Endpoints must be public HTTPS URLs. Private, loopback, link-local and credential-bearing URLs are rejected, redirects are disabled, and response size is capped. Discovered tools are still subject to the tool policy above.
-
-= Site content abilities =
-
-An optional set of narrow abilities can be registered for agents and other plugins:
-
-* Search published posts and pages
-* Read one published post or page
-* Suggest an SEO title and meta description, without saving anything
-* Look up published WooCommerce products, returning name, price, stock status and URL
-* Create a draft post
-
-Reads never return drafts, private, or password-protected content. The only write operation creates a new draft: nothing is published, updated, or deleted, and WooCommerce orders and customers are never exposed. Draft creation requires `edit_posts`, and reads require the capability configured for MCP tools. This feature is disabled by default.
-
-= Interface =
-The chat is a self-contained, responsive interface with message bubbles, a typing indicator, a live streaming caret, tool activity status, and per-answer token counts. It follows the visitor's dark-mode and reduced-motion preferences and keeps focus styles and screen-reader labels intact.
-
-The admin screens include a dashboard with connection, model, streaming and MCP status, a quick-start checklist, today's usage, a diagnostics page with a real connectivity test, and an MCP screen with the tool policy and audit log.
-
-= Data flow and privacy =
-
-Chat messages and the configured system prompt are sent to Amazon Bedrock. When an authenticated user invokes MCP tools, relevant tool parameters are sent to the configured MCP server and tool results are sent to Bedrock to complete the response. No permanent chat-history table is created by version 1.1.0.
-
-Review AWS and each configured MCP provider's privacy terms. Site administrators are responsible for informing users about these data flows and obtaining any consent required for their deployment.
-
-== Installation ==
-
-1. Install the plugin through **Plugins > Add New**, or upload it to `/wp-content/plugins/`.
-2. Activate **AI Chat for Amazon Bedrock**.
-3. Enable the desired Bedrock model in the AWS Region you plan to use.
-4. Create least-privilege AWS credentials with `bedrock:InvokeModel` access to the required model resources.
-5. Open **AI Chat Bedrock > Settings** and configure the Region, credentials, and model ID.
-6. Run the admin test while signed in.
-7. Add `[ai_chat_bedrock]` to a page or post.
-8. Enable guest chat only after reviewing Bedrock pricing, AWS account monitoring, and the plugin request limit.
+Credentials saved through the settings screen are encrypted with authenticated encryption derived from the site's WordPress authentication salts, and saved secrets are never rendered back into the form.
 
 == Frequently Asked Questions ==
 
@@ -308,6 +244,14 @@ No. Amazon Bedrock and AWS are trademarks of Amazon.com, Inc. or its affiliates.
 6. Media library action that describes an image with a Bedrock vision model and stores the result as WordPress alt text.
 
 == Changelog ==
+
+= 1.10.0 =
+* Added an optional fallback model. When the main model is denied, throttled or unreachable, the request is retried once on the fallback and the reply says which model answered.
+* Streams are only retried before any text has been sent, so a fallback can never duplicate output.
+* Requests refused for other reasons, such as an invalid payload, missing credentials or the daily limit, are never retried.
+* When the fallback also fails, the primary error is still reported but now carries the fallback outcome so the cause is diagnosable.
+* Registered the conversation log with WordPress' personal data export and erase tools, so privacy requests cover stored chat content.
+* Bedrock HTTP failures now carry the status code internally, which is what makes retry decisions possible.
 
 = 1.9.1 =
 * Renamed the plugin to AI Agents & Chat for Amazon Bedrock, which describes the governed tool-using agent it has become. The plugin slug, text domain and settings are unchanged, so nothing needs to be reconfigured.
@@ -424,6 +368,9 @@ No. Amazon Bedrock and AWS are trademarks of Amazon.com, Inc. or its affiliates.
 
 == Upgrade Notice ==
 
+= 1.10.0 =
+Adds an optional fallback model for denied or throttled requests, and wires the conversation log into WordPress privacy requests. No fallback is configured until you choose one.
+
 = 1.9.1 =
 New name, same plugin: nothing to reconfigure. Adds visible agent steps so you can see which tools an answer used.
 
@@ -460,4 +407,4 @@ Chat messages and the configured system prompt are sent to Amazon Bedrock. When 
 
 Conversation logging is disabled by default, and with it off no chat content is written to the database. When an administrator enables it, questions and answers are stored for the configured retention window, capped at the 200 most recent exchanges, and can be deleted per user or in full from the Conversations screen. Administrators are responsible for disclosing this recording to visitors.
 
-The plugin does not create permanent chat-history records. It stores a salted hash-derived transient counter for each visitor for up to one minute to enforce request limits. Debug logging is optional and records only redacted operational metadata. Administrators are responsible for disclosing these data flows and obtaining any consent required in their jurisdiction.
+The plugin creates no custom database tables; the optional log is kept in a WordPress option and is reachable through Tools > Export Personal Data and Erase Personal Data. Request limiting stores a salted hash-derived transient counter for each visitor for up to one minute. Debug logging is optional and records only redacted operational metadata. Administrators are responsible for disclosing these data flows and obtaining any consent required in their jurisdiction.

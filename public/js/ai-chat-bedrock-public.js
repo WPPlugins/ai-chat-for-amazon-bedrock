@@ -191,6 +191,26 @@
             return $details;
         }
 
+        function attachNote(bubble, text) {
+            if (!bubble || !bubble.message || !text) {
+                return;
+            }
+            const $body = bubble.message.find('.ai-chat-bedrock-message-body').first();
+            if (!$body.length || $body.find('.ai-chat-bedrock-fallback-note').length) {
+                return;
+            }
+            $('<p>', { 'class': 'ai-chat-bedrock-fallback-note' })
+                .text(text)
+                .insertAfter($body.find('.ai-chat-bedrock-message-content').first());
+        }
+
+        function fallbackNote(model) {
+            if (!model || !params.i18n.fallback_used) {
+                return '';
+            }
+            return params.i18n.fallback_used.replace('%s', String(model));
+        }
+
         function attachSteps(bubble, steps, truncated) {
             if (!bubble || !bubble.message) {
                 return;
@@ -390,6 +410,7 @@
                 $messages.find('.ai-chat-bedrock-status').remove();
                 if (response && response.success && response.data && typeof response.data.message === 'string') {
                     const bubble = addMessage(response.data.message, false);
+                    attachNote(bubble, fallbackNote(response.data.fallback_model));
                     attachSteps(bubble, response.data.steps, response.data.steps_truncated);
                     attachFeedback(bubble, response.data.entry);
                     showUsage(response.usage);
@@ -477,6 +498,7 @@
                 }
                 if (state.bubble) {
                     state.bubble.content.removeClass('is-streaming');
+                    attachNote(state.bubble, fallbackNote(payload.fallback_model));
                     attachSteps(state.bubble, payload.steps, payload.steps_truncated);
                     attachFeedback(state.bubble, payload.entry);
                 }
