@@ -1,14 +1,14 @@
-=== AI Chat for Amazon Bedrock – Secure AWS Chatbot & MCP ===
+=== AI Agents & Chat for Amazon Bedrock – MCP Server, Claude, AWS ===
 Contributors: glay, glayguo
 Tags: amazon bedrock, claude, chatbot, mcp, mcp-server
 Requires at least: 6.4
 Tested up to: 7.1
-Stable tag: 1.9.0
+Stable tag: 1.9.1
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Stream Claude, Nova and more from your own AWS account. IAM roles, no stored keys, an MCP server for AI clients, and security-first defaults.
+Streaming chat and governed tool-using agents on Amazon Bedrock. IAM roles, no stored keys, an MCP server for AI clients, security-first defaults.
 
 == Description ==
 
@@ -132,6 +132,10 @@ A site-wide floating chat can also be enabled in the settings, with its own prof
 = Content generator =
 
 Turn a topic into a draft post from the admin. Choose a tone, an approximate length and an optional language, and add source notes the draft should rely on. Output is always created as a draft, existing posts are never modified, and the model is instructed not to invent statistics, quotes, prices, dates or named sources. Requires the `edit_posts` capability and is rate limited.
+
+= Visible agent steps =
+
+When an answer needs tools, the chat says which tools are running rather than only how many, and the finished answer carries a collapsible list of every tool call, its round and whether it succeeded. Only metadata is shown: parameter values and tool output never reach the browser, exactly like the audit log. If the configured round limit is reached, the answer says so instead of quietly stopping.
 
 = Suggested questions =
 
@@ -305,6 +309,14 @@ No. Amazon Bedrock and AWS are trademarks of Amazon.com, Inc. or its affiliates.
 
 == Changelog ==
 
+= 1.9.1 =
+* Renamed the plugin to AI Agents & Chat for Amazon Bedrock, which describes the governed tool-using agent it has become. The plugin slug, text domain and settings are unchanged, so nothing needs to be reconfigured.
+* Tool rounds now report which tools ran, instead of only how many, while the agent is working.
+* Answers that used tools gain a collapsible step trace listing each tool, its round and whether it succeeded. Parameter values and tool output are never included, matching the audit log.
+* Reaching the tool round limit is now stated in the answer instead of silently truncating the agent loop.
+* Tool names in the trace and status line are shown in a readable form, such as core/get-site-info, with the internal identifier available on hover.
+* Fixed WordPress Abilities used as chat tools, which could never run: the MCP handler claimed every ability call because it shares the owner___tool shape, and failed it as an invalid server.
+
 = 1.9.0 =
 * Added suggested questions that appear as buttons above the chat input, with a per-profile list and a global default.
 * Added answer feedback: visitors can mark an answer helpful or not, and only the rating is stored.
@@ -411,6 +423,9 @@ No. Amazon Bedrock and AWS are trademarks of Amazon.com, Inc. or its affiliates.
 * Initial release.
 
 == Upgrade Notice ==
+
+= 1.9.1 =
+New name, same plugin: nothing to reconfigure. Adds visible agent steps so you can see which tools an answer used.
 
 = 1.9.0 =
 Adds suggested questions, answer feedback, a searchable and exportable conversation log, and bulk alt text. Feedback and the log stay off unless conversation logging is enabled.

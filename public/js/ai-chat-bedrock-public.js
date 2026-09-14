@@ -156,6 +156,56 @@
             return $button;
         }
 
+        function stepTrace(steps, truncated) {
+            if (!Array.isArray(steps) || !steps.length) {
+                return null;
+            }
+
+            const $details = $('<details>', { 'class': 'ai-chat-bedrock-steps' });
+            const label = (params.i18n.steps_summary || '').replace('%d', steps.length);
+            $details.append($('<summary>').text(label));
+
+            const $list = $('<ol>', { 'class': 'ai-chat-bedrock-steps-list' });
+            steps.forEach(function (step) {
+                const tool = String((step && step.tool) || '');
+                const label = String((step && step.label) || tool);
+                const ok = !step || 'error' !== step.status;
+                const round = Number((step && step.round) || 1);
+                const $item = $('<li>');
+                $item.append($('<code>', { title: tool }).text(label));
+                $item.append(
+                    $('<span>', { 'class': 'ai-chat-bedrock-step-status' + (ok ? '' : ' is-error') })
+                        .text(ok ? (params.i18n.step_ok || '') : (step.code || params.i18n.step_error || ''))
+                );
+                if (params.i18n.step_round) {
+                    $item.append($('<span>', { 'class': 'ai-chat-bedrock-step-round' }).text(params.i18n.step_round.replace('%d', round)));
+                }
+                $list.append($item);
+            });
+            $details.append($list);
+
+            if (truncated && params.i18n.steps_truncated) {
+                $details.append($('<p>', { 'class': 'ai-chat-bedrock-steps-note' }).text(params.i18n.steps_truncated));
+            }
+
+            return $details;
+        }
+
+        function attachSteps(bubble, steps, truncated) {
+            if (!bubble || !bubble.message) {
+                return;
+            }
+            const trace = stepTrace(steps, truncated);
+            if (!trace) {
+                return;
+            }
+            const $body = bubble.message.find('.ai-chat-bedrock-message-body').first();
+            if ($body.length) {
+                $body.find('.ai-chat-bedrock-steps').remove();
+                trace.insertAfter($body.find('.ai-chat-bedrock-message-content').first());
+            }
+        }
+
         function feedbackControls(entryId) {
             if (!params.feedback_url || !entryId) {
                 return null;
@@ -340,6 +390,7 @@
                 $messages.find('.ai-chat-bedrock-status').remove();
                 if (response && response.success && response.data && typeof response.data.message === 'string') {
                     const bubble = addMessage(response.data.message, false);
+                    attachSteps(bubble, response.data.steps, response.data.steps_truncated);
                     attachFeedback(bubble, response.data.entry);
                     showUsage(response.usage);
                 } else {
@@ -392,8 +443,14 @@
                 if (state.bubble) {
                     state.bubble.content.empty();
                 }
-                const template = params.i18n.using_tools || '';
-                showStatus(template ? template.replace('%d', Number(payload.count || 0)) : '');
+                const names = (Array.isArray(payload.labels) && payload.labels.length ? payload.labels : payload.tools);
+                const list = Array.isArray(names) ? names.filter(Boolean) : [];
+                if (list.length && params.i18n.using_named_tools) {
+                    showStatus(params.i18n.using_named_tools.replace('%s', list.join(', ')));
+                } else {
+                    const template = params.i18n.using_tools || '';
+                    showStatus(template ? template.replace('%d', Number(payload.count || 0)) : '');
+                }
                 return;
             }
 
@@ -420,6 +477,7 @@
                 }
                 if (state.bubble) {
                     state.bubble.content.removeClass('is-streaming');
+                    attachSteps(state.bubble, payload.steps, payload.steps_truncated);
                     attachFeedback(state.bubble, payload.entry);
                 }
                 showUsage(payload.usage);

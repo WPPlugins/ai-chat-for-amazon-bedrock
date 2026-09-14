@@ -53,6 +53,15 @@ class AI_Chat_Bedrock_Public {
 					'too_long'      => __( 'Your message is too long.', 'ai-chat-for-amazon-bedrock' ),
 					/* translators: %d: number of tools being used. */
 					'using_tools'   => __( 'Using %d tool(s) to gather information…', 'ai-chat-for-amazon-bedrock' ),
+					/* translators: %s: comma separated list of tool names. */
+					'using_named_tools' => __( 'Using %s…', 'ai-chat-for-amazon-bedrock' ),
+					/* translators: %d: number of tool calls the agent made. */
+					'steps_summary'     => __( 'Agent steps (%d)', 'ai-chat-for-amazon-bedrock' ),
+					'step_ok'           => __( 'succeeded', 'ai-chat-for-amazon-bedrock' ),
+					'step_error'        => __( 'failed', 'ai-chat-for-amazon-bedrock' ),
+					/* translators: %d: tool round number. */
+					'step_round'        => __( 'round %d', 'ai-chat-for-amazon-bedrock' ),
+					'steps_truncated'   => __( 'The round limit was reached, so the answer was written with the information gathered so far.', 'ai-chat-for-amazon-bedrock' ),
 					/* translators: 1: input tokens, 2: output tokens. */
 					'usage'         => __( 'Tokens: %1$d in / %2$d out', 'ai-chat-for-amazon-bedrock' ),
 				),
@@ -178,6 +187,10 @@ class AI_Chat_Bedrock_Public {
 			);
 			if ( is_string( $entry ) && '' !== $entry ) {
 				$response['data']['entry'] = $entry;
+			}
+			if ( ! empty( $response['steps'] ) && is_array( $response['steps'] ) ) {
+				$response['data']['steps'] = $response['steps'];
+				$response['data']['steps_truncated'] = ! empty( $response['steps_truncated'] );
 			}
 		}
 

@@ -2,9 +2,9 @@
 # This file is distributed under the GPLv2 or later.
 msgid ""
 msgstr ""
-"Project-Id-Version: AI Chat for Amazon Bedrock 1.9.0\n"
+"Project-Id-Version: AI Agents & Chat for Amazon Bedrock 1.9.1\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/ai-chat-for-amazon-bedrock/\n"
-"POT-Creation-Date: 2026-09-13 15:23+0000\n"
+"POT-Creation-Date: 2026-09-14 00:11+0000\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -203,6 +203,11 @@ msgstr ""
 msgid "Administrators only (manage_options)"
 msgstr ""
 
+#: public/class-ai-chat-bedrock-public.php:59
+#. translators: %d: number of tool calls the agent made.
+msgid "Agent steps (%d)"
+msgstr ""
+
 #: admin/partials/ai-chat-bedrock-admin-conversations.php:107
 msgid "All sources"
 msgstr ""
@@ -392,8 +397,8 @@ msgid "Changes data"
 msgstr ""
 
 #: admin/class-ai-chat-bedrock-admin.php:829
-#: public/class-ai-chat-bedrock-public.php:116
-#: public/class-ai-chat-bedrock-public.php:131
+#: public/class-ai-chat-bedrock-public.php:125
+#: public/class-ai-chat-bedrock-public.php:140
 #: public/partials/ai-chat-bedrock-public-display.php:13
 msgid "Chat"
 msgstr ""
@@ -432,7 +437,7 @@ msgid "Chat title"
 msgstr ""
 
 #: admin/partials/ai-chat-bedrock-admin-test.php:7
-#: public/class-ai-chat-bedrock-public.php:117
+#: public/class-ai-chat-bedrock-public.php:126
 msgid "Chat with AI"
 msgstr ""
 
@@ -448,7 +453,7 @@ msgstr ""
 msgid "Choose a region and model"
 msgstr ""
 
-#: public/class-ai-chat-bedrock-public.php:120
+#: public/class-ai-chat-bedrock-public.php:129
 msgid "Clear chat"
 msgstr ""
 
@@ -1052,7 +1057,7 @@ msgstr ""
 msgid "Messages are sent to Amazon Bedrock using your own AWS account. Requests are only possible for visitors you allow in the plugin settings."
 msgstr ""
 
-#: public/class-ai-chat-bedrock-public.php:140
+#: public/class-ai-chat-bedrock-public.php:149
 msgid "Method not allowed."
 msgstr ""
 
@@ -1334,7 +1339,7 @@ msgid "Please sign in to send feedback."
 msgstr ""
 
 #: includes/class-ai-chat-bedrock-stream.php:57
-#: public/class-ai-chat-bedrock-public.php:149
+#: public/class-ai-chat-bedrock-public.php:158
 msgid "Please sign in to use the chat."
 msgstr ""
 
@@ -1600,9 +1605,9 @@ msgstr ""
 
 #: admin/class-ai-chat-bedrock-admin.php:415
 #: admin/class-ai-chat-bedrock-admin.php:440
-#: includes/class-ai-chat-bedrock-mcp-integration.php:305
+#: includes/class-ai-chat-bedrock-mcp-integration.php:321
 #: includes/class-ai-chat-bedrock-stream.php:51
-#: public/class-ai-chat-bedrock-public.php:143
+#: public/class-ai-chat-bedrock-public.php:152
 msgid "Security check failed."
 msgstr ""
 
@@ -1630,7 +1635,7 @@ msgstr ""
 msgid "Selected"
 msgstr ""
 
-#: public/class-ai-chat-bedrock-public.php:119
+#: public/class-ai-chat-bedrock-public.php:128
 msgid "Send"
 msgstr ""
 
@@ -1784,7 +1789,7 @@ msgstr ""
 msgid "Streaming is not available on this server."
 msgstr ""
 
-#: includes/class-ai-chat-bedrock-stream.php:101
+#: includes/class-ai-chat-bedrock-stream.php:109
 msgid "Streaming is unavailable; retrying without streaming."
 msgstr ""
 
@@ -2122,6 +2127,11 @@ msgstr ""
 msgid "The retrieval request could not be encoded."
 msgstr ""
 
+#: public/class-ai-chat-bedrock-public.php:64
+#. translators: %d: tool round number.
+msgid "The round limit was reached, so the answer was written with the information gathered so far."
+msgstr ""
+
 #: includes/class-ai-chat-bedrock-diagnostics.php:151
 msgid "The selected model was not returned by the region catalog. Confirm model access and whether an inference profile ID is required."
 msgstr ""
@@ -2186,7 +2196,7 @@ msgstr ""
 msgid "This setting cannot be changed here."
 msgstr ""
 
-#: includes/class-ai-chat-bedrock-mcp-integration.php:163
+#: includes/class-ai-chat-bedrock-mcp-integration.php:179
 msgid "This tool is not allowed by the site policy."
 msgstr ""
 
@@ -2219,7 +2229,7 @@ msgid "Tokens used: %1$d input, %2$d output."
 msgstr ""
 
 #: includes/class-ai-chat-bedrock-editor-assistant.php:230
-#: public/class-ai-chat-bedrock-public.php:57
+#: public/class-ai-chat-bedrock-public.php:66
 #. translators: 1: input tokens, 2: output tokens.
 msgid "Tokens: %1$d in / %2$d out"
 msgstr ""
@@ -2238,7 +2248,7 @@ msgid "Too many registration attempts."
 msgstr ""
 
 #: includes/class-ai-chat-bedrock-stream.php:65
-#: public/class-ai-chat-bedrock-public.php:154
+#: public/class-ai-chat-bedrock-public.php:163
 msgid "Too many requests. Please wait a minute and try again."
 msgstr ""
 
@@ -2300,7 +2310,7 @@ msgstr ""
 msgid "Type"
 msgstr ""
 
-#: public/class-ai-chat-bedrock-public.php:118
+#: public/class-ai-chat-bedrock-public.php:127
 msgid "Type your message here…"
 msgstr ""
 
@@ -2385,6 +2395,11 @@ msgstr ""
 #: public/class-ai-chat-bedrock-public.php:55
 #. translators: %d: number of tools being used.
 msgid "Using %d tool(s) to gather information…"
+msgstr ""
+
+#: public/class-ai-chat-bedrock-public.php:57
+#. translators: %s: comma separated list of tool names.
+msgid "Using %s…"
 msgstr ""
 
 #: admin/partials/ai-chat-bedrock-admin-diagnostics.php:49
@@ -2474,6 +2489,11 @@ msgstr ""
 msgid "entries"
 msgstr ""
 
+#: public/class-ai-chat-bedrock-public.php:61
+#. translators: %d: number of tool calls the agent made.
+msgid "failed"
+msgstr ""
+
 #: includes/class-ai-chat-bedrock-models.php:178
 msgid "inference profile"
 msgstr ""
@@ -2508,8 +2528,18 @@ msgstr ""
 msgid "requests"
 msgstr ""
 
-#: includes/class-ai-chat-bedrock-stream.php:149
+#: public/class-ai-chat-bedrock-public.php:63
+#. translators: %d: tool round number.
+msgid "round %d"
+msgstr ""
+
+#: includes/class-ai-chat-bedrock-stream.php:163
 msgid "stream open"
+msgstr ""
+
+#: public/class-ai-chat-bedrock-public.php:60
+#. translators: %d: number of tool calls the agent made.
+msgid "succeeded"
 msgstr ""
 
 #: includes/class-ai-chat-bedrock-aws-credentials.php:119

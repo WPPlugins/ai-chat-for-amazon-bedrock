@@ -725,3 +725,83 @@
         transition: none;
     }
 }
+
+/* Agent step trace */
+.ai-chat-bedrock-steps {
+    margin: 6px 0 0;
+    font-size: 12px;
+    color: #4b5563;
+}
+
+.ai-chat-bedrock-steps > summary {
+    cursor: pointer;
+    color: #2563eb;
+    list-style: none;
+}
+
+.ai-chat-bedrock-steps > summary::-webkit-details-marker {
+    display: none;
+}
+
+.ai-chat-bedrock-steps > summary::before {
+    content: '▸ ';
+}
+
+.ai-chat-bedrock-steps[open] > summary::before {
+    content: '▾ ';
+}
+
+.ai-chat-bedrock-steps > summary:hover,
+.ai-chat-bedrock-steps > summary:focus-visible {
+    text-decoration: underline;
+}
+
+.ai-chat-bedrock-steps-list {
+    margin: 6px 0 0 18px;
+    padding: 0;
+}
+
+.ai-chat-bedrock-steps-list li {
+    margin: 0 0 3px;
+    line-height: 1.5;
+}
+
+.ai-chat-bedrock-steps-list code {
+    background: #f3f4f6;
+    border-radius: 3px;
+    font-size: 11px;
+    padding: 1px 5px;
+}
+
+.ai-chat-bedrock-step-status {
+    margin-left: 8px;
+}
+
+.ai-chat-bedrock-step-status.is-error {
+    color: #b91c1c;
+}
+
+.ai-chat-bedrock-step-round {
+    color: #6b7280;
+    margin-left: 8px;
+}
+
+.ai-chat-bedrock-steps-note {
+    margin: 6px 0 0;
+    color: #6b7280;
+}
+
+@media (prefers-color-scheme: dark) {
+    .ai-chat-bedrock-steps {
+        color: #d1d5db;
+    }
+
+    .ai-chat-bedrock-steps > summary {
+        color: #93c5fd;
+    }
+
+    .ai-chat-bedrock-steps-list code {
+        background: #1f2937;
+        color: #e5e7eb;
+    }
+}

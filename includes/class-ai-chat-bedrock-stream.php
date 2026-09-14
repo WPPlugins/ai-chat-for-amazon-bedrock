@@ -89,8 +89,16 @@ class AI_Chat_Bedrock_Stream {
 		$emit = function ( $delta ) {
 			$this->send_event( 'delta', array( 'text' => (string) $delta ) );
 		};
-		$round = function ( $number, $tools ) {
-			$this->send_event( 'tools', array( 'round' => (int) $number, 'count' => (int) $tools ) );
+		$round = function ( $number, $tools, $names = array(), $labels = array() ) {
+			$this->send_event(
+				'tools',
+				array(
+					'round'  => (int) $number,
+					'count'  => (int) $tools,
+					'tools'  => array_values( array_map( 'sanitize_text_field', (array) $names ) ),
+					'labels' => array_values( array_map( 'sanitize_text_field', (array) $labels ) ),
+				)
+			);
 		};
 
 		$response = AI_Chat_Bedrock_Tool_Runner::run( $aws, $built['messages'], $built['message'], $emit, $round );
@@ -122,6 +130,12 @@ class AI_Chat_Bedrock_Stream {
 		}
 		if ( is_string( $entry ) && '' !== $entry ) {
 			$done['entry'] = $entry;
+		}
+		if ( ! empty( $response['steps'] ) && is_array( $response['steps'] ) ) {
+			$done['steps'] = $response['steps'];
+			if ( ! empty( $response['steps_truncated'] ) ) {
+				$done['steps_truncated'] = true;
+			}
 		}
 		$this->send_event( 'done', $done );
 		$this->finish();

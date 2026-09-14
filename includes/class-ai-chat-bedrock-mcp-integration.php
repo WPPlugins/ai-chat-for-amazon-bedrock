@@ -152,6 +152,22 @@ class AI_Chat_Bedrock_MCP_Integration {
 				continue;
 			}
 
+			/*
+			 * Ability tools share the server___tool shape but belong to the Abilities
+			 * bridge, which runs later on this filter. Claiming them here would mark
+			 * every ability call as an invalid server and stop it from ever running.
+			 */
+			if ( class_exists( 'AI_Chat_Bedrock_Abilities' ) && 0 === strpos( (string) $call['name'], AI_Chat_Bedrock_Abilities::TOOL_PREFIX ) ) {
+				$response['tool_calls'][] = $call;
+				continue;
+			}
+
+			// A call another handler already resolved must not be executed twice.
+			if ( isset( $call['result'] ) || isset( $call['error'] ) ) {
+				$response['tool_calls'][] = $call;
+				continue;
+			}
+
 			$parsed     = $this->mcp_client->parse_tool_name( $call['name'] );
 			$tool_name  = $parsed['server_name'] . '___' . $parsed['tool_name'];
 			$parameters = isset( $call['parameters'] ) && is_array( $call['parameters'] ) ? $call['parameters'] : array();
