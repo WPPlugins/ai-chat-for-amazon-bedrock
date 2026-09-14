@@ -101,6 +101,36 @@ class AI_Chat_Bedrock_AWS {
 	}
 
 	/**
+	 * Read a prompt from Amazon Bedrock Prompt Management.
+	 *
+	 * Lets a team keep the system prompt in AWS, versioned and reviewable, instead of
+	 * pasting it into every site. The control plane lives on a different host from the
+	 * runtime but signs with the same service name.
+	 *
+	 * @param string $identifier Prompt ID or ARN.
+	 * @param string $version    Prompt version, or an empty string for the draft.
+	 * @return array|WP_Error
+	 */
+	public function get_prompt( $identifier, $version = '' ) {
+		$identifier = trim( (string) $identifier );
+		if ( '' === $identifier || ! preg_match( '#^[A-Za-z0-9:._/-]{1,2048}$#', $identifier ) ) {
+			return new WP_Error( 'aicfab_invalid_prompt_id', __( 'The prompt identifier is not valid.', 'ai-chat-for-amazon-bedrock' ) );
+		}
+
+		$version = trim( (string) $version );
+		if ( '' !== $version && ! preg_match( '/^(?:DRAFT|[0-9]{1,10})$/', $version ) ) {
+			return new WP_Error( 'aicfab_invalid_prompt_version', __( 'The prompt version must be a number or DRAFT.', 'ai-chat-for-amazon-bedrock' ) );
+		}
+
+		$path = '/prompts/' . rawurlencode( $identifier ) . '/';
+		if ( '' !== $version && 'DRAFT' !== $version ) {
+			$path .= '?promptVersion=' . rawurlencode( $version );
+		}
+
+		return $this->control_plane_get( $path, 'bedrock-agent' );
+	}
+
+	/**
 	 * Create an embedding vector for one piece of text.
 	 *
 	 * Titan and Cohere use different request and response shapes, so both are
@@ -894,7 +924,7 @@ class AI_Chat_Bedrock_AWS {
 		return $data;
 	}
 
-	private function control_plane_get( $path ) {
+	private function control_plane_get( $path, $host_prefix = 'bedrock' ) {
 		if ( ! $this->has_credentials() ) {
 			$message = '' !== $this->credential_error ? $this->credential_error : __( 'Amazon Bedrock credentials are not configured.', 'ai-chat-for-amazon-bedrock' );
 			return new WP_Error( 'aicfab_no_credentials', $message );
@@ -903,7 +933,8 @@ class AI_Chat_Bedrock_AWS {
 			return new WP_Error( 'aicfab_invalid_region', __( 'The configured AWS region is invalid.', 'ai-chat-for-amazon-bedrock' ) );
 		}
 
-		$endpoint = 'https://bedrock.' . $this->region . '.amazonaws.com' . $path;
+		$host_prefix = preg_match( '/^[a-z][a-z0-9-]{0,40}$/', (string) $host_prefix ) ? (string) $host_prefix : 'bedrock';
+		$endpoint    = 'https://' . $host_prefix . '.' . $this->region . '.amazonaws.com' . $path;
 		$headers  = $this->signed_headers( $endpoint, '', 'GET' );
 		$response = wp_safe_remote_get(
 			$endpoint,
@@ -1053,14 +1084,27 @@ class AI_Chat_Bedrock_AWS {
 	 * @return string
 	 */
 	private function canonical_uri( $path ) {
-		$segments = explode( '/', trim( (string) $path, '/' ) );
+		$path = (string) $path;
+		if ( '' === $path ) {
+			return '/';
+		}
+
+		// A trailing slash is part of the resource path and must survive: some Bedrock
+		// control plane operations, such as GetPrompt, sign it and reject it otherwise.
+		$trailing = '/' === substr( $path, -1 );
+		$segments = explode( '/', trim( $path, '/' ) );
 		$segments = array_map(
 			function ( $segment ) {
 				return rawurlencode( $segment );
 			},
 			$segments
 		);
-		return '/' . implode( '/', $segments );
+
+		$canonical = '/' . implode( '/', $segments );
+		if ( $trailing && '/' !== $canonical ) {
+			$canonical .= '/';
+		}
+		return $canonical;
 	}
 
 	private function signature_key( $date_stamp, $service ) {

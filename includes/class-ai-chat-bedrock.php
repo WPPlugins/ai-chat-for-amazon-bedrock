@@ -35,6 +35,7 @@ class AI_Chat_Bedrock {
 		require_once $base . 'includes/class-ai-chat-bedrock-aws.php';
 		require_once $base . 'includes/class-ai-chat-bedrock-models.php';
 		require_once $base . 'includes/class-ai-chat-bedrock-diagnostics.php';
+		require_once $base . 'includes/class-ai-chat-bedrock-prompts.php';
 		require_once $base . 'includes/class-ai-chat-bedrock-chat-request.php';
 		require_once $base . 'includes/class-ai-chat-bedrock-profiles.php';
 		require_once $base . 'includes/class-ai-chat-bedrock-embeddings.php';

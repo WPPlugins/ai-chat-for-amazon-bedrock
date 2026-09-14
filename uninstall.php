@@ -34,3 +34,9 @@ $wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name LI
 foreach ( array( '_aicfab_embedding', '_aicfab_embedding_model', '_aicfab_embedding_hash' ) as $aicfab_meta_key ) {
 	delete_post_meta_by_key( $aicfab_meta_key );
 }
+
+// Cached managed prompt text is stored in transients keyed by prompt and version.
+$aicfab_prompt_pattern = $wpdb->esc_like( '_transient_aicfab_prompt_' ) . '%';
+$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s", $aicfab_prompt_pattern ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
+$aicfab_prompt_timeout = $wpdb->esc_like( '_transient_timeout_aicfab_prompt_' ) . '%';
+$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s", $aicfab_prompt_timeout ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery

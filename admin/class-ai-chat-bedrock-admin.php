@@ -528,6 +528,7 @@ class AI_Chat_Bedrock_Admin {
 
 		add_settings_section( 'aicfab_chat', __( 'Chat security and presentation', 'ai-chat-for-amazon-bedrock' ), '__return_false', 'aicfab_tab_chat' );
 		$this->field( 'system_prompt', __( 'System prompt', 'ai-chat-for-amazon-bedrock' ), 'system_prompt_render', 'aicfab_chat' );
+		$this->field( 'prompt_id', __( 'Managed prompt', 'ai-chat-for-amazon-bedrock' ), 'managed_prompt_render', 'aicfab_chat' );
 		$this->field( 'chat_title', __( 'Chat title', 'ai-chat-for-amazon-bedrock' ), 'chat_title_render', 'aicfab_chat' );
 		$this->field( 'welcome_message', __( 'Welcome message', 'ai-chat-for-amazon-bedrock' ), 'welcome_message_render', 'aicfab_chat' );
 		$this->field( 'suggested_questions', __( 'Suggested questions', 'ai-chat-for-amazon-bedrock' ), 'suggested_questions_render', 'aicfab_chat' );
@@ -679,6 +680,38 @@ class AI_Chat_Bedrock_Admin {
 		$value = (string) $this->option( 'suggested_questions', '' );
 		echo '<textarea name="ai_chat_bedrock_settings[suggested_questions]" rows="4" class="large-text code" placeholder="' . esc_attr__( 'What are your opening hours?', 'ai-chat-for-amazon-bedrock' ) . '">' . esc_textarea( $value ) . '</textarea>';
 		echo '<p class="description">' . esc_html__( 'One question per line, up to four. They appear as buttons above the input so visitors know what to ask, and disappear once the conversation starts.', 'ai-chat-for-amazon-bedrock' ) . '</p>';
+	}
+
+	public function managed_prompt_render() {
+		$this->text_input( 'prompt_id', '', 2048 );
+		echo ' <label>' . esc_html__( 'Version', 'ai-chat-for-amazon-bedrock' ) . ' ';
+		echo '<input type="text" name="ai_chat_bedrock_settings[prompt_version]" value="' . esc_attr( (string) $this->option( 'prompt_version', '' ) ) . '" size="8" maxlength="10" placeholder="DRAFT"></label>';
+		echo '<p class="description">' . esc_html__( 'Optional. Point at a prompt in Amazon Bedrock Prompt Management and its text replaces the system prompt above, so one prompt can be reviewed in AWS and reused by every site. The prompt must live in the same region as the chat. Leave the version empty to follow the draft.', 'ai-chat-for-amazon-bedrock' ) . '</p>';
+
+		if ( ! AI_Chat_Bedrock_Prompts::enabled() ) {
+			return;
+		}
+
+		$text = AI_Chat_Bedrock_Prompts::text();
+		if ( is_wp_error( $text ) ) {
+			echo '<p class="aicfab-prompt-error notice notice-error inline"><span>' . esc_html( $text->get_error_message() ) . '</span></p>';
+			echo '<p class="description">' . esc_html__( 'While the prompt cannot be read, the system prompt above is used instead.', 'ai-chat-for-amazon-bedrock' ) . '</p>';
+			return;
+		}
+
+		echo '<p class="description"><strong>' . esc_html__( 'Prompt in use:', 'ai-chat-for-amazon-bedrock' ) . '</strong></p>';
+		echo '<pre class="aicfab-prompt-preview">' . esc_html( $text ) . '</pre>';
+
+		$unresolved = AI_Chat_Bedrock_Prompts::unresolved( $text );
+		if ( ! empty( $unresolved ) ) {
+			echo '<p class="description">';
+			printf(
+				/* translators: %s: comma separated list of variable names. */
+				esc_html__( 'These variables are sent literally because this plugin cannot resolve them: %s', 'ai-chat-for-amazon-bedrock' ),
+				esc_html( implode( ', ', $unresolved ) )
+			);
+			echo '</p>';
+		}
 	}
 
 	public function embedding_model_render() {
@@ -846,6 +879,22 @@ class AI_Chat_Bedrock_Admin {
 			$embedding = '';
 		}
 		$output['embedding_model_id'] = $embedding;
+
+		$prompt_id = isset( $input['prompt_id'] ) ? trim( sanitize_text_field( $input['prompt_id'] ) ) : '';
+		if ( '' !== $prompt_id && ! preg_match( '#^[A-Za-z0-9:._/-]{1,2048}$#', $prompt_id ) ) {
+			add_settings_error( 'ai_chat_bedrock_settings', 'prompt_id', __( 'The managed prompt identifier contained unsupported characters and was cleared.', 'ai-chat-for-amazon-bedrock' ) );
+			$prompt_id = '';
+		}
+		$output['prompt_id'] = $prompt_id;
+
+		$prompt_version = isset( $input['prompt_version'] ) ? strtoupper( trim( sanitize_text_field( $input['prompt_version'] ) ) ) : '';
+		$output['prompt_version'] = preg_match( '/^(?:DRAFT|[0-9]{1,10})$/', $prompt_version ) ? $prompt_version : '';
+
+		if ( class_exists( 'AI_Chat_Bedrock_Prompts' ) ) {
+			// The cache key includes the identifier and version, so clear both the old and new entries.
+			AI_Chat_Bedrock_Prompts::flush( $current );
+			AI_Chat_Bedrock_Prompts::flush( $output );
+		}
 		$retention_days               = isset( $input['log_retention_days'] ) ? absint( $input['log_retention_days'] ) : AI_Chat_Bedrock_Conversations::DEFAULT_DAYS;
 		$output['log_retention_days'] = max( 1, min( AI_Chat_Bedrock_Conversations::MAX_DAYS, $retention_days ) );
 		update_option( AI_Chat_Bedrock_Conversations::OPTION_ENABLED, $output['log_conversations'], false );

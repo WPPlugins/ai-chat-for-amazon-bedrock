@@ -94,6 +94,9 @@ class AI_Chat_Bedrock_Chat_Request {
 
 		$history = AI_Chat_Bedrock_Security::sanitize_history( json_decode( $history_json, true ), self::MAX_HISTORY_ITEMS, self::MAX_MESSAGE_CHARS );
 		$system  = isset( $options['system_prompt'] ) ? sanitize_textarea_field( $options['system_prompt'] ) : __( 'You are a helpful AI assistant powered by Amazon Bedrock.', 'ai-chat-for-amazon-bedrock' );
+		if ( class_exists( 'AI_Chat_Bedrock_Prompts' ) ) {
+			$system = AI_Chat_Bedrock_Prompts::system_prompt( $system, $options );
+		}
 		$system  = AI_Chat_Bedrock_Security::string_substr( $system, 0, 8000 );
 
 		$messages = array( array( 'role' => 'system', 'content' => $system ) );

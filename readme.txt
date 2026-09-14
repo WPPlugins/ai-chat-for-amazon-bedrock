@@ -3,7 +3,7 @@ Contributors: glay, glayguo
 Tags: amazon bedrock, claude, chatbot, mcp, mcp-server
 Requires at least: 6.4
 Tested up to: 7.1
-Stable tag: 1.13.0
+Stable tag: 1.14.0
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -27,19 +27,17 @@ The plugin is built for site owners, developers and teams already using AWS who 
 = Highlights =
 
 * Add chat with the `[ai_chat_bedrock]` shortcode or the chat block
-* Streaming responses by default, with an automatic buffered fallback
-* Supports Anthropic Claude, Amazon Nova and Titan, Meta Llama, Mistral and DeepSeek request/response formats
-* Runs without stored AWS keys using an EC2 instance role, ECS or EKS task role, or environment variables
-* Guest access stays disabled until an administrator deliberately enables it
-* Per-visitor request limits and an optional daily site limit to contain AWS spend
-* Reports Bedrock input and output token counts for every answer
-* Executes tools on the server, so a browser cannot forge tool results
+* Streaming by default, with an automatic buffered fallback
+* Supports Anthropic Claude, Amazon Nova and Titan, Meta Llama, Mistral and DeepSeek formats
+* Runs without stored AWS keys, using an instance role, task role or environment variables
+* Guest access off by default, per-visitor limits, and an optional daily site cap
+* Tools execute on the server, so a browser cannot forge tool results
 
 = Streaming and credentials =
 
 Streaming is on by default. Each visitor message sends one authenticated POST request to a plugin REST route, and Bedrock response events are relayed to the browser with Server-Sent Events. Conversation content never appears in a URL, and one visitor message still results in exactly one Bedrock invocation. Streaming needs the PHP cURL extension; when it is unavailable, disabled or interrupted, the chat falls back to a single buffered request so answers are still delivered.
 
-Credentials are resolved in this order: `wp-config.php` constants, encrypted WordPress settings, server environment variables, an ECS or EKS task role, then an EC2 instance role using IMDSv2. The last three let a site on AWS run with no long-lived access keys in WordPress at all. Temporary role credentials are cached encrypted and refreshed before they expire, role lookups can be disabled in the settings or with the `ai_chat_bedrock_use_role_credentials` filter, and the active source is shown on the settings screen without revealing secret values.
+Credentials are resolved in this order: `wp-config.php` constants, encrypted WordPress settings, environment variables, an ECS or EKS task role, then an EC2 instance role using IMDSv2. The last three let a site on AWS run with no long-lived keys in WordPress at all. Role credentials are cached encrypted and refreshed before expiry, role lookups can be disabled with the `ai_chat_bedrock_use_role_credentials` filter, and the active source is shown in the settings without revealing secrets.
 
 = Security and cost defaults =
 
@@ -68,6 +66,10 @@ Tool use is governed by a policy layer:
 * Every call is recorded in an audit log with the tool, round, outcome, duration and parameter key names. Parameter values, tool output and chat content are never stored.
 
 While the agent works, the chat names the tools it is running. The finished answer carries a collapsible list of every call, its round and whether it succeeded, showing metadata only. If the round limit is reached, the answer says so instead of quietly stopping.
+
+= Managed prompts =
+
+Point the chat at a prompt in Amazon Bedrock Prompt Management and its text replaces the local system prompt, so one prompt can be reviewed and versioned in AWS and reused by every site. Pin a version for stability or follow the draft to pick up edits. `{{site_name}}`, `{{site_description}}`, `{{site_url}}` and `{{current_date}}` are filled in; anything else is sent exactly as written. The prompt must live in the same region as the chat, the text is cached briefly, and if it cannot be read the local system prompt is used instead rather than sending an empty one.
 
 = Semantic search =
 
@@ -118,7 +120,7 @@ The plugin exposes this WordPress site as an MCP server, so clients such as Clau
 * Tools: five read-only content tools by default; enabling the site content abilities adds SEO suggestions, WooCommerce product lookup and draft-only post creation.
 * Every call is capability-checked and recorded in the audit log.
 
-Clients can also connect with OAuth 2.1 instead of copying tokens: paste the endpoint, sign in to WordPress and approve. The client never receives a WordPress password. Discovery uses `/.well-known/oauth-authorization-server` and `/.well-known/oauth-protected-resource`, dynamic client registration needs no manual setup, PKCE with S256 is mandatory, redirect targets must be HTTPS or loopback, authorization codes are single use, access tokens last one hour, refresh tokens rotate and reusing a rotated token revokes the connection. Tokens are stored only as hashes. Each connection acts as the approving user and inherits that account's permissions, and connections can be revoked individually or all at once.
+Clients can also connect with OAuth 2.1 instead of copying tokens: paste the endpoint, sign in to WordPress and approve, and no WordPress password reaches the client. Discovery uses `/.well-known/oauth-authorization-server` and `/.well-known/oauth-protected-resource`, client registration is dynamic, PKCE with S256 is mandatory, redirect targets must be HTTPS or loopback, authorization codes are single use, access tokens last an hour, and refresh tokens rotate so reusing one revokes the connection. Tokens are stored only as hashes. Each connection inherits the approving account's permissions and can be revoked at any time.
 
 Anonymous access and OAuth are both disabled by default. If the endpoint returns 404, open Settings > Permalinks and save once so WordPress registers pretty REST routes.
 
@@ -250,6 +252,13 @@ No. Amazon Bedrock and AWS are trademarks of Amazon.com, Inc. or its affiliates.
 6. Media library action that describes an image with a Bedrock vision model and stores the result as WordPress alt text.
 
 == Changelog ==
+
+= 1.14.0 =
+* Added Amazon Bedrock Prompt Management support: the system prompt can come from a versioned prompt in AWS, with a settings preview of the exact text that will be sent.
+* Pinning a version keeps the prompt stable while following the draft picks up edits, both verified against a real prompt.
+* A prompt that cannot be read falls back to the local system prompt instead of sending nothing, and the reason is shown in the settings.
+* Fixed request signing for AWS paths that end in a slash. The canonical path dropped the trailing slash, so every Bedrock control plane call of that shape, including GetPrompt, failed with a signature mismatch.
+* Site variables in a prompt template are substituted, and any variable this plugin cannot resolve is listed in the settings instead of being guessed.
 
 = 1.13.0 =
 * Added semantic search: published content can be indexed with an Amazon Titan or Cohere embedding model, and questions are then matched by meaning rather than by shared words. Verified against a question keyword search could not answer at all.
@@ -395,6 +404,9 @@ No. Amazon Bedrock and AWS are trademarks of Amazon.com, Inc. or its affiliates.
 * Initial release.
 
 == Upgrade Notice ==
+
+= 1.14.0 =
+Adds optional Amazon Bedrock Prompt Management support and fixes request signing for paths ending in a slash. Nothing changes until you enter a prompt identifier.
 
 = 1.13.0 =
 Adds optional semantic search over your published content. It stays off until you pick an embedding model and index, and keyword search continues to work as before.
