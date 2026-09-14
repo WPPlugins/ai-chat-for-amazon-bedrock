@@ -198,7 +198,11 @@ class AI_Chat_Bedrock_Admin {
 		header( 'Content-Type: text/csv; charset=utf-8' );
 		header( 'Content-Disposition: attachment; filename="' . $filename . '"' );
 
-		$handle = fopen( 'php://output', 'w' );
+		/*
+		 * A download is streamed straight to the client, so WP_Filesystem does not apply:
+		 * there is no file on disk, only the response body.
+		 */
+		$handle = fopen( 'php://output', 'w' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen
 		if ( false === $handle ) {
 			wp_die( esc_html__( 'The export could not be created.', 'ai-chat-for-amazon-bedrock' ) );
 		}
@@ -211,9 +215,9 @@ class AI_Chat_Bedrock_Admin {
 				},
 				$row
 			);
-			fputcsv( $handle, $row );
+			fputcsv( $handle, $row ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fputcsv
 		}
-		fclose( $handle );
+		fclose( $handle ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
 		exit;
 	}
 

@@ -131,6 +131,27 @@ class AI_Chat_Bedrock_AWS {
 	}
 
 	/**
+	 * Base URL for an AWS service in the configured region.
+	 *
+	 * Kept in one place so a deployment can point at an alternative endpoint, such as
+	 * a FIPS endpoint or a VPC interface endpoint, without patching call sites.
+	 *
+	 * @param string $service Service host prefix, for example bedrock-runtime.
+	 * @return string Base URL with no trailing slash.
+	 */
+	private function service_endpoint( $service ) {
+		$service = preg_match( '/^[a-z][a-z0-9-]{0,60}$/', (string) $service ) ? (string) $service : 'bedrock-runtime';
+		// An AWS service API endpoint, not offloaded assets: every request is a signed API call.
+		$default = 'https://' . $service . '.' . $this->region . '.amazonaws.com'; // phpcs:ignore PluginCheck.CodeAnalysis.Offloading.OffloadedContent
+		$url     = (string) apply_filters( 'ai_chat_bedrock_service_endpoint', $default, $service, $this->region );
+
+		if ( 0 !== strpos( $url, 'https://' ) ) {
+			return $default;
+		}
+		return untrailingslashit( $url );
+	}
+
+	/**
 	 * Create an embedding vector for one piece of text.
 	 *
 	 * Titan and Cohere use different request and response shapes, so both are
@@ -401,7 +422,7 @@ class AI_Chat_Bedrock_AWS {
 			return $this->error( __( 'The Bedrock request could not be encoded.', 'ai-chat-for-amazon-bedrock' ) );
 		}
 
-		$endpoint = 'https://bedrock-runtime.' . $this->region . '.amazonaws.com/model/' . rawurlencode( $model_id ) . '/invoke-with-response-stream';
+		$endpoint = $this->service_endpoint( 'bedrock-runtime' ) . '/model/' . rawurlencode( $model_id ) . '/invoke-with-response-stream';
 		$headers  = $this->signed_headers( $endpoint, $body, 'POST', 'bedrock', $this->guardrail_headers() );
 		$headers['Accept'] = 'application/vnd.amazon.eventstream';
 
@@ -494,6 +515,7 @@ class AI_Chat_Bedrock_AWS {
 		if ( $status >= 400 ) {
 			/* translators: %d: HTTP status code returned by Amazon Bedrock. */
 			$failure = $this->error(
+				/* translators: %d: HTTP status code returned by Amazon Bedrock. */
 				sprintf( __( 'Amazon Bedrock returned HTTP %d. Check the model access and IAM permissions.', 'ai-chat-for-amazon-bedrock' ), $status ),
 				'aicfab_http_error',
 				$status
@@ -637,7 +659,7 @@ class AI_Chat_Bedrock_AWS {
 	}
 
 	private function invoke_model( $payload, $model_id ) {
-		$endpoint = 'https://bedrock-runtime.' . $this->region . '.amazonaws.com/model/' . rawurlencode( $model_id ) . '/invoke';
+		$endpoint = $this->service_endpoint( 'bedrock-runtime' ) . '/model/' . rawurlencode( $model_id ) . '/invoke';
 		$body     = wp_json_encode( $payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
 		if ( false === $body ) {
 			return $this->error( __( 'The Bedrock request could not be encoded.', 'ai-chat-for-amazon-bedrock' ) );
@@ -667,6 +689,7 @@ class AI_Chat_Bedrock_AWS {
 		$this->log_debug( 'Response received', array( 'status' => $status, 'request_id' => sanitize_text_field( $request_id ) ) );
 		if ( $status < 200 || $status >= 300 ) {
 			$failure = $this->error(
+				/* translators: %d: HTTP status code returned by Amazon Bedrock. */
 				sprintf( __( 'Amazon Bedrock returned HTTP %d. Check the model access and IAM permissions.', 'ai-chat-for-amazon-bedrock' ), $status ),
 				'aicfab_http_error',
 				$status
@@ -883,7 +906,7 @@ class AI_Chat_Bedrock_AWS {
 			return new WP_Error( 'aicfab_invalid_region', __( 'The configured AWS region is invalid.', 'ai-chat-for-amazon-bedrock' ) );
 		}
 
-		$endpoint = 'https://bedrock-agent-runtime.' . $this->region . '.amazonaws.com/knowledgebases/' . rawurlencode( $knowledge_base_id ) . '/retrieve';
+		$endpoint = $this->service_endpoint( 'bedrock-agent-runtime' ) . '/knowledgebases/' . rawurlencode( $knowledge_base_id ) . '/retrieve';
 		$payload  = array(
 			'retrievalQuery'         => array( 'text' => AI_Chat_Bedrock_Security::string_substr( $query, 0, 1000 ) ),
 			'retrievalConfiguration' => array(
@@ -934,7 +957,7 @@ class AI_Chat_Bedrock_AWS {
 		}
 
 		$host_prefix = preg_match( '/^[a-z][a-z0-9-]{0,40}$/', (string) $host_prefix ) ? (string) $host_prefix : 'bedrock';
-		$endpoint    = 'https://' . $host_prefix . '.' . $this->region . '.amazonaws.com' . $path;
+		$endpoint    = $this->service_endpoint( $host_prefix ) . $path;
 		$headers  = $this->signed_headers( $endpoint, '', 'GET' );
 		$response = wp_safe_remote_get(
 			$endpoint,

@@ -227,6 +227,7 @@ class AI_Chat_Bedrock_Editor_Assistant {
 					'excerptDone' => __( 'Excerpt updated. Save the post to keep it.', 'ai-chat-for-amazon-bedrock' ),
 					'error'       => __( 'The request could not be completed.', 'ai-chat-for-amazon-bedrock' ),
 					'empty'       => __( 'Add some text first.', 'ai-chat-for-amazon-bedrock' ),
+					/* translators: 1: input tokens, 2: output tokens. */
 					'tokens'      => __( 'Tokens: %1$d in / %2$d out', 'ai-chat-for-amazon-bedrock' ),
 				),
 			)

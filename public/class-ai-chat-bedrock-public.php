@@ -153,7 +153,7 @@ class AI_Chat_Bedrock_Public {
 		if ( ! check_ajax_referer( 'ai_chat_bedrock_nonce', 'nonce', false ) ) {
 			wp_send_json_error( array( 'message' => __( 'Security check failed.', 'ai-chat-for-amazon-bedrock' ) ), 403 );
 		}
-		$profile = isset( $_POST['profile'] ) ? AI_Chat_Bedrock_Profiles::sanitize_key( wp_unslash( $_POST['profile'] ) ) : '';
+		$profile = isset( $_POST['profile'] ) ? AI_Chat_Bedrock_Profiles::sanitize_key( wp_unslash( $_POST['profile'] ) ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- sanitize_key() validates against stored profiles.
 		$options = AI_Chat_Bedrock_Profiles::resolve( $profile );
 
 		if ( ! AI_Chat_Bedrock_Security::can_use_chat( $options ) ) {
@@ -166,7 +166,8 @@ class AI_Chat_Bedrock_Public {
 		}
 
 		$message = isset( $_POST['message'] ) ? sanitize_textarea_field( wp_unslash( $_POST['message'] ) ) : '';
-		$history_json = isset( $_POST['history'] ) ? wp_unslash( $_POST['history'] ) : '[]';
+		// Raw JSON on purpose: decoded and sanitized item by item in Chat_Request::build().
+		$history_json = isset( $_POST['history'] ) ? wp_unslash( $_POST['history'] ) : '[]'; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
 		$built        = AI_Chat_Bedrock_Chat_Request::build( $message, $history_json, $options );
 		if ( is_wp_error( $built ) ) {
 			$data   = $built->get_error_data();

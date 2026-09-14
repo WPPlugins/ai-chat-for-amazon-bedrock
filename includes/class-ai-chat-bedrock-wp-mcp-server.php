@@ -465,7 +465,7 @@ class AI_Chat_Bedrock_WP_MCP_Server {
 			'url'     => get_permalink( $post ),
 		);
 		if ( $include_content ) {
-			$data['content'] = wp_strip_all_tags( strip_shortcodes( apply_filters( 'the_content', $post->post_content ) ) );
+			$data['content'] = wp_strip_all_tags( strip_shortcodes( apply_filters( 'the_content', $post->post_content ) ) ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- applying a core filter, not declaring a hook.
 		}
 		return $data;
 	}

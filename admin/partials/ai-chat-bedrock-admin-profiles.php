@@ -1,4 +1,11 @@
 <?php
+/*
+ * phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound
+ *
+ * This view is included from inside a class method, so the variables below are method
+ * scope rather than globals. The sniff analyses the file on its own and cannot see the
+ * include site.
+ */
 /** Chat profiles view. */
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -8,7 +15,7 @@ if ( ! current_user_can( 'manage_options' ) ) {
 }
 
 $profiles = AI_Chat_Bedrock_Profiles::all();
-$editing  = isset( $_GET['edit'] ) ? AI_Chat_Bedrock_Profiles::sanitize_key( wp_unslash( $_GET['edit'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+$editing  = isset( $_GET['edit'] ) ? AI_Chat_Bedrock_Profiles::sanitize_key( wp_unslash( $_GET['edit'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- sanitize_key() validates the value.
 $current  = $editing && isset( $profiles[ $editing ] ) ? $profiles[ $editing ] : array();
 $notice   = isset( $_GET['aicfab-profile'] ) ? sanitize_key( wp_unslash( $_GET['aicfab-profile'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 $models   = AI_Chat_Bedrock_Models::options();

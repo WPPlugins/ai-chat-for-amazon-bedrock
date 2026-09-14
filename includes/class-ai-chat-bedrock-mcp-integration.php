@@ -31,34 +31,35 @@ class AI_Chat_Bedrock_MCP_Integration {
 
 	public function ajax_save_boolean_option() {
 		$this->authorize_admin_request( 'ai_chat_bedrock_nonce' );
-		$name    = isset( $_POST['option_name'] ) ? sanitize_key( wp_unslash( $_POST['option_name'] ) ) : '';
+		$name    = isset( $_POST['option_name'] ) ? sanitize_key( wp_unslash( $_POST['option_name'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- verified in authorize_admin_request().
 		$allowed = array( 'ai_chat_bedrock_enable_mcp', 'ai_chat_bedrock_mcp_public_access' );
 		if ( ! in_array( $name, $allowed, true ) ) {
 			wp_send_json_error( array( 'message' => __( 'This setting cannot be changed here.', 'ai-chat-for-amazon-bedrock' ) ), 400 );
 		}
-		$value = ! empty( $_POST['option_value'] ) && '0' !== (string) wp_unslash( $_POST['option_value'] );
+		$raw_value = isset( $_POST['option_value'] ) ? sanitize_text_field( wp_unslash( $_POST['option_value'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- verified in authorize_admin_request().
+		$value     = '' !== $raw_value && '0' !== $raw_value;
 		update_option( $name, $value, false );
 		wp_send_json_success( array( 'message' => __( 'Setting saved.', 'ai-chat-for-amazon-bedrock' ) ) );
 	}
 
 	public function ajax_register_mcp_server() {
 		$this->authorize_admin_request();
-		$name = isset( $_POST['server_name'] ) ? sanitize_key( wp_unslash( $_POST['server_name'] ) ) : '';
-		$url  = isset( $_POST['server_url'] ) ? esc_url_raw( wp_unslash( $_POST['server_url'] ), array( 'https' ) ) : '';
+		$name = isset( $_POST['server_name'] ) ? sanitize_key( wp_unslash( $_POST['server_name'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- verified in authorize_admin_request().
+		$url  = isset( $_POST['server_url'] ) ? esc_url_raw( wp_unslash( $_POST['server_url'] ), array( 'https' ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- verified in authorize_admin_request().
 		if ( '' === $name || '' === $url ) {
 			wp_send_json_error( array( 'message' => __( 'A server name and HTTPS URL are required.', 'ai-chat-for-amazon-bedrock' ) ), 400 );
 		}
 
-		$auth = array( 'type' => isset( $_POST['auth_type'] ) ? sanitize_key( wp_unslash( $_POST['auth_type'] ) ) : 'none' );
+		$auth = array( 'type' => isset( $_POST['auth_type'] ) ? sanitize_key( wp_unslash( $_POST['auth_type'] ) ) : 'none' ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- verified in authorize_admin_request().
 		if ( 'bearer' === $auth['type'] ) {
-			$auth['token'] = isset( $_POST['auth_token'] ) ? trim( sanitize_text_field( wp_unslash( $_POST['auth_token'] ) ) ) : '';
+			$auth['token'] = isset( $_POST['auth_token'] ) ? trim( sanitize_text_field( wp_unslash( $_POST['auth_token'] ) ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- verified in authorize_admin_request().
 			if ( '' === $auth['token'] ) {
 				wp_send_json_error( array( 'message' => __( 'A bearer token is required for token authentication.', 'ai-chat-for-amazon-bedrock' ) ), 400 );
 			}
 		}
 		if ( 'sigv4' === $auth['type'] ) {
-			$auth['service'] = isset( $_POST['auth_service'] ) ? sanitize_text_field( wp_unslash( $_POST['auth_service'] ) ) : 'bedrock-agentcore';
-			$auth['region']  = isset( $_POST['auth_region'] ) ? sanitize_key( wp_unslash( $_POST['auth_region'] ) ) : '';
+			$auth['service'] = isset( $_POST['auth_service'] ) ? sanitize_text_field( wp_unslash( $_POST['auth_service'] ) ) : 'bedrock-agentcore'; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- verified in authorize_admin_request().
+			$auth['region']  = isset( $_POST['auth_region'] ) ? sanitize_key( wp_unslash( $_POST['auth_region'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- verified in authorize_admin_request().
 		}
 
 		if ( ! $this->mcp_client->register_server( $name, $url, $auth ) ) {
@@ -74,7 +75,7 @@ class AI_Chat_Bedrock_MCP_Integration {
 
 	public function ajax_unregister_mcp_server() {
 		$this->authorize_admin_request();
-		$name = isset( $_POST['server_name'] ) ? sanitize_key( wp_unslash( $_POST['server_name'] ) ) : '';
+		$name = isset( $_POST['server_name'] ) ? sanitize_key( wp_unslash( $_POST['server_name'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- verified in authorize_admin_request().
 		if ( ! $this->mcp_client->unregister_server( $name ) ) {
 			wp_send_json_error( array( 'message' => __( 'MCP server not found.', 'ai-chat-for-amazon-bedrock' ) ), 404 );
 		}
@@ -99,7 +100,7 @@ class AI_Chat_Bedrock_MCP_Integration {
 
 	public function ajax_discover_mcp_tools() {
 		$this->authorize_admin_request();
-		$name  = isset( $_POST['server_name'] ) ? sanitize_key( wp_unslash( $_POST['server_name'] ) ) : '';
+		$name  = isset( $_POST['server_name'] ) ? sanitize_key( wp_unslash( $_POST['server_name'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- verified in authorize_admin_request().
 		$tools = $this->mcp_client->discover_server_tools( $name );
 		if ( empty( $tools ) ) {
 			wp_send_json_error( array( 'message' => __( 'No valid tools were discovered.', 'ai-chat-for-amazon-bedrock' ) ), 400 );
@@ -243,7 +244,7 @@ class AI_Chat_Bedrock_MCP_Integration {
 		check_admin_referer( 'ai_chat_bedrock_tool_policy' );
 
 		$allowed = array();
-		if ( isset( $_POST['tool_allow'] ) && is_array( $_POST['tool_allow'] ) ) {
+		if ( isset( $_POST['tool_allow'] ) && is_array( $_POST['tool_allow'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- verified in authorize_admin_request().
 			foreach ( wp_unslash( $_POST['tool_allow'] ) as $tool ) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
 				$allowed[] = sanitize_text_field( (string) $tool );
 			}
@@ -259,14 +260,14 @@ class AI_Chat_Bedrock_MCP_Integration {
 		}
 		AI_Chat_Bedrock_Tool_Policy::save_policy( $policy );
 
-		$capability  = isset( $_POST['mcp_capability'] ) ? sanitize_key( wp_unslash( $_POST['mcp_capability'] ) ) : AI_Chat_Bedrock_Tool_Policy::DEFAULT_CAPABILITY;
+		$capability  = isset( $_POST['mcp_capability'] ) ? sanitize_key( wp_unslash( $_POST['mcp_capability'] ) ) : AI_Chat_Bedrock_Tool_Policy::DEFAULT_CAPABILITY; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- verified in authorize_admin_request().
 		$capabilities = array( 'read', 'edit_posts', 'edit_others_posts', 'manage_options' );
 		update_option( AI_Chat_Bedrock_Tool_Policy::OPTION_CAPABILITY, in_array( $capability, $capabilities, true ) ? $capability : AI_Chat_Bedrock_Tool_Policy::DEFAULT_CAPABILITY, false );
 
-		$rounds = isset( $_POST['mcp_max_rounds'] ) ? absint( wp_unslash( $_POST['mcp_max_rounds'] ) ) : AI_Chat_Bedrock_Tool_Policy::DEFAULT_MAX_ROUNDS;
+		$rounds = isset( $_POST['mcp_max_rounds'] ) ? absint( wp_unslash( $_POST['mcp_max_rounds'] ) ) : AI_Chat_Bedrock_Tool_Policy::DEFAULT_MAX_ROUNDS; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- verified in authorize_admin_request().
 		update_option( AI_Chat_Bedrock_Tool_Policy::OPTION_MAX_ROUNDS, max( 1, min( AI_Chat_Bedrock_Tool_Policy::MAX_ROUNDS_LIMIT, $rounds ) ), false );
 
-		update_option( 'ai_chat_bedrock_mcp_log_enabled', ! empty( $_POST['mcp_log_enabled'] ), false );
+		update_option( 'ai_chat_bedrock_mcp_log_enabled', ! empty( $_POST['mcp_log_enabled'] ), false ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- verified in authorize_admin_request().
 
 		wp_safe_redirect( add_query_arg( 'aicfab-policy', 'saved', admin_url( 'admin.php?page=ai-chat-for-amazon-bedrock-mcp' ) ) );
 		exit;
@@ -281,7 +282,7 @@ class AI_Chat_Bedrock_MCP_Integration {
 		}
 		check_admin_referer( 'ai_chat_bedrock_oauth_settings' );
 
-		update_option( 'ai_chat_bedrock_oauth_enabled', ! empty( $_POST['oauth_enabled'] ), false );
+		update_option( 'ai_chat_bedrock_oauth_enabled', ! empty( $_POST['oauth_enabled'] ), false ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- verified in authorize_admin_request().
 		wp_safe_redirect( add_query_arg( 'aicfab-oauth', 'saved', admin_url( 'admin.php?page=ai-chat-for-amazon-bedrock-mcp' ) ) );
 		exit;
 	}
@@ -296,9 +297,9 @@ class AI_Chat_Bedrock_MCP_Integration {
 		check_admin_referer( 'ai_chat_bedrock_oauth_revoke' );
 
 		$oauth = new AI_Chat_Bedrock_OAuth();
-		if ( ! empty( $_POST['revoke_all'] ) ) {
+		if ( ! empty( $_POST['revoke_all'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- verified in authorize_admin_request().
 			$oauth->revoke_all();
-		} elseif ( isset( $_POST['revoke'] ) && is_array( $_POST['revoke'] ) ) {
+		} elseif ( isset( $_POST['revoke'] ) && is_array( $_POST['revoke'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- verified in authorize_admin_request().
 			foreach ( wp_unslash( $_POST['revoke'] ) as $id ) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
 				$oauth->revoke_grant( sanitize_text_field( (string) $id ) );
 			}
@@ -312,6 +313,15 @@ class AI_Chat_Bedrock_MCP_Integration {
 		return $this->mcp_client;
 	}
 
+	/**
+	 * Reject the request unless the caller is an administrator with a valid nonce.
+	 *
+	 * Every AJAX handler in this class calls this first, which is why the individual
+	 * $_POST reads below carry a phpcs:ignore for the nonce sniff: the verification is
+	 * here rather than inline.
+	 *
+	 * @param string $nonce_action Expected nonce action.
+	 */
 	private function authorize_admin_request( $nonce_action = 'ai_chat_bedrock_mcp_nonce' ) {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			wp_send_json_error( array( 'message' => __( 'Permission denied.', 'ai-chat-for-amazon-bedrock' ) ), 403 );

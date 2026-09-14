@@ -339,8 +339,9 @@ class AI_Chat_Bedrock_AWS_Credentials {
 
 	private static function env( $name ) {
 		$value = getenv( $name );
-		if ( false === $value && isset( $_SERVER[ $name ] ) ) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
-			$value = $_SERVER[ $name ]; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		if ( false === $value && isset( $_SERVER[ $name ] ) ) {
+			// A server variable, not request input, but it is still unslashed and cleaned.
+			$value = sanitize_text_field( wp_unslash( $_SERVER[ $name ] ) );
 		}
 		return false === $value ? '' : trim( (string) $value );
 	}

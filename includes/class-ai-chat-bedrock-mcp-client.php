@@ -279,6 +279,7 @@ class AI_Chat_Bedrock_MCP_Client {
 		}
 		$status = (int) wp_remote_retrieve_response_code( $response );
 		if ( $status < 200 || $status >= 300 ) {
+			/* translators: %d: HTTP status code returned by the MCP server. */
 			return new WP_Error( 'mcp_http_error', sprintf( __( 'MCP server returned HTTP %d.', 'ai-chat-for-amazon-bedrock' ), $status ) );
 		}
 		$data = json_decode( wp_remote_retrieve_body( $response ), true );
