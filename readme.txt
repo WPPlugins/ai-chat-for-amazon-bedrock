@@ -3,7 +3,7 @@ Contributors: glay, glayguo
 Tags: amazon bedrock, claude, chatbot, mcp, mcp-server
 Requires at least: 6.4
 Tested up to: 7.1
-Stable tag: 1.14.0
+Stable tag: 1.14.1
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -244,14 +244,22 @@ No. Amazon Bedrock and AWS are trademarks of Amazon.com, Inc. or its affiliates.
 
 == Screenshots ==
 
-1. Streaming answer on the front end, grounded in a published post and citing the source, with token counts for the reply.
-2. Dashboard showing the credential source, region and model, streaming state, MCP status, usage today and a quick-start checklist.
-3. Settings organized into AWS, Model, Chat, Grounding, and Safety and spend tabs, so each area stays short and each tab saves only its own fields.
-4. Diagnostics with a live Amazon Bedrock connectivity test, including round-trip time and tokens used.
-5. MCP screen split into Servers, AI clients, Tool policy and Activity, here showing server registration and the authentication choice.
-6. Media library action that describes an image with a Bedrock vision model and stores the result as WordPress alt text.
+1. A grounded answer on the front end, citing the pages it used, with a timestamp, a copy action and a helpfulness control.
+2. Dashboard with today's usage, a seven-day trend and a per-model breakdown of requests and tokens.
+3. Grounding settings: site content search, semantic search with an embedding model, batch indexing progress, knowledge base and controlled abilities.
+4. Diagnostics running a live Amazon Bedrock connectivity test, with round-trip time and tokens used.
+5. MCP screen split into Servers, AI clients, Tool policy and Activity, here showing the tool policy and audit log switch.
+6. Content generator streaming a draft as it is written, before the post is created.
+7. Conversation log with search, source and rating filters, CSV export and helpfulness counts.
+8. Chat settings with the system prompt, an optional Amazon Bedrock managed prompt, suggested questions and streaming.
 
 == Changelog ==
+
+= 1.14.1 =
+* Every settings control is now programmatically associated with its row label, so screen readers announce a name instead of an unlabelled field. Checkbox rows keep their single inline label rather than being announced twice.
+* Gave the MCP signing region input an accessible name.
+* Refreshed all catalog screenshots for the current interface and added two, covering the usage breakdown, semantic search, the streaming generator, the conversation log and managed prompts.
+* Audited all twelve plugin screens for overflow, duplicate headings, console errors and unlabelled controls; no layout or script problems remained.
 
 = 1.14.0 =
 * Added Amazon Bedrock Prompt Management support: the system prompt can come from a versioned prompt in AWS, with a settings preview of the exact text that will be sent.
@@ -404,6 +412,9 @@ No. Amazon Bedrock and AWS are trademarks of Amazon.com, Inc. or its affiliates.
 * Initial release.
 
 == Upgrade Notice ==
+
+= 1.14.1 =
+Accessibility fixes for the settings screens and refreshed screenshots. No configuration changes.
 
 = 1.14.0 =
 Adds optional Amazon Bedrock Prompt Management support and fixes request signing for paths ending in a slash. Nothing changes until you enter a prompt identifier.

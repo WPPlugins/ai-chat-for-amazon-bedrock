@@ -59,7 +59,7 @@ $mcp_client = class_exists( 'AI_Chat_Bedrock_MCP_Client' ) ? new AI_Chat_Bedrock
 						<th scope="row"><label for="ai_chat_bedrock_mcp_auth_service"><?php esc_html_e( 'Signing service and region', 'ai-chat-for-amazon-bedrock' ); ?></label></th>
 						<td>
 							<input type="text" id="ai_chat_bedrock_mcp_auth_service" class="regular-text" value="bedrock-agentcore" maxlength="60">
-							<input type="text" id="ai_chat_bedrock_mcp_auth_region" class="regular-text" placeholder="<?php esc_attr_e( 'Region (optional)', 'ai-chat-for-amazon-bedrock' ); ?>" maxlength="30">
+							<input type="text" id="ai_chat_bedrock_mcp_auth_region" aria-label="<?php esc_attr_e( 'SigV4 signing region', 'ai-chat-for-amazon-bedrock' ); ?>" class="regular-text" placeholder="<?php esc_attr_e( 'Region (optional)', 'ai-chat-for-amazon-bedrock' ); ?>" maxlength="30">
 							<p class="description"><?php esc_html_e( 'Leave the region empty to use the region configured for Bedrock.', 'ai-chat-for-amazon-bedrock' ); ?></p>
 						</td>
 					</tr>

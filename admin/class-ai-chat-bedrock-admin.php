@@ -624,7 +624,7 @@ class AI_Chat_Bedrock_Admin {
 	}
 	public function daily_request_limit_render() {
 		$value = absint( $this->option( 'daily_request_limit', 0 ) );
-		echo '<input type="number" name="ai_chat_bedrock_settings[daily_request_limit]" value="' . esc_attr( $value ) . '" min="0" max="100000" step="10">';
+		echo '<input type="number" id="aicfab_field_daily_request_limit" name="ai_chat_bedrock_settings[daily_request_limit]" value="' . esc_attr( $value ) . '" min="0" max="100000" step="10">';
 		echo '<p class="description">' . esc_html__( 'Maximum Bedrock requests per day for the whole site. Use 0 for no plugin-side limit. This is not a billing guarantee; configure AWS Budgets as well.', 'ai-chat-for-amazon-bedrock' ) . '</p>';
 	}
 	public function knowledge_section_callback() {
@@ -637,7 +637,7 @@ class AI_Chat_Bedrock_Admin {
 	}
 	public function context_results_render() {
 		$value = absint( $this->option( 'context_results', 3 ) );
-		echo '<input type="number" name="ai_chat_bedrock_settings[context_results]" value="' . esc_attr( max( 1, min( 8, $value ) ) ) . '" min="1" max="8">';
+		echo '<input type="number" id="aicfab_field_context_results" name="ai_chat_bedrock_settings[context_results]" value="' . esc_attr( max( 1, min( 8, $value ) ) ) . '" min="1" max="8">';
 		echo '<p class="description">' . esc_html__( 'More passages improve grounding but increase input tokens and cost.', 'ai-chat-for-amazon-bedrock' ) . '</p>';
 	}
 	public function knowledge_base_id_render() {
@@ -673,12 +673,12 @@ class AI_Chat_Bedrock_Admin {
 		$checked   = AI_Chat_Bedrock_Conversations::enabled();
 		$retention = AI_Chat_Bedrock_Conversations::retention_days();
 		echo '<label><input type="checkbox" name="ai_chat_bedrock_settings[log_conversations]" value="1" ' . checked( $checked, true, false ) . '> ' . esc_html__( 'Store questions and answers for review', 'ai-chat-for-amazon-bedrock' ) . '</label> ';
-		echo '<label>' . esc_html__( 'Keep for', 'ai-chat-for-amazon-bedrock' ) . ' <input type="number" name="ai_chat_bedrock_settings[log_retention_days]" value="' . esc_attr( $retention ) . '" min="1" max="' . esc_attr( AI_Chat_Bedrock_Conversations::MAX_DAYS ) . '" style="width:80px"> ' . esc_html__( 'days', 'ai-chat-for-amazon-bedrock' ) . '</label>';
+		echo '<label>' . esc_html__( 'Keep for', 'ai-chat-for-amazon-bedrock' ) . ' <input type="number" id="aicfab_field_log_retention_days" name="ai_chat_bedrock_settings[log_retention_days]" value="' . esc_attr( $retention ) . '" min="1" max="' . esc_attr( AI_Chat_Bedrock_Conversations::MAX_DAYS ) . '" style="width:80px"> ' . esc_html__( 'days', 'ai-chat-for-amazon-bedrock' ) . '</label>';
 		echo '<p class="description">' . esc_html__( 'Disabled by default. When enabled, chat content is stored in the database, capped at 200 recent entries, and visible to administrators. Disclose this to your visitors.', 'ai-chat-for-amazon-bedrock' ) . '</p>';
 	}
 	public function suggested_questions_render() {
 		$value = (string) $this->option( 'suggested_questions', '' );
-		echo '<textarea name="ai_chat_bedrock_settings[suggested_questions]" rows="4" class="large-text code" placeholder="' . esc_attr__( 'What are your opening hours?', 'ai-chat-for-amazon-bedrock' ) . '">' . esc_textarea( $value ) . '</textarea>';
+		echo '<textarea id="aicfab_field_suggested_questions" name="ai_chat_bedrock_settings[suggested_questions]" rows="4" class="large-text code" placeholder="' . esc_attr__( 'What are your opening hours?', 'ai-chat-for-amazon-bedrock' ) . '">' . esc_textarea( $value ) . '</textarea>';
 		echo '<p class="description">' . esc_html__( 'One question per line, up to four. They appear as buttons above the input so visitors know what to ask, and disappear once the conversation starts.', 'ai-chat-for-amazon-bedrock' ) . '</p>';
 	}
 
@@ -754,14 +754,14 @@ class AI_Chat_Bedrock_Admin {
 	}
 	public function max_tokens_render() {
 		$value = $this->option( 'max_tokens', 1000 );
-		echo '<input type="number" name="ai_chat_bedrock_settings[max_tokens]" value="' . esc_attr( $value ) . '" min="100" max="4000" step="100">';
+		echo '<input type="number" id="aicfab_field_max_tokens" name="ai_chat_bedrock_settings[max_tokens]" value="' . esc_attr( $value ) . '" min="100" max="4000" step="100">';
 	}
 	public function temperature_render() {
 		$value = $this->option( 'temperature', 0.7 );
-		echo '<input type="number" name="ai_chat_bedrock_settings[temperature]" value="' . esc_attr( $value ) . '" min="0" max="1" step="0.1">';
+		echo '<input type="number" id="aicfab_field_temperature" name="ai_chat_bedrock_settings[temperature]" value="' . esc_attr( $value ) . '" min="0" max="1" step="0.1">';
 	}
 	public function system_prompt_render() {
-		echo '<textarea name="ai_chat_bedrock_settings[system_prompt]" rows="5" class="large-text" maxlength="8000">' . esc_textarea( $this->option( 'system_prompt', 'You are a helpful AI assistant powered by Amazon Bedrock.' ) ) . '</textarea>';
+		echo '<textarea id="aicfab_field_system_prompt" name="ai_chat_bedrock_settings[system_prompt]" rows="5" class="large-text" maxlength="8000">' . esc_textarea( $this->option( 'system_prompt', 'You are a helpful AI assistant powered by Amazon Bedrock.' ) ) . '</textarea>';
 	}
 	public function chat_title_render() {
 		$this->text_input( 'chat_title', 'Chat with AI', 120 );
@@ -776,13 +776,13 @@ class AI_Chat_Bedrock_Admin {
 	}
 	public function rate_limit_render() {
 		$value = $this->option( 'rate_limit_per_minute', 5 );
-		echo '<input type="number" name="ai_chat_bedrock_settings[rate_limit_per_minute]" value="' . esc_attr( $value ) . '" min="1" max="60">';
+		echo '<input type="number" id="aicfab_field_rate_limit_per_minute" name="ai_chat_bedrock_settings[rate_limit_per_minute]" value="' . esc_attr( $value ) . '" min="1" max="60">';
 	}
 	public function popup_site_wide_render() {
 		$checked = ! empty( $this->option( 'popup_site_wide', false ) );
 		echo '<label><input type="checkbox" name="ai_chat_bedrock_settings[popup_site_wide]" value="1" ' . checked( $checked, true, false ) . '> ' . esc_html__( 'Show a floating chat button on every page', 'ai-chat-for-amazon-bedrock' ) . '</label>';
 		$profiles = AI_Chat_Bedrock_Profiles::choices();
-		echo ' <label style="margin-left:10px">' . esc_html__( 'Profile', 'ai-chat-for-amazon-bedrock' ) . ' <select name="ai_chat_bedrock_settings[popup_profile]">';
+		echo ' <label style="margin-left:10px">' . esc_html__( 'Profile', 'ai-chat-for-amazon-bedrock' ) . ' <select id="aicfab_field_popup_profile" name="ai_chat_bedrock_settings[popup_profile]">';
 		$current = (string) $this->option( 'popup_profile', '' );
 		foreach ( $profiles as $key => $label ) {
 			echo '<option value="' . esc_attr( $key ) . '" ' . selected( $current, $key, false ) . '>' . esc_html( $label ) . '</option>';
@@ -945,6 +945,30 @@ class AI_Chat_Bedrock_Admin {
 	private function is_plugin_screen( $hook_suffix ) {
 		return false !== strpos( (string) $hook_suffix, $this->plugin_name );
 	}
+	const CHECKBOX_FIELDS = array(
+		'abilities_tools',
+		'allow_public_chat',
+		'aws_use_role_credentials',
+		'debug_mode',
+		'editor_assistant',
+		'enable_site_context',
+		'enable_streaming',
+		'log_conversations',
+		'media_assistant',
+		'popup_site_wide',
+		'site_abilities'
+	);
+
+	/**
+	 * DOM id used to tie a settings row title to its control.
+	 *
+	 * @param string $key Setting key.
+	 * @return string
+	 */
+	public static function control_id( $key ) {
+		return 'aicfab_field_' . sanitize_key( (string) $key );
+	}
+
 	private function field( $id, $title, $callback, $section ) {
 		$pages = array(
 			'aicfab_aws'        => 'aicfab_tab_aws',
@@ -954,7 +978,13 @@ class AI_Chat_Bedrock_Admin {
 			'aicfab_chat'       => 'aicfab_tab_chat',
 		);
 		$page = isset( $pages[ $section ] ) ? $pages[ $section ] : 'aicfab_tab_chat';
-		add_settings_field( $id, $title, array( $this, $callback ), $page, $section );
+
+		/*
+		 * Associate the row title with the control so screen readers announce a name.
+		 * Checkbox fields already carry their own inline label and would be read twice.
+		 */
+		$args = in_array( $id, self::CHECKBOX_FIELDS, true ) ? array() : array( 'label_for' => self::control_id( $id ) );
+		add_settings_field( $id, $title, array( $this, $callback ), $page, $section, $args );
 		self::$tab_fields[ $page ][] = $id;
 	}
 
@@ -987,7 +1017,7 @@ class AI_Chat_Bedrock_Admin {
 		return isset( $options[ $key ] ) ? $options[ $key ] : $default;
 	}
 	private function text_input( $key, $default, $maxlength ) {
-		echo '<input type="text" class="regular-text" name="ai_chat_bedrock_settings[' . esc_attr( $key ) . ']" value="' . esc_attr( $this->option( $key, $default ) ) . '" maxlength="' . absint( $maxlength ) . '">';
+		echo '<input type="text" class="regular-text" id="' . esc_attr( self::control_id( $key ) ) . '" name="ai_chat_bedrock_settings[' . esc_attr( $key ) . ']" value="' . esc_attr( $this->option( $key, $default ) ) . '" maxlength="' . absint( $maxlength ) . '">';
 	}
 	private function credential_input( $key, $password ) {
 		$constants = array(
@@ -996,11 +1026,11 @@ class AI_Chat_Bedrock_Admin {
 			'aws_session_token' => 'AI_CHAT_BEDROCK_AWS_SESSION_TOKEN',
 		);
 		$configured = ( isset( $constants[ $key ] ) && defined( $constants[ $key ] ) ) || '' !== $this->option( $key, '' );
-		echo '<input type="' . ( $password ? 'password' : 'text' ) . '" class="regular-text" name="ai_chat_bedrock_settings[' . esc_attr( $key ) . ']" value="" autocomplete="new-password" placeholder="' . esc_attr( $configured ? __( 'Configured — enter a value to replace', 'ai-chat-for-amazon-bedrock' ) : '' ) . '">';
+		echo '<input type="' . ( $password ? 'password' : 'text' ) . '" class="regular-text" id="' . esc_attr( self::control_id( $key ) ) . '" name="ai_chat_bedrock_settings[' . esc_attr( $key ) . ']" value="" autocomplete="new-password" placeholder="' . esc_attr( $configured ? __( 'Configured — enter a value to replace', 'ai-chat-for-amazon-bedrock' ) : '' ) . '">';
 	}
 	private function select( $key, $values, $default ) {
 		$current = $this->option( $key, $default );
-		echo '<select name="ai_chat_bedrock_settings[' . esc_attr( $key ) . ']">';
+		echo '<select id="' . esc_attr( self::control_id( $key ) ) . '" name="ai_chat_bedrock_settings[' . esc_attr( $key ) . ']">';
 		foreach ( $values as $value => $label ) {
 			echo '<option value="' . esc_attr( $value ) . '" ' . selected( $current, $value, false ) . '>' . esc_html( $label ) . '</option>';
 		}
