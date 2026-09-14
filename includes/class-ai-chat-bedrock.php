@@ -37,6 +37,7 @@ class AI_Chat_Bedrock {
 		require_once $base . 'includes/class-ai-chat-bedrock-diagnostics.php';
 		require_once $base . 'includes/class-ai-chat-bedrock-chat-request.php';
 		require_once $base . 'includes/class-ai-chat-bedrock-profiles.php';
+		require_once $base . 'includes/class-ai-chat-bedrock-embeddings.php';
 		require_once $base . 'includes/class-ai-chat-bedrock-retrieval.php';
 		require_once $base . 'includes/class-ai-chat-bedrock-abilities.php';
 		require_once $base . 'includes/class-ai-chat-bedrock-site-abilities.php';
@@ -87,6 +88,10 @@ class AI_Chat_Bedrock {
 		$this->loader->add_filter( 'handle_bulk_actions-upload', $admin, 'handle_media_bulk_action', 10, 3 );
 		$this->loader->add_action( 'admin_notices', $admin, 'render_media_notice' );
 		$this->loader->add_action( 'admin_post_ai_chat_bedrock_export_conversations', $admin, 'handle_export_conversations' );
+		$this->loader->add_action( 'wp_ajax_ai_chat_bedrock_index_embeddings', $admin, 'ajax_index_embeddings' );
+		$this->loader->add_action( 'admin_post_ai_chat_bedrock_clear_embeddings', $admin, 'handle_clear_embeddings' );
+		$this->loader->add_action( 'save_post', 'AI_Chat_Bedrock_Embeddings', 'invalidate' );
+		$this->loader->add_action( 'deleted_post', 'AI_Chat_Bedrock_Embeddings', 'invalidate' );
 
 		$diagnostics = new AI_Chat_Bedrock_Diagnostics();
 		$this->loader->add_filter( 'site_status_tests', $diagnostics, 'register_site_health_tests' );

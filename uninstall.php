@@ -29,3 +29,8 @@ $model_pattern = $wpdb->esc_like( '_transient_aicfab_models_' ) . '%';
 $wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s", $model_pattern ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
 $model_timeout_pattern = $wpdb->esc_like( '_transient_timeout_aicfab_models_' ) . '%';
 $wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s", $model_timeout_pattern ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
+
+// Vectors live in post meta, so they are removed by key rather than by option name.
+foreach ( array( '_aicfab_embedding', '_aicfab_embedding_model', '_aicfab_embedding_hash' ) as $aicfab_meta_key ) {
+	delete_post_meta_by_key( $aicfab_meta_key );
+}

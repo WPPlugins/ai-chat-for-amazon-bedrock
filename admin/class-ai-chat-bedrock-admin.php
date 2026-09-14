@@ -52,6 +52,12 @@ class AI_Chat_Bedrock_Admin {
 				'i18n'      => array(
 					'settings_saved'       => __( 'Setting saved.', 'ai-chat-for-amazon-bedrock' ),
 					'generating'           => __( 'Writing the draft…', 'ai-chat-for-amazon-bedrock' ),
+					'indexing'             => __( 'Indexing…', 'ai-chat-for-amazon-bedrock' ),
+					'index_button'         => __( 'Index content now', 'ai-chat-for-amazon-bedrock' ),
+					/* translators: 1: items indexed so far, 2: items still pending. */
+					'index_progress'       => __( '%1$d indexed, %2$d remaining…', 'ai-chat-for-amazon-bedrock' ),
+					/* translators: 1: items indexed, 2: items skipped, 3: items that failed. */
+					'index_done'           => __( 'Finished: %1$d indexed, %2$d already current, %3$d failed.', 'ai-chat-for-amazon-bedrock' ),
 					/* translators: %s: title the model chose for the draft. */
 					'generating_titled'    => __( 'Writing “%s”…', 'ai-chat-for-amazon-bedrock' ),
 					'generate_button'      => __( 'Generate draft', 'ai-chat-for-amazon-bedrock' ),
@@ -144,6 +150,36 @@ class AI_Chat_Bedrock_Admin {
 		);
 		$actions['aicfab_alt_text'] = '<a href="' . esc_url( $url ) . '">' . esc_html__( 'Generate alt text', 'ai-chat-for-amazon-bedrock' ) . '</a>';
 		return $actions;
+	}
+
+	/**
+	 * Index one batch of posts for semantic search.
+	 */
+	public function ajax_index_embeddings() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_send_json_error( array( 'message' => __( 'Permission denied.', 'ai-chat-for-amazon-bedrock' ) ), 403 );
+		}
+		check_ajax_referer( 'ai_chat_bedrock_nonce', 'nonce' );
+
+		if ( ! AI_Chat_Bedrock_Embeddings::enabled() ) {
+			wp_send_json_error( array( 'message' => __( 'Choose an embedding model first.', 'ai-chat-for-amazon-bedrock' ) ), 400 );
+		}
+
+		wp_send_json_success( AI_Chat_Bedrock_Embeddings::index_batch() );
+	}
+
+	/**
+	 * Delete every stored vector.
+	 */
+	public function handle_clear_embeddings() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'Permission denied.', 'ai-chat-for-amazon-bedrock' ), '', array( 'response' => 403 ) );
+		}
+		check_admin_referer( 'ai_chat_bedrock_clear_embeddings' );
+
+		$cleared = AI_Chat_Bedrock_Embeddings::clear();
+		wp_safe_redirect( add_query_arg( 'aicfab-cleared', (int) $cleared, admin_url( 'admin.php?page=' . $this->plugin_name . '-settings' ) ) );
+		exit;
 	}
 
 	/**
@@ -482,6 +518,7 @@ class AI_Chat_Bedrock_Admin {
 		add_settings_section( 'aicfab_knowledge', __( 'Answer grounding', 'ai-chat-for-amazon-bedrock' ), array( $this, 'knowledge_section_callback' ), 'aicfab_tab_knowledge' );
 		$this->field( 'enable_site_context', __( 'Use site content', 'ai-chat-for-amazon-bedrock' ), 'enable_site_context_render', 'aicfab_knowledge' );
 		$this->field( 'context_results', __( 'Passages per answer', 'ai-chat-for-amazon-bedrock' ), 'context_results_render', 'aicfab_knowledge' );
+		$this->field( 'embedding_model_id', __( 'Semantic search', 'ai-chat-for-amazon-bedrock' ), 'embedding_model_render', 'aicfab_knowledge' );
 		$this->field( 'knowledge_base_id', __( 'Bedrock knowledge base ID', 'ai-chat-for-amazon-bedrock' ), 'knowledge_base_id_render', 'aicfab_knowledge' );
 		$this->field( 'abilities_tools', __( 'WordPress abilities as tools', 'ai-chat-for-amazon-bedrock' ), 'abilities_tools_render', 'aicfab_knowledge' );
 		$this->field( 'site_abilities', __( 'Site content abilities', 'ai-chat-for-amazon-bedrock' ), 'site_abilities_render', 'aicfab_knowledge' );
@@ -644,6 +681,28 @@ class AI_Chat_Bedrock_Admin {
 		echo '<p class="description">' . esc_html__( 'One question per line, up to four. They appear as buttons above the input so visitors know what to ask, and disappear once the conversation starts.', 'ai-chat-for-amazon-bedrock' ) . '</p>';
 	}
 
+	public function embedding_model_render() {
+		$choices = array( '' => __( 'Off, use keyword search only', 'ai-chat-for-amazon-bedrock' ) ) + AI_Chat_Bedrock_Embeddings::models();
+		$this->select( 'embedding_model_id', $choices, '' );
+		echo '<p class="description">' . esc_html__( 'Finds content by meaning instead of shared words. It adds one embedding request per question, plus one per post while indexing. Keyword search still runs when nothing relevant is found.', 'ai-chat-for-amazon-bedrock' ) . '</p>';
+
+		if ( ! AI_Chat_Bedrock_Embeddings::enabled() ) {
+			return;
+		}
+
+		$status = AI_Chat_Bedrock_Embeddings::status();
+		echo '<p class="aicfab-index-status" role="status">';
+		printf(
+			/* translators: 1: indexed item count, 2: total published item count. */
+			esc_html__( 'Indexed %1$d of %2$d published items.', 'ai-chat-for-amazon-bedrock' ),
+			(int) $status['indexed'],
+			(int) $status['total']
+		);
+		echo '</p>';
+		echo '<p><button type="button" class="button" id="aicfab-index-embeddings">' . esc_html__( 'Index content now', 'ai-chat-for-amazon-bedrock' ) . '</button> <span id="aicfab-index-progress"></span></p>';
+		echo '<p class="description">' . esc_html__( 'Indexing runs in small batches. Editing a post marks it for re-indexing on the next run.', 'ai-chat-for-amazon-bedrock' ) . '</p>';
+	}
+
 	public function media_assistant_render() {
 		$checked = ! empty( $this->option( 'media_assistant', false ) );
 		echo '<label><input type="checkbox" name="ai_chat_bedrock_settings[media_assistant]" value="1" ' . checked( $checked, true, false ) . '> ' . esc_html__( 'Generate image alt text and post excerpts', 'ai-chat-for-amazon-bedrock' ) . '</label>';
@@ -779,6 +838,14 @@ class AI_Chat_Bedrock_Admin {
 		$output['editor_assistant']   = ! empty( $input['editor_assistant'] );
 		$output['log_conversations']  = ! empty( $input['log_conversations'] );
 		$output['media_assistant']    = ! empty( $input['media_assistant'] );
+
+		$embedding = isset( $input['embedding_model_id'] ) ? sanitize_text_field( $input['embedding_model_id'] ) : '';
+		$known     = AI_Chat_Bedrock_Embeddings::models();
+		if ( '' !== $embedding && ! isset( $known[ $embedding ] ) ) {
+			add_settings_error( 'ai_chat_bedrock_settings', 'embedding_model_id', __( 'That embedding model is not supported; semantic search was left off.', 'ai-chat-for-amazon-bedrock' ) );
+			$embedding = '';
+		}
+		$output['embedding_model_id'] = $embedding;
 		$retention_days               = isset( $input['log_retention_days'] ) ? absint( $input['log_retention_days'] ) : AI_Chat_Bedrock_Conversations::DEFAULT_DAYS;
 		$output['log_retention_days'] = max( 1, min( AI_Chat_Bedrock_Conversations::MAX_DAYS, $retention_days ) );
 		update_option( AI_Chat_Bedrock_Conversations::OPTION_ENABLED, $output['log_conversations'], false );

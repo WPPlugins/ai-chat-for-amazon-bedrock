@@ -78,7 +78,13 @@ class AI_Chat_Bedrock_Chat_Request {
 			return new WP_Error( 'aicfab_message_too_long', __( 'Message exceeds the 4,000 character limit.', 'ai-chat-for-amazon-bedrock' ), array( 'status' => 413 ) );
 		}
 
-		$history_json = (string) $history_json;
+		// A JSON API caller may send history as an array; accept it instead of casting it to "Array".
+		if ( is_array( $history_json ) ) {
+			$encoded      = wp_json_encode( $history_json );
+			$history_json = is_string( $encoded ) ? $encoded : '[]';
+		}
+
+		$history_json = is_scalar( $history_json ) ? (string) $history_json : '';
 		if ( '' === $history_json ) {
 			$history_json = '[]';
 		}

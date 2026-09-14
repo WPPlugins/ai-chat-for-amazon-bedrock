@@ -101,6 +101,49 @@ class AI_Chat_Bedrock_AWS {
 	}
 
 	/**
+	 * Create an embedding vector for one piece of text.
+	 *
+	 * Titan and Cohere use different request and response shapes, so both are
+	 * handled here rather than in the caller.
+	 *
+	 * @param string $text     Text to embed.
+	 * @param string $model_id Embedding model identifier.
+	 * @return array|WP_Error List of floats, or an error.
+	 */
+	public function embed( $text, $model_id ) {
+		$text = trim( (string) $text );
+		if ( '' === $text ) {
+			return new WP_Error( 'aicfab_empty_text', __( 'There is nothing to embed.', 'ai-chat-for-amazon-bedrock' ) );
+		}
+		if ( ! $this->has_credentials() ) {
+			$message = '' !== $this->credential_error ? $this->credential_error : __( 'Amazon Bedrock credentials are not configured.', 'ai-chat-for-amazon-bedrock' );
+			return new WP_Error( 'aicfab_no_credentials', $message );
+		}
+
+		$model_id = sanitize_text_field( (string) $model_id );
+		if ( ! preg_match( '/^[A-Za-z0-9._:\/-]{1,200}$/', $model_id ) ) {
+			return new WP_Error( 'aicfab_invalid_model', __( 'The configured embedding model ID is invalid.', 'ai-chat-for-amazon-bedrock' ) );
+		}
+
+		$text    = AI_Chat_Bedrock_Security::string_substr( $text, 0, 8000 );
+		$payload = false !== strpos( $model_id, 'cohere' )
+			? array( 'texts' => array( $text ), 'input_type' => 'search_document' )
+			: array( 'inputText' => $text );
+
+		$response = $this->invoke_model( $payload, $model_id );
+		if ( empty( $response['success'] ) ) {
+			$code = isset( $response['data']['code'] ) ? (string) $response['data']['code'] : 'aicfab_error';
+			return new WP_Error( $code, isset( $response['data']['message'] ) ? (string) $response['data']['message'] : __( 'The embedding request failed.', 'ai-chat-for-amazon-bedrock' ) );
+		}
+
+		$vector = isset( $response['embedding'] ) && is_array( $response['embedding'] ) ? $response['embedding'] : array();
+		if ( empty( $vector ) ) {
+			return new WP_Error( 'aicfab_no_embedding', __( 'Amazon Bedrock returned no embedding.', 'ai-chat-for-amazon-bedrock' ) );
+		}
+		return $vector;
+	}
+
+	/**
 	 * Whether a failed response is worth retrying on the fallback model.
 	 *
 	 * Only infrastructure and access problems qualify. A rejected payload, a missing
@@ -1028,6 +1071,16 @@ class AI_Chat_Bedrock_AWS {
 	}
 
 	private function parse_model_response( $data, $model_id ) {
+		// Embedding models answer with a vector rather than text.
+		$vector = self::extract_embedding( $data );
+		if ( ! empty( $vector ) ) {
+			$result = array( 'success' => true, 'data' => array( 'message' => '' ), 'embedding' => $vector );
+			if ( isset( $data['inputTextTokenCount'] ) ) {
+				$result['usage'] = array( 'input_tokens' => (int) $data['inputTextTokenCount'], 'output_tokens' => 0 );
+			}
+			return $result;
+		}
+
 		$content    = '';
 		$tool_calls = array();
 		if ( false !== strpos( $model_id, 'anthropic.claude' ) && isset( $data['content'] ) && is_array( $data['content'] ) ) {
@@ -1066,6 +1119,36 @@ class AI_Chat_Bedrock_AWS {
 			$result['usage'] = $usage;
 		}
 		return $result;
+	}
+
+	/**
+	 * Pull an embedding vector out of a model response.
+	 *
+	 * @param array $data Decoded model response.
+	 * @return array List of floats, empty when the response is not an embedding.
+	 */
+	private static function extract_embedding( $data ) {
+		if ( ! is_array( $data ) ) {
+			return array();
+		}
+
+		$candidate = array();
+		if ( isset( $data['embedding'] ) && is_array( $data['embedding'] ) ) {
+			$candidate = $data['embedding'];
+		} elseif ( isset( $data['embeddings'] ) && is_array( $data['embeddings'] ) ) {
+			$first = reset( $data['embeddings'] );
+			// Cohere nests one vector per input text.
+			$candidate = is_array( $first ) ? $first : $data['embeddings'];
+		}
+
+		$vector = array();
+		foreach ( $candidate as $value ) {
+			if ( ! is_numeric( $value ) ) {
+				return array();
+			}
+			$vector[] = (float) $value;
+		}
+		return $vector;
 	}
 
 	/**

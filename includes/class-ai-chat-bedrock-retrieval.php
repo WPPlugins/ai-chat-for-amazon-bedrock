@@ -79,6 +79,18 @@ class AI_Chat_Bedrock_Retrieval {
 			$post_types = array( 'post', 'page' );
 		}
 
+		/*
+		 * Meaning first, words second. Semantic search finds passages that answer the
+		 * question without sharing its wording; keyword search still runs when the
+		 * index is empty, the model is unavailable, or nothing clears the threshold.
+		 */
+		if ( class_exists( 'AI_Chat_Bedrock_Embeddings' ) && AI_Chat_Bedrock_Embeddings::enabled( $options ) ) {
+			$semantic = AI_Chat_Bedrock_Embeddings::search( $query, $limit, $options );
+			if ( ! empty( $semantic ) ) {
+				return $semantic;
+			}
+		}
+
 		foreach ( self::search_terms( $query ) as $terms ) {
 			$passages = self::run_search( $terms, $post_types, $limit );
 			if ( ! empty( $passages ) ) {

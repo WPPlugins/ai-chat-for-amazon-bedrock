@@ -3,7 +3,7 @@ Contributors: glay, glayguo
 Tags: amazon bedrock, claude, chatbot, mcp, mcp-server
 Requires at least: 6.4
 Tested up to: 7.1
-Stable tag: 1.12.0
+Stable tag: 1.13.0
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -68,6 +68,10 @@ Tool use is governed by a policy layer:
 * Every call is recorded in an audit log with the tool, round, outcome, duration and parameter key names. Parameter values, tool output and chat content are never stored.
 
 While the agent works, the chat names the tools it is running. The finished answer carries a collapsible list of every call, its round and whether it succeeded, showing metadata only. If the round limit is reached, the answer says so instead of quietly stopping.
+
+= Semantic search =
+
+Keyword search only finds passages that share words with the question, so "when will my parcel arrive" misses a page titled "Getting parcels to you". Choose an embedding model and the plugin indexes your published content, then matches questions by meaning. Vectors are stored in post meta, so no custom table is created and uninstalling removes them. Indexing runs in small batches from the settings screen, editing a post marks it for re-indexing, and keyword search still runs whenever nothing relevant is found. Questions about subjects your site does not cover return no context at all rather than an unrelated passage.
 
 = Fallback model =
 
@@ -247,6 +251,14 @@ No. Amazon Bedrock and AWS are trademarks of Amazon.com, Inc. or its affiliates.
 
 == Changelog ==
 
+= 1.13.0 =
+* Added semantic search: published content can be indexed with an Amazon Titan or Cohere embedding model, and questions are then matched by meaning rather than by shared words. Verified against a question keyword search could not answer at all.
+* Vectors are stored in post meta, indexing runs in batches from the settings screen, and editing a post marks it for re-indexing.
+* Relevance filtering uses a measured floor plus a relative cut instead of one fixed threshold, so an off-topic question returns no context rather than an unrelated passage.
+* Embedding requests appear in the per-model usage panel like any other Bedrock call.
+* Only published, publicly readable content is indexed or returned; drafts and password protected posts are never embedded.
+* The chat request builder now accepts conversation history as an array as well as a JSON string.
+
 = 1.12.0 =
 * Added a seven-day usage panel to the dashboard with a per-day trend and a per-model breakdown of requests and tokens.
 * Usage is now attributed to the model that actually answered, so a fallback or a profile on another model shows up separately. Failed requests are still not counted.
@@ -383,6 +395,9 @@ No. Amazon Bedrock and AWS are trademarks of Amazon.com, Inc. or its affiliates.
 * Initial release.
 
 == Upgrade Notice ==
+
+= 1.13.0 =
+Adds optional semantic search over your published content. It stays off until you pick an embedding model and index, and keyword search continues to work as before.
 
 = 1.12.0 =
 Adds a seven-day usage breakdown per model on the dashboard, and lets the fallback model cover an unrecognized model ID. Counters only; no chat content is stored.

@@ -305,3 +305,84 @@
         } );
     } );
 } )( jQuery );
+
+/**
+ * Batch indexing for semantic search.
+ *
+ * Embedding every post in one request would time out on a large site, so the
+ * browser drives the loop and each request handles a small batch.
+ */
+( function ( $ ) {
+    'use strict';
+
+    $( function () {
+        var settings = window.ai_chat_bedrock_admin || {};
+        var labels = settings.i18n || {};
+        var $button = $( '#aicfab-index-embeddings' );
+        var $progress = $( '#aicfab-index-progress' );
+
+        if ( ! $button.length ) {
+            return;
+        }
+
+        var totals = { indexed: 0, skipped: 0, failed: 0 };
+
+        function report( remaining ) {
+            if ( labels.index_progress ) {
+                $progress.text(
+                    labels.index_progress
+                        .replace( '%1$d', totals.indexed )
+                        .replace( '%2$d', Math.max( 0, Number( remaining || 0 ) ) )
+                );
+            }
+        }
+
+        function finish() {
+            $button.prop( 'disabled', false ).text( labels.index_button || '' );
+            if ( labels.index_done ) {
+                $progress.text(
+                    labels.index_done
+                        .replace( '%1$d', totals.indexed )
+                        .replace( '%2$d', totals.skipped )
+                        .replace( '%3$d', totals.failed )
+                );
+            }
+        }
+
+        function runBatch() {
+            $.post( settings.ajax_url, {
+                action: 'ai_chat_bedrock_index_embeddings',
+                nonce: settings.nonce
+            } ).done( function ( response ) {
+                if ( ! response || ! response.success || ! response.data ) {
+                    $progress.text( ( response && response.data && response.data.message ) || labels.ajax_error || '' );
+                    finish();
+                    return;
+                }
+
+                var data = response.data;
+                totals.indexed += Number( data.indexed || 0 );
+                totals.skipped += Number( data.skipped || 0 );
+                totals.failed += Number( data.failed || 0 );
+                report( data.remaining );
+
+                var progressed = Number( data.indexed || 0 ) + Number( data.skipped || 0 ) > 0;
+                if ( Number( data.remaining || 0 ) > 0 && progressed ) {
+                    runBatch();
+                    return;
+                }
+                finish();
+            } ).fail( function () {
+                $progress.text( labels.ajax_error || '' );
+                finish();
+            } );
+        }
+
+        $button.on( 'click', function () {
+            totals = { indexed: 0, skipped: 0, failed: 0 };
+            $button.prop( 'disabled', true ).text( labels.indexing || '' );
+            $progress.text( labels.indexing || '' );
+            runBatch();
+        } );
+    } );
+} )( jQuery );
