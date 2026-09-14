@@ -3,7 +3,7 @@ Contributors: glay, glayguo
 Tags: amazon bedrock, claude, chatbot, mcp, mcp-server
 Requires at least: 6.4
 Tested up to: 7.1
-Stable tag: 1.10.0
+Stable tag: 1.11.0
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -97,7 +97,7 @@ Profile keys arriving from a page, block or chat request are validated against t
 
 All content tools are optional, require the capability to edit the item, and are rate limited.
 
-* **Content generator**: turn a topic into a draft post with a chosen tone, length and language, plus source notes the draft should rely on. Output is always a draft, existing posts are never modified, and the model is told not to invent statistics, quotes, prices, dates or named sources.
+* **Content generator**: turn a topic into a draft post with a chosen tone, length and language, plus source notes the draft should rely on. The draft streams into the screen as it is written and the post is only created once the model finishes, so an interrupted generation leaves nothing behind. Output is always a draft, existing posts are never modified, and the model is told not to invent statistics, quotes, prices, dates or named sources.
 * **Editor assistant**: a block editor sidebar with six writing actions, namely improve, shorten, expand, summarize, suggest titles and translate. Suggestions are never saved automatically.
 * **Image alt text**: describe an image with a Bedrock vision model and store the result in the standard WordPress alt text field, one image at a time or as a media library bulk action. Existing alt text is never replaced unless you ask, and only JPEG, PNG, GIF and WebP files are accepted.
 * **Excerpts**: summarize the current post into the excerpt field for review before saving.
@@ -245,6 +245,13 @@ No. Amazon Bedrock and AWS are trademarks of Amazon.com, Inc. or its affiliates.
 
 == Changelog ==
 
+= 1.11.0 =
+* The content generator now streams the draft as it is written instead of leaving the screen blank until the model finishes. In testing the first text appeared after about 1.5 seconds of a 4.5 second generation.
+* The draft post is only created after the model completes, so an interrupted or failed generation leaves no orphan post.
+* The generator form still works without JavaScript, falling back to the previous synchronous submission.
+* Moved Server-Sent Events framing into one shared class used by both the chat stream and the generator, so the two cannot drift apart.
+* Split the generator into request preparation and draft creation, which is what let the streaming route reuse the same permission checks, limits and prompt.
+
 = 1.10.0 =
 * Added an optional fallback model. When the main model is denied, throttled or unreachable, the request is retried once on the fallback and the reply says which model answered.
 * Streams are only retried before any text has been sent, so a fallback can never duplicate output.
@@ -367,6 +374,9 @@ No. Amazon Bedrock and AWS are trademarks of Amazon.com, Inc. or its affiliates.
 * Initial release.
 
 == Upgrade Notice ==
+
+= 1.11.0 =
+The content generator now streams while it writes and only creates the draft once it finishes. Nothing to reconfigure.
 
 = 1.10.0 =
 Adds an optional fallback model for denied or throttled requests, and wires the conversation log into WordPress privacy requests. No fallback is configured until you choose one.

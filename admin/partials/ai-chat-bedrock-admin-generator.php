@@ -89,5 +89,12 @@ $lengths = AI_Chat_Bedrock_Content_Generator::lengths();
 			</table>
 			<?php submit_button( __( 'Generate draft', 'ai-chat-for-amazon-bedrock' ) ); ?>
 		</form>
+
+		<div id="aicfab-generator-stream" class="aicfab-generator-stream" hidden>
+			<h2><?php esc_html_e( 'Generated draft', 'ai-chat-for-amazon-bedrock' ); ?></h2>
+			<p class="aicfab-generator-status" role="status" aria-live="polite"></p>
+			<pre class="aicfab-generator-output" aria-live="off"></pre>
+			<p class="aicfab-generator-result"></p>
+		</div>
 	</div>
 </div>

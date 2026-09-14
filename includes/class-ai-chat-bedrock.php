@@ -46,8 +46,10 @@ class AI_Chat_Bedrock {
 		require_once $base . 'includes/class-ai-chat-bedrock-conversations.php';
 		require_once $base . 'includes/class-ai-chat-bedrock-editor-assistant.php';
 		require_once $base . 'includes/class-ai-chat-bedrock-content-generator.php';
+		require_once $base . 'includes/class-ai-chat-bedrock-generator-stream.php';
 		require_once $base . 'includes/class-ai-chat-bedrock-media-assistant.php';
 		require_once $base . 'includes/class-ai-chat-bedrock-feedback.php';
+		require_once $base . 'includes/class-ai-chat-bedrock-sse.php';
 		require_once $base . 'includes/class-ai-chat-bedrock-stream.php';
 		require_once $base . 'admin/class-ai-chat-bedrock-admin.php';
 		require_once $base . 'public/class-ai-chat-bedrock-public.php';
@@ -111,6 +113,9 @@ class AI_Chat_Bedrock {
 
 		$feedback = new AI_Chat_Bedrock_Feedback();
 		$this->loader->add_action( 'rest_api_init', $feedback, 'register_routes' );
+
+		$generator_stream = new AI_Chat_Bedrock_Generator_Stream();
+		$this->loader->add_action( 'rest_api_init', $generator_stream, 'register_routes' );
 
 		$this->loader->add_filter( 'wp_privacy_personal_data_exporters', 'AI_Chat_Bedrock_Conversations', 'register_exporter' );
 		$this->loader->add_filter( 'wp_privacy_personal_data_erasers', 'AI_Chat_Bedrock_Conversations', 'register_eraser' );

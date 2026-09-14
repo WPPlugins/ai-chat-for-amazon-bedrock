@@ -306,3 +306,31 @@
     color: #50575e;
     margin: 0 0 8px;
 }
+
+/* Streaming content generator */
+.aicfab-generator-stream {
+    margin-top: 20px;
+}
+
+.aicfab-generator-status {
+    color: #50575e;
+    font-weight: 600;
+}
+
+.aicfab-generator-output {
+    background: #fff;
+    border: 1px solid #dcdcde;
+    border-radius: 4px;
+    max-height: 340px;
+    overflow-y: auto;
+    padding: 14px 16px;
+    white-space: pre-wrap;
+    word-break: break-word;
+    font-size: 13px;
+    line-height: 1.7;
+    margin: 8px 0 12px;
+}
+
+.aicfab-generator-output:empty {
+    display: none;
+}

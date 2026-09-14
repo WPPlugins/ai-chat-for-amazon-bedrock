@@ -47,8 +47,20 @@ class AI_Chat_Bedrock_Admin {
 				'ajax_url'  => admin_url( 'admin-ajax.php' ),
 				'nonce'     => wp_create_nonce( 'ai_chat_bedrock_nonce' ),
 				'mcp_nonce' => wp_create_nonce( 'ai_chat_bedrock_mcp_nonce' ),
+				'rest_nonce'    => wp_create_nonce( 'wp_rest' ),
+				'generate_url'  => rest_url( AI_Chat_Bedrock_WP_MCP_Server::NAMESPACE_V1 . AI_Chat_Bedrock_Generator_Stream::REST_ROUTE ),
 				'i18n'      => array(
 					'settings_saved'       => __( 'Setting saved.', 'ai-chat-for-amazon-bedrock' ),
+					'generating'           => __( 'Writing the draft…', 'ai-chat-for-amazon-bedrock' ),
+					/* translators: %s: title the model chose for the draft. */
+					'generating_titled'    => __( 'Writing “%s”…', 'ai-chat-for-amazon-bedrock' ),
+					'generate_button'      => __( 'Generate draft', 'ai-chat-for-amazon-bedrock' ),
+					'generate_topic'       => __( 'Enter a topic first.', 'ai-chat-for-amazon-bedrock' ),
+					/* translators: 1: draft title, 2: word count. */
+					'generate_done'        => __( 'Draft "%1$s" created with about %2$d words.', 'ai-chat-for-amazon-bedrock' ),
+					'generate_edit'        => __( 'Open the draft', 'ai-chat-for-amazon-bedrock' ),
+					/* translators: %s: model identifier that answered instead of the main model. */
+					'generate_fallback'    => __( 'The main model was unavailable, so %s wrote this draft.', 'ai-chat-for-amazon-bedrock' ),
 					'ajax_error'           => __( 'The request could not be completed.', 'ai-chat-for-amazon-bedrock' ),
 					'testing'              => __( 'Testing…', 'ai-chat-for-amazon-bedrock' ),
 					'status_pass'          => __( 'Pass', 'ai-chat-for-amazon-bedrock' ),

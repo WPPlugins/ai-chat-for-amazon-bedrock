@@ -125,3 +125,183 @@
 
     window.AIChatBedrockAdmin = AIChatBedrockAdmin;
 })(jQuery);
+
+/**
+ * Streaming content generation.
+ *
+ * The form still posts normally when this script does not run, so the generator
+ * keeps working without JavaScript. When it does run, the draft is streamed into
+ * the page and the post is only created once the model has finished.
+ */
+( function ( $ ) {
+    'use strict';
+
+    $( function () {
+        var settings = window.ai_chat_bedrock_admin || {};
+        var labels = settings.i18n || {};
+        var $panel = $( '#aicfab-generator-stream' );
+
+        if ( ! $panel.length || ! settings.generate_url || ! window.fetch || ! window.TextDecoder ) {
+            return;
+        }
+
+        var $form = $panel.closest( '.wrap' ).find( 'form' ).filter( function () {
+            return $( this ).find( '#aicfab_topic' ).length > 0;
+        } ).first();
+
+        if ( ! $form.length ) {
+            return;
+        }
+
+        var $status = $panel.find( '.aicfab-generator-status' );
+        var $output = $panel.find( '.aicfab-generator-output' );
+        var $result = $panel.find( '.aicfab-generator-result' );
+        var $submit = $form.find( 'input[type="submit"], button[type="submit"]' );
+
+        var buffer = '';
+
+        /**
+         * The prompt asks the model to start with a "TITLE:" line, which the draft
+         * parser consumes. Showing that line to the author would just be noise, so
+         * it is stripped for display and surfaced in the status line instead.
+         */
+        function render() {
+            var text = buffer;
+            var match = /^TITLE:\s*(.*)\r?\n?/.exec( text );
+
+            if ( match ) {
+                text = text.slice( match[ 0 ].length );
+                if ( match[ 1 ] && labels.generating_titled ) {
+                    $status.text( labels.generating_titled.replace( '%s', match[ 1 ].trim() ) );
+                }
+            }
+
+            $output.text( text.replace( /^\s+/, '' ) );
+            $output.scrollTop( $output.prop( 'scrollHeight' ) );
+        }
+
+        function handleEvent( name, payload ) {
+            if ( 'delta' === name && payload && typeof payload.text === 'string' ) {
+                buffer += payload.text;
+                render();
+                return;
+            }
+
+            if ( 'error' === name ) {
+                $status.text( ( payload && payload.message ) || labels.ajax_error || '' );
+                return;
+            }
+
+            if ( 'done' === name && payload ) {
+                var summary = ( labels.generate_done || '' )
+                    .replace( '%1$s', String( payload.title || '' ) )
+                    .replace( '%2$d', Number( payload.words || 0 ) );
+                $status.text( summary );
+
+                $result.empty();
+                if ( payload.edit_url ) {
+                    $result.append(
+                        $( '<a>', { href: String( payload.edit_url ), 'class': 'button button-primary' } ).text( labels.generate_edit || '' )
+                    );
+                }
+                if ( payload.fallback_model && labels.generate_fallback ) {
+                    $result.append(
+                        $( '<p>', { 'class': 'description' } ).text(
+                            labels.generate_fallback.replace( '%s', String( payload.fallback_model ) )
+                        )
+                    );
+                }
+            }
+        }
+
+        function parse( buffer ) {
+            var index = buffer.indexOf( '\n\n' );
+            while ( index !== -1 ) {
+                var raw = buffer.slice( 0, index );
+                buffer = buffer.slice( index + 2 );
+
+                var name = '';
+                var data = '';
+                raw.split( '\n' ).forEach( function ( line ) {
+                    if ( 0 === line.indexOf( 'event: ' ) ) {
+                        name = line.slice( 7 ).trim();
+                    } else if ( 0 === line.indexOf( 'data: ' ) ) {
+                        data += line.slice( 6 );
+                    }
+                } );
+
+                if ( name && data ) {
+                    try {
+                        handleEvent( name, JSON.parse( data ) );
+                    } catch ( error ) {
+                        // Ignore a frame we cannot parse and keep reading.
+                    }
+                }
+
+                index = buffer.indexOf( '\n\n' );
+            }
+            return buffer;
+        }
+
+        $form.on( 'submit', function ( event ) {
+            var topic = String( $form.find( '#aicfab_topic' ).val() || '' ).trim();
+            if ( ! topic ) {
+                return;
+            }
+
+            event.preventDefault();
+
+            $panel.removeAttr( 'hidden' );
+            $status.text( labels.generating || '' );
+            buffer = '';
+            $output.empty();
+            $result.empty();
+            $submit.prop( 'disabled', true );
+
+            fetch( settings.generate_url, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-WP-Nonce': settings.rest_nonce || ''
+                },
+                body: JSON.stringify( {
+                    topic: topic,
+                    notes: String( $form.find( '#aicfab_notes' ).val() || '' ),
+                    tone: String( $form.find( '#aicfab_tone' ).val() || '' ),
+                    length: String( $form.find( '#aicfab_length' ).val() || '' ),
+                    language: String( $form.find( '#aicfab_language' ).val() || '' )
+                } )
+            } ).then( function ( response ) {
+                if ( ! response.ok || ! response.body ) {
+                    return response.json().then( function ( body ) {
+                        throw new Error( ( body && body.message ) || labels.ajax_error || '' );
+                    }, function () {
+                        throw new Error( labels.ajax_error || '' );
+                    } );
+                }
+
+                var reader = response.body.getReader();
+                var decoder = new TextDecoder();
+                var buffer = '';
+
+                function read() {
+                    return reader.read().then( function ( chunk ) {
+                        if ( chunk.done ) {
+                            return;
+                        }
+                        buffer += decoder.decode( chunk.value, { stream: true } );
+                        buffer = parse( buffer );
+                        return read();
+                    } );
+                }
+
+                return read();
+            } ).catch( function ( error ) {
+                $status.text( ( error && error.message ) || labels.ajax_error || '' );
+            } ).then( function () {
+                $submit.prop( 'disabled', false );
+            } );
+        } );
+    } );
+} )( jQuery );
