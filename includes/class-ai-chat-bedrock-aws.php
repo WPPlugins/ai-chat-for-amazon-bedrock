@@ -124,8 +124,66 @@ class AI_Chat_Bedrock_AWS {
 			return false;
 		}
 
+		/*
+		 * Bedrock answers 400 both for a payload it rejected and for a model
+		 * identifier it does not recognize. Only the second case is worth another
+		 * model, so a 400 is retried only when the error body names the model.
+		 */
+		if ( 400 === $status ) {
+			return ! empty( $response['data']['model_error'] );
+		}
+
 		// 403 covers a model the account cannot invoke, 429 throttling, 5xx service faults.
 		return 403 === $status || 429 === $status || $status >= 500;
+	}
+
+	/**
+	 * Whether a Bedrock error body blames the model rather than the request.
+	 *
+	 * Only the shape of the message is inspected; the body itself is never logged
+	 * or returned to the browser.
+	 *
+	 * @param string $body Raw response body.
+	 * @return bool
+	 */
+	public static function is_model_unavailable( $body ) {
+		$body = (string) $body;
+		if ( '' === $body ) {
+			return false;
+		}
+
+		$decoded = json_decode( $body, true );
+		$message = '';
+		if ( is_array( $decoded ) ) {
+			$message .= isset( $decoded['message'] ) ? (string) $decoded['message'] : '';
+			$message .= ' ' . ( isset( $decoded['Message'] ) ? (string) $decoded['Message'] : '' );
+			$message .= ' ' . ( isset( $decoded['__type'] ) ? (string) $decoded['__type'] : '' );
+		} else {
+			$message = $body;
+		}
+
+		$needles = apply_filters(
+			'ai_chat_bedrock_model_error_needles',
+			array(
+				'model identifier',
+				'model not found',
+				'resourcenotfound',
+				"isn't supported",
+				'is not supported',
+				'do not have access to the model',
+				"don't have access to the model",
+				'model is not available',
+				'invalid model',
+			)
+		);
+
+		$message = strtolower( $message );
+		foreach ( (array) $needles as $needle ) {
+			if ( '' !== $needle && false !== strpos( $message, strtolower( (string) $needle ) ) ) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**
@@ -281,6 +339,7 @@ class AI_Chat_Bedrock_AWS {
 
 		$state = array(
 			'buffer'     => '',
+			'raw'        => '',
 			'text'       => '',
 			'bytes'      => 0,
 			'tools'      => array(),
@@ -312,6 +371,9 @@ class AI_Chat_Bedrock_AWS {
 					$state['bytes'] += $length;
 					if ( $state['bytes'] > $limit ) {
 						return 0;
+					}
+					if ( strlen( $state['raw'] ) < 2048 ) {
+						$state['raw'] .= substr( $chunk, 0, 2048 - strlen( $state['raw'] ) );
 					}
 					$state['buffer'] .= $chunk;
 
@@ -358,11 +420,16 @@ class AI_Chat_Bedrock_AWS {
 
 		if ( $status >= 400 ) {
 			/* translators: %d: HTTP status code returned by Amazon Bedrock. */
-			return $this->error(
+			$failure = $this->error(
 				sprintf( __( 'Amazon Bedrock returned HTTP %d. Check the model access and IAM permissions.', 'ai-chat-for-amazon-bedrock' ), $status ),
 				'aicfab_http_error',
 				$status
 			);
+			// The streaming body is consumed by the write callback, so use whatever it captured.
+			if ( self::is_model_unavailable( $state['raw'] ) ) {
+				$failure['data']['model_error'] = true;
+			}
+			return $failure;
 		}
 		if ( false === $completed && 0 !== $errno && '' === $state['text'] ) {
 			return $this->error( __( 'The Bedrock response stream was interrupted.', 'ai-chat-for-amazon-bedrock' ), 'aicfab_stream_interrupted' );
@@ -392,7 +459,7 @@ class AI_Chat_Bedrock_AWS {
 		if ( ! empty( $state['usage'] ) ) {
 			$result['usage'] = $state['usage'];
 		}
-		$this->record_usage( $state['usage'] );
+		$this->record_usage( $state['usage'], $model_id );
 		return $result;
 	}
 
@@ -526,11 +593,15 @@ class AI_Chat_Bedrock_AWS {
 		$request_id = wp_remote_retrieve_header( $response, 'x-amzn-requestid' );
 		$this->log_debug( 'Response received', array( 'status' => $status, 'request_id' => sanitize_text_field( $request_id ) ) );
 		if ( $status < 200 || $status >= 300 ) {
-			return $this->error(
+			$failure = $this->error(
 				sprintf( __( 'Amazon Bedrock returned HTTP %d. Check the model access and IAM permissions.', 'ai-chat-for-amazon-bedrock' ), $status ),
 				'aicfab_http_error',
 				$status
 			);
+			if ( self::is_model_unavailable( wp_remote_retrieve_body( $response ) ) ) {
+				$failure['data']['model_error'] = true;
+			}
+			return $failure;
 		}
 		$data = json_decode( wp_remote_retrieve_body( $response ), true );
 		if ( ! is_array( $data ) ) {
@@ -543,7 +614,7 @@ class AI_Chat_Bedrock_AWS {
 			if ( ! empty( $usage ) ) {
 				$parsed['usage'] = $usage;
 			}
-			$this->record_usage( $usage );
+			$this->record_usage( $usage, $model_id );
 		}
 		return $parsed;
 	}
@@ -585,9 +656,9 @@ class AI_Chat_Bedrock_AWS {
 		return $usage;
 	}
 
-	private function record_usage( $usage ) {
+	private function record_usage( $usage, $model_id = '' ) {
 		if ( class_exists( 'AI_Chat_Bedrock_Usage' ) ) {
-			AI_Chat_Bedrock_Usage::record( is_array( $usage ) ? $usage : array() );
+			AI_Chat_Bedrock_Usage::record( is_array( $usage ) ? $usage : array(), (string) $model_id );
 		}
 	}
 

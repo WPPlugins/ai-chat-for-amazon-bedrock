@@ -18,6 +18,9 @@ $mcp_enabled = (bool) get_option( 'ai_chat_bedrock_enable_mcp', false );
 $today       = AI_Chat_Bedrock_Usage::today_totals();
 $week        = AI_Chat_Bedrock_Usage::totals( 7 );
 $daily_limit = AI_Chat_Bedrock_Usage::daily_limit( $options );
+$series      = AI_Chat_Bedrock_Usage::daily_series( 7 );
+$by_model    = AI_Chat_Bedrock_Usage::by_model( 7 );
+$peak        = max( 1, (int) max( wp_list_pluck( $series, 'requests' ) ) );
 
 $settings_url    = admin_url( 'admin.php?page=ai-chat-for-amazon-bedrock-settings' );
 $test_url        = admin_url( 'admin.php?page=ai-chat-for-amazon-bedrock-test' );
@@ -118,6 +121,61 @@ $steps = array(
 				?>
 			</p>
 		</div>
+	</div>
+
+	<div class="aicfab-panel aicfab-usage-panel">
+		<h2><?php esc_html_e( 'Usage over the last seven days', 'ai-chat-for-amazon-bedrock' ); ?></h2>
+
+		<?php if ( $week['requests'] < 1 ) : ?>
+			<p class="aicfab-card-detail"><?php esc_html_e( 'No Bedrock requests recorded yet.', 'ai-chat-for-amazon-bedrock' ); ?></p>
+		<?php else : ?>
+			<ul class="aicfab-usage-series">
+				<?php foreach ( $series as $row ) : ?>
+					<li>
+						<span class="aicfab-usage-day"><?php echo esc_html( wp_date( 'M j', strtotime( $row['day'] . ' 00:00:00 UTC' ) ) ); ?></span>
+						<span class="aicfab-usage-bar" aria-hidden="true"><span style="width: <?php echo esc_attr( max( 2, (int) round( ( $row['requests'] / $peak ) * 100 ) ) ); ?>%"></span></span>
+						<span class="aicfab-usage-count">
+							<?php
+							printf(
+								/* translators: 1: request count, 2: input tokens, 3: output tokens. */
+								esc_html__( '%1$s requests · %2$s in / %3$s out', 'ai-chat-for-amazon-bedrock' ),
+								esc_html( number_format_i18n( $row['requests'] ) ),
+								esc_html( number_format_i18n( $row['input_tokens'] ) ),
+								esc_html( number_format_i18n( $row['output_tokens'] ) )
+							);
+							?>
+						</span>
+					</li>
+				<?php endforeach; ?>
+			</ul>
+
+			<?php if ( ! empty( $by_model ) ) : ?>
+				<table class="widefat striped aicfab-usage-models">
+					<thead>
+						<tr>
+							<th scope="col"><?php esc_html_e( 'Model', 'ai-chat-for-amazon-bedrock' ); ?></th>
+							<th scope="col"><?php esc_html_e( 'Requests', 'ai-chat-for-amazon-bedrock' ); ?></th>
+							<th scope="col"><?php esc_html_e( 'Input tokens', 'ai-chat-for-amazon-bedrock' ); ?></th>
+							<th scope="col"><?php esc_html_e( 'Output tokens', 'ai-chat-for-amazon-bedrock' ); ?></th>
+						</tr>
+					</thead>
+					<tbody>
+						<?php foreach ( $by_model as $row ) : ?>
+							<tr>
+								<td><code><?php echo esc_html( $row['model'] ); ?></code></td>
+								<td><?php echo esc_html( number_format_i18n( $row['requests'] ) ); ?></td>
+								<td><?php echo esc_html( number_format_i18n( $row['input_tokens'] ) ); ?></td>
+								<td><?php echo esc_html( number_format_i18n( $row['output_tokens'] ) ); ?></td>
+							</tr>
+						<?php endforeach; ?>
+					</tbody>
+				</table>
+			<?php endif; ?>
+
+			<p class="aicfab-card-detail">
+				<?php esc_html_e( 'Counters only, kept for 30 days. Token counts are what Amazon Bedrock reported and are not a price estimate; check AWS Cost Explorer for billing.', 'ai-chat-for-amazon-bedrock' ); ?>
+			</p>
+		<?php endif; ?>
 	</div>
 
 	<div class="aicfab-columns">

@@ -334,3 +334,56 @@
 .aicfab-generator-output:empty {
     display: none;
 }
+
+/* Usage trend */
+.aicfab-usage-series {
+    margin: 0 0 16px;
+    padding: 0;
+    list-style: none;
+}
+
+.aicfab-usage-series li {
+    display: grid;
+    grid-template-columns: 58px 1fr auto;
+    align-items: center;
+    gap: 10px;
+    margin: 0 0 6px;
+    font-size: 12px;
+}
+
+.aicfab-usage-day {
+    color: #50575e;
+}
+
+.aicfab-usage-bar {
+    background: #f0f0f1;
+    border-radius: 3px;
+    display: block;
+    height: 10px;
+    overflow: hidden;
+}
+
+.aicfab-usage-bar > span {
+    background: #2271b1;
+    display: block;
+    height: 100%;
+}
+
+.aicfab-usage-count {
+    color: #50575e;
+    white-space: nowrap;
+}
+
+.aicfab-usage-models code {
+    font-size: 11px;
+}
+
+@media screen and (max-width: 782px) {
+    .aicfab-usage-series li {
+        grid-template-columns: 52px 1fr;
+    }
+
+    .aicfab-usage-count {
+        grid-column: 1 / -1;
+    }
+}

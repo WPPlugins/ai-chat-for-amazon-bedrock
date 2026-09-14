@@ -3,7 +3,7 @@ Contributors: glay, glayguo
 Tags: amazon bedrock, claude, chatbot, mcp, mcp-server
 Requires at least: 6.4
 Tested up to: 7.1
-Stable tag: 1.11.0
+Stable tag: 1.12.0
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -51,7 +51,9 @@ Credentials are resolved in this order: `wp-config.php` constants, encrypted Wor
 * MCP destinations must use public HTTPS URLs; private, loopback, link-local, credential-bearing and unsafe redirect targets are rejected.
 * Debug mode records redacted operational metadata, not prompts, responses, credentials or authorization headers.
 
-Request limiting reduces accidental usage but is not a billing guarantee. Review Amazon Bedrock pricing and configure AWS Budgets before opening chat to public traffic.
+The dashboard shows requests and tokens for the last seven days, broken down by the model that actually answered, so a fallback or a profile using a different model is visible. Counters are kept for 30 days and contain no prompts, responses or identities.
+
+Request limiting reduces accidental usage but is not a billing guarantee. Token counts are what Bedrock reported, not a price estimate: review Amazon Bedrock pricing and configure AWS Budgets before opening chat to public traffic.
 
 = Tool use and visible agent steps =
 
@@ -69,7 +71,7 @@ While the agent works, the chat names the tools it is running. The finished answ
 
 = Fallback model =
 
-Model access is the most common reason a Bedrock chat stops answering: a model is not enabled in the account, a request is throttled, or the service is briefly unreachable. Choose a fallback model and those requests are retried once on it, with the reply stating which model answered. Requests rejected for any other reason, including an invalid payload, missing credentials or the site's own daily limit, are never retried because a second model would fail the same way. A stream is only retried while nothing has reached the browser, so text is never duplicated.
+Model access is the most common reason a Bedrock chat stops answering: a model is not enabled in the account, a request is throttled, or the service is briefly unreachable. Choose a fallback model and those requests are retried once on it, with the reply stating which model answered. A model identifier Bedrock does not recognize is treated the same way, since another model may well work. Requests rejected for any other reason, including an invalid payload, missing credentials or the site's own daily limit, are never retried because a second model would fail the same way. A stream is only retried while nothing has reached the browser, so text is never duplicated.
 
 = Chat experience =
 
@@ -245,6 +247,13 @@ No. Amazon Bedrock and AWS are trademarks of Amazon.com, Inc. or its affiliates.
 
 == Changelog ==
 
+= 1.12.0 =
+* Added a seven-day usage panel to the dashboard with a per-day trend and a per-model breakdown of requests and tokens.
+* Usage is now attributed to the model that actually answered, so a fallback or a profile on another model shows up separately. Failed requests are still not counted.
+* The fallback model now also covers a model identifier Bedrock does not recognize, which it reports as HTTP 400. Payload errors are still never retried.
+* Fixed usage pruning, which rebuilt each day's record and would have discarded the new per-model counters.
+* Streaming now keeps a small copy of the first response bytes, because the event-stream parser consumed the body and an HTTP error message was gone before it could be classified.
+
 = 1.11.0 =
 * The content generator now streams the draft as it is written instead of leaving the screen blank until the model finishes. In testing the first text appeared after about 1.5 seconds of a 4.5 second generation.
 * The draft post is only created after the model completes, so an interrupted or failed generation leaves no orphan post.
@@ -374,6 +383,9 @@ No. Amazon Bedrock and AWS are trademarks of Amazon.com, Inc. or its affiliates.
 * Initial release.
 
 == Upgrade Notice ==
+
+= 1.12.0 =
+Adds a seven-day usage breakdown per model on the dashboard, and lets the fallback model cover an unrecognized model ID. Counters only; no chat content is stored.
 
 = 1.11.0 =
 The content generator now streams while it writes and only creates the draft once it finishes. Nothing to reconfigure.
