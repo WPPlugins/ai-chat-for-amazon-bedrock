@@ -10,12 +10,82 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 class AI_Chat_Bedrock_Public {
+	// Notes taps on the chat made before its script runs; see js/ai-chat-bedrock-early.js.
+	const EARLY_HANDLE = 'ai-chat-bedrock-early';
+	const POPUP_HANDLE = 'ai-chat-bedrock-popup';
+
+	/**
+	 * Whether a chat was rendered on this page, and whether one of them can be used.
+	 *
+	 * @var bool[]
+	 */
+	/**
+	 * Whether this page holds a chat, once worked out.
+	 *
+	 * @var bool|null
+	 */
+	private $has_chat = null;
+
+	private static $rendered = array(
+		'any'    => false,
+		'usable' => false,
+	);
+
 	private $plugin_name;
 	private $version;
 
 	public function __construct( $plugin_name, $version ) {
 		$this->plugin_name = $plugin_name;
 		$this->version     = $version;
+	}
+
+	/**
+	 * The script that notes early taps, printed inline so it costs no request of its own.
+	 *
+	 * @return string
+	 */
+	private static function early_script() {
+		$path = plugin_dir_path( __FILE__ ) . 'js/ai-chat-bedrock-early.js';
+		// Printed on every page with a chat, so the package's minified copy when there is one.
+		$min = plugin_dir_path( __FILE__ ) . 'js/ai-chat-bedrock-early.min.js';
+		if ( ! ( defined( 'SCRIPT_DEBUG' ) && SCRIPT_DEBUG ) && is_readable( $min ) ) {
+			$path = $min;
+		}
+		return is_readable( $path ) ? trim( (string) file_get_contents( $path ) ) : ''; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+	}
+
+	/**
+	 * Mark the early script so script optimizers run it at once.
+	 *
+	 * It has to run before the visitor's first tap, which is exactly what delaying scripts
+	 * until an interaction prevents. LiteSpeed Cache skips a script marked data-no-defer and
+	 * data-no-optimize, WP Rocket one marked nowprocket, and Cloudflare Rocket Loader one
+	 * marked data-cfasync="false". Every other script, the chat's own included, is left to
+	 * the site's settings.
+	 *
+	 * @param array $attributes Attributes of an inline script tag.
+	 * @return array
+	 */
+	public function early_script_attributes( $attributes ) {
+		if ( is_array( $attributes ) && isset( $attributes['id'] ) && self::EARLY_HANDLE . '-js-after' === $attributes['id'] ) {
+			$attributes['data-no-defer']    = '1';
+			$attributes['data-no-optimize'] = '1';
+			$attributes['data-cfasync']     = 'false';
+			$attributes['nowprocket']       = true;
+		}
+		return $attributes;
+	}
+
+	/**
+	 * Keep Perfmatters from delaying the early script, which it matches by a piece of its text.
+	 *
+	 * @param array $exclusions Strings that keep a script from being delayed.
+	 * @return array
+	 */
+	public function perfmatters_delay_exclusions( $exclusions ) {
+		$exclusions   = is_array( $exclusions ) ? $exclusions : array();
+		$exclusions[] = 'aiChatBedrockEarly';
+		return $exclusions;
 	}
 
 	public function enqueue_styles() {
@@ -26,8 +96,23 @@ class AI_Chat_Bedrock_Public {
 	}
 
 	public function enqueue_scripts() {
-		wp_register_script( $this->plugin_name, plugin_dir_url( __FILE__ ) . 'js/ai-chat-bedrock-public.js', array( 'jquery' ), $this->version, true );
 		$options = get_option( 'ai_chat_bedrock_settings', array() );
+		$speech  = AI_Chat_Bedrock_Speech::replies_enabled( $options );
+		if ( $speech ) {
+			// The chat shares the player, also where wp_enqueue_scripts does not run, as in the admin Test Chat.
+			AI_Chat_Bedrock_Speech::register_assets();
+		}
+		// Inline, in the head where it can be, so it is in place before the chat can be tapped.
+		if ( wp_register_script( self::EARLY_HANDLE, false, array(), $this->version, false ) ) {
+			wp_add_inline_script( self::EARLY_HANDLE, self::early_script() );
+		}
+		// The floating button and panel, and chat events, without jQuery: all a page loads when
+		// no chat on it can be used, as when a signed-out visitor is only asked to sign in.
+		wp_register_script( self::POPUP_HANDLE, plugin_dir_url( __FILE__ ) . 'js/ai-chat-bedrock-popup.js', array( self::EARLY_HANDLE ), $this->version, true );
+		wp_localize_script( self::POPUP_HANDLE, 'ai_chat_bedrock_popup', array( 'analytics' => AI_Chat_Bedrock_Analytics::enabled( $options ) ) );
+		$deps = $speech ? array( 'jquery', 'ai-chat-bedrock-speech' ) : array( 'jquery' );
+		wp_register_script( $this->plugin_name, plugin_dir_url( __FILE__ ) . 'js/ai-chat-bedrock-public.js', array_merge( $deps, array( self::EARLY_HANDLE, self::POPUP_HANDLE ) ), $this->version, true );
+		$text = AI_Chat_Bedrock_Translation::presentation( $options );
 		wp_localize_script(
 			$this->plugin_name,
 			'ai_chat_bedrock_params',
@@ -38,12 +123,27 @@ class AI_Chat_Bedrock_Public {
 				'nonce'             => wp_create_nonce( 'ai_chat_bedrock_nonce' ),
 				'rest_nonce'        => wp_create_nonce( 'wp_rest' ),
 				'feedback_url'      => AI_Chat_Bedrock_Conversations::enabled() ? rest_url( AI_Chat_Bedrock_WP_MCP_Server::NAMESPACE_V1 . AI_Chat_Bedrock_Feedback::REST_ROUTE ) : '',
-				'welcome_message'   => isset( $options['welcome_message'] ) ? $options['welcome_message'] : __( 'Hello! How can I help you today?', 'ai-chat-for-amazon-bedrock' ),
+				'welcome_message'   => isset( $text['welcome_message'] ) ? $text['welcome_message'] : __( 'Hello! How can I help you today?', 'ai-chat-for-amazon-bedrock' ),
 				'max_message_chars' => 4000,
-				'i18n'              => array(
+				// Conversation memory. The key ties a conversation kept in the tab to who was
+				// signed in, without putting a user ID in the page.
+				'memory'            => AI_Chat_Bedrock_Chat_History::mode(),
+				'user_key'          => is_user_logged_in() ? substr( wp_hash( 'aicfab_chat_' . get_current_user_id() ), 0, 16 ) : '0',
+				'history_url'       => AI_Chat_Bedrock_Chat_History::saves_for( get_current_user_id() ) ? rest_url( AI_Chat_Bedrock_WP_MCP_Server::NAMESPACE_V1 . AI_Chat_Bedrock_Chat_History::REST_ROUTE ) : '',
+				// The language of the page, so answers are drawn from content in the same language first.
+				'language'          => AI_Chat_Bedrock_Content::current_language(),
+				'product_id'        => AI_Chat_Bedrock_WooCommerce::current_product_id(),
+				'speech'            => $speech,
+				// Contact requests, when visitors can leave their details for a person.
+				'contact'           => AI_Chat_Bedrock_Leads::client_config( $options ),
+				// Whether chat events go to the site's analytics tag.
+				'analytics'         => AI_Chat_Bedrock_Analytics::enabled( $options ),
+				'i18n'              => AI_Chat_Bedrock_Leads::strings() + array(
 					'generic_error'     => __( 'The request could not be completed. Please try again.', 'ai-chat-for-amazon-bedrock' ),
 					'stopped'           => __( 'Answer stopped.', 'ai-chat-for-amazon-bedrock' ),
 					'clear_confirm'     => __( 'Clear this conversation?', 'ai-chat-for-amazon-bedrock' ),
+					'you_said'          => __( 'You said:', 'ai-chat-for-amazon-bedrock' ),
+					'assistant_said'    => __( 'Assistant:', 'ai-chat-for-amazon-bedrock' ),
 					'copy'              => __( 'Copy', 'ai-chat-for-amazon-bedrock' ),
 					'copied'            => __( 'Copied', 'ai-chat-for-amazon-bedrock' ),
 					'retry'             => __( 'Try again', 'ai-chat-for-amazon-bedrock' ),
@@ -67,6 +167,17 @@ class AI_Chat_Bedrock_Public {
 					'fallback_used'     => __( 'The main model was unavailable, so %s answered.', 'ai-chat-for-amazon-bedrock' ),
 					/* translators: 1: input tokens, 2: output tokens. */
 					'usage'             => __( 'Tokens: %1$d in / %2$d out', 'ai-chat-for-amazon-bedrock' ),
+					'you'               => _x( 'You', 'chat avatar for the visitor', 'ai-chat-for-amazon-bedrock' ),
+					'assistant'         => _x( 'AI', 'chat avatar for the assistant', 'ai-chat-for-amazon-bedrock' ),
+					'sources'           => __( 'Sources', 'ai-chat-for-amazon-bedrock' ),
+					'opens_new_tab'     => __( '(opens in a new tab)', 'ai-chat-for-amazon-bedrock' ),
+					'products'          => __( 'Products', 'ai-chat-for-amazon-bedrock' ),
+					'view_product'      => __( 'View product', 'ai-chat-for-amazon-bedrock' ),
+					'add_to_cart'       => __( 'Add to cart', 'ai-chat-for-amazon-bedrock' ),
+					'original_price'    => __( 'Original price:', 'ai-chat-for-amazon-bedrock' ),
+					'current_price'     => __( 'Current price:', 'ai-chat-for-amazon-bedrock' ),
+					/* translators: %s: average rating, such as 4.5. */
+					'rating'            => __( 'Rated %s out of 5', 'ai-chat-for-amazon-bedrock' ),
 				),
 			)
 		);
@@ -157,7 +268,7 @@ class AI_Chat_Bedrock_Public {
 		}
 
 		$aws = new AI_Chat_Bedrock_AWS();
-		if ( ! $aws->has_credentials() ) {
+		if ( ! $aws->has_credentials() && ! AI_Chat_Bedrock_Demo::enabled() ) {
 			return false;
 		}
 
@@ -198,7 +309,7 @@ class AI_Chat_Bedrock_Public {
 		wp_enqueue_script( $this->plugin_name );
 
 		$requested       = isset( $atts['profile'] ) ? AI_Chat_Bedrock_Profiles::sanitize_key( $atts['profile'] ) : '';
-		$options         = AI_Chat_Bedrock_Profiles::resolve( $requested );
+		$options         = AI_Chat_Bedrock_Translation::presentation( AI_Chat_Bedrock_Profiles::resolve( $requested ) );
 		$profile         = isset( $options['profile'] ) ? $options['profile'] : '';
 		$atts            = shortcode_atts(
 			array(
@@ -227,9 +338,58 @@ class AI_Chat_Bedrock_Public {
 		}
 		$atts['launcher'] = sanitize_text_field( isset( $atts['launcher'] ) ? $atts['launcher'] : __( 'Chat', 'ai-chat-for-amazon-bedrock' ) );
 
+		$atts['sign_in_url'] = '';
+		if ( ! AI_Chat_Bedrock_Security::can_use_chat( $options ) ) {
+			$path = isset( $_SERVER['REQUEST_URI'] ) ? wp_unslash( $_SERVER['REQUEST_URI'] ) : '/'; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- passed through wp_login_url, which encodes it.
+
+			/**
+			 * Where a visitor who may not use the chat is sent to sign in.
+			 *
+			 * The chat shows a sign-in link instead of the message box to such a visitor. Return
+			 * a different URL for a custom sign-in page, or an empty string to leave the chat out
+			 * for them altogether.
+			 *
+			 * @param string $url     The WordPress login URL, returning to the current page.
+			 * @param array  $options Chat settings of the profile shown.
+			 */
+			$atts['sign_in_url'] = (string) apply_filters( 'ai_chat_bedrock_sign_in_url', wp_login_url( home_url( $path ) ), $options );
+			if ( '' === $atts['sign_in_url'] ) {
+				return '';
+			}
+		}
+
+		self::$rendered['any'] = true;
+		if ( '' === $atts['sign_in_url'] ) {
+			self::$rendered['usable'] = true;
+		}
+
 		ob_start();
 		include plugin_dir_path( __FILE__ ) . 'partials/ai-chat-bedrock-public-display.php';
 		return ob_get_clean();
+	}
+
+	/**
+	 * Hand the chat fresh nonces.
+	 *
+	 * A page cache serves the nonces a page was rendered with, and they stop verifying a
+	 * day later, so a visitor on a cached page could no longer send a message. The script
+	 * asks here once when a request is refused for a stale nonce, then retries. Nothing is
+	 * given away: a nonce is a CSRF token, and another origin cannot read this response.
+	 * admin-ajax.php already sends no-cache headers, so the answer is never cached itself.
+	 */
+	public function handle_refresh_nonce() {
+		if ( 'POST' !== strtoupper( isset( $_SERVER['REQUEST_METHOD'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) : '' ) ) {
+			wp_send_json_error( array( 'message' => __( 'Method not allowed.', 'ai-chat-for-amazon-bedrock' ) ), 405 );
+		}
+		if ( ! AI_Chat_Bedrock_Security::check_rate_limit( 'nonce', 30 ) ) {
+			wp_send_json_error( array( 'message' => __( 'Too many requests. Please wait a minute and try again.', 'ai-chat-for-amazon-bedrock' ) ), 429 );
+		}
+		wp_send_json_success(
+			array(
+				'nonce'      => wp_create_nonce( 'ai_chat_bedrock_nonce' ),
+				'rest_nonce' => wp_create_nonce( 'wp_rest' ),
+			)
+		);
 	}
 
 	public function handle_chat_message() {
@@ -237,10 +397,20 @@ class AI_Chat_Bedrock_Public {
 			wp_send_json_error( array( 'message' => __( 'Method not allowed.', 'ai-chat-for-amazon-bedrock' ) ), 405 );
 		}
 		if ( ! check_ajax_referer( 'ai_chat_bedrock_nonce', 'nonce', false ) ) {
-			wp_send_json_error( array( 'message' => __( 'Security check failed.', 'ai-chat-for-amazon-bedrock' ) ), 403 );
+			wp_send_json_error(
+				array(
+					'message' => __( 'Security check failed.', 'ai-chat-for-amazon-bedrock' ),
+					'code'    => 'aicfab_bad_nonce',
+				),
+				403
+			);
 		}
 		$profile = isset( $_POST['profile'] ) ? AI_Chat_Bedrock_Profiles::sanitize_key( wp_unslash( $_POST['profile'] ) ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- sanitize_key() validates against stored profiles.
 		$options = AI_Chat_Bedrock_Profiles::resolve( $profile );
+		// Checked against the languages the site serves, so any other value means every language.
+		$options['_retrieval_language'] = AI_Chat_Bedrock_Content::request_language( isset( $_POST['lang'] ) ? sanitize_key( wp_unslash( $_POST['lang'] ) ) : '' );
+		// The product page the chat is on, so "is this in stock?" has an answer.
+		$options['_product_id'] = isset( $_POST['product'] ) ? absint( $_POST['product'] ) : 0;
 
 		if ( ! AI_Chat_Bedrock_Security::can_use_chat( $options ) ) {
 			wp_send_json_error( array( 'message' => __( 'Please sign in to use the chat.', 'ai-chat-for-amazon-bedrock' ) ), 401 );
@@ -278,6 +448,13 @@ class AI_Chat_Bedrock_Public {
 					'model'    => isset( $options['model_id'] ) ? $options['model_id'] : '',
 				)
 			);
+			AI_Chat_Bedrock_Chat_History::append(
+				get_current_user_id(),
+				$profile,
+				$built['message'],
+				isset( $response['data']['message'] ) ? (string) $response['data']['message'] : '',
+				$built['sources']
+			);
 			if ( is_string( $entry ) && '' !== $entry ) {
 				$response['data']['entry'] = $entry;
 			}
@@ -287,6 +464,15 @@ class AI_Chat_Bedrock_Public {
 			if ( ! empty( $response['steps'] ) && is_array( $response['steps'] ) ) {
 				$response['data']['steps']           = $response['steps'];
 				$response['data']['steps_truncated'] = ! empty( $response['steps_truncated'] );
+			}
+			if ( ! empty( $built['sources'] ) ) {
+				$response['data']['sources'] = $built['sources'];
+			}
+			if ( ! empty( $built['products'] ) ) {
+				$response['data']['products'] = $built['products'];
+			}
+			if ( AI_Chat_Bedrock_Speech::replies_enabled() && isset( $response['data']['message'] ) ) {
+				$response['data']['speech'] = AI_Chat_Bedrock_Speech::token( (string) $response['data']['message'] );
 			}
 		}
 
@@ -309,6 +495,23 @@ class AI_Chat_Bedrock_Public {
 			return false;
 		}
 		return ! $this->current_page_has_chat();
+	}
+
+	/**
+	 * Leave the chat script out of a page where no chat can be used.
+	 *
+	 * Runs in the footer, once every chat on the page has rendered and before scripts are
+	 * printed. A signed-out visitor who may only sign in gets the popup script alone, about a
+	 * tenth of the size, and the chat's settings are not printed at all.
+	 */
+	public function trim_scripts() {
+		if ( self::$rendered['usable'] || ! wp_script_is( $this->plugin_name, 'enqueued' ) ) {
+			return;
+		}
+		wp_dequeue_script( $this->plugin_name );
+		if ( self::$rendered['any'] ) {
+			wp_enqueue_script( self::POPUP_HANDLE );
+		}
 	}
 
 	/**
@@ -338,14 +541,43 @@ class AI_Chat_Bedrock_Public {
 	}
 
 	private function current_page_has_chat() {
+		if ( null !== $this->has_chat ) {
+			return $this->has_chat;
+		}
 		global $post;
-		if ( ! is_singular() || ! $post instanceof WP_Post ) {
-			return false;
+		$texts = array();
+		if ( is_singular() && $post instanceof WP_Post ) {
+			$texts[] = (string) $post->post_content;
+			// A synced pattern in the post is a reference, so has_block() does not see inside it.
+			if ( preg_match_all( '/<!-- wp:block \{[^}]*"ref":(\d+)/', (string) $post->post_content, $refs ) ) {
+				foreach ( array_slice( array_unique( array_map( 'absint', $refs[1] ) ), 0, 20 ) as $ref ) {
+					$pattern = get_post( $ref );
+					if ( $pattern instanceof WP_Post && 'wp_block' === $pattern->post_type ) {
+						$texts[] = (string) $pattern->post_content;
+					}
+				}
+			}
 		}
-		if ( has_shortcode( $post->post_content, 'ai_chat_bedrock' ) ) {
-			return true;
+		// A classic theme prints its sidebars after the head, so a chat in a widget would get its
+		// styles only in the footer and show unstyled first. Block themes render their templates
+		// before the head, so the chat's own enqueue is early enough there.
+		if ( ! ( function_exists( 'wp_is_block_theme' ) && wp_is_block_theme() ) ) {
+			foreach ( array( 'widget_block', 'widget_text', 'widget_custom_html' ) as $option ) {
+				foreach ( (array) get_option( $option, array() ) as $widget ) {
+					if ( is_array( $widget ) ) {
+						$texts[] = (string) ( isset( $widget['content'] ) ? $widget['content'] : ( isset( $widget['text'] ) ? $widget['text'] : '' ) );
+					}
+				}
+			}
 		}
-		return function_exists( 'has_block' ) && has_block( 'ai-chat-bedrock/chat', $post );
+		$this->has_chat = false;
+		foreach ( $texts as $text ) {
+			if ( false !== strpos( $text, '<!-- wp:ai-chat-bedrock/chat' ) || has_shortcode( $text, 'ai_chat_bedrock' ) ) {
+				$this->has_chat = true;
+				break;
+			}
+		}
+		return $this->has_chat;
 	}
 
 	private function sanitize_dimension( $value, $fallback ) {

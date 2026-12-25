@@ -1,102 +1,111 @@
-=== AI Agents & Chat for Amazon Bedrock – MCP Server, Claude, AWS ===
+=== AI Chatbot, Agents & MCP for Amazon Bedrock ===
 Contributors: glay, glayguo
-Tags: amazon bedrock, claude, chatbot, mcp, mcp-server
+Tags: ai chatbot, ai, connector, woocommerce, mcp
 Requires at least: 6.4
-Tested up to: 7.1
-Stable tag: 1.41.0
+Tested up to: 7.2
+Stable tag: 1.74.3
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Streaming chat and governed tool-using agents on Amazon Bedrock. IAM roles, no stored keys, an MCP server for AI clients, security-first defaults.
+AI chatbot that answers from your site and WooCommerce store with citations, on Claude and other Amazon Bedrock models. AI agents and MCP built in.
 
 == Description ==
 
-Connect WordPress directly to **Amazon Bedrock** using your own AWS account. Add a chat powered by
-Claude, Amazon Nova or Titan, Meta Llama, Mistral or DeepSeek, let authenticated conversations use
-governed tools through the Model Context Protocol, and check that the answers are still right after
-you change something.
+Add an **AI chatbot that answers from your own pages and WooCommerce store, and cites them**. It runs on Claude, Amazon Nova, Meta Llama, Mistral, DeepSeek, OpenAI gpt-oss, Qwen or Kimi through **Amazon Bedrock in your own AWS account**. Requests go from your server straight to the Bedrock endpoint you configure. There is no relay service and no third party in between.
 
-Model requests go from your WordPress server to the Amazon Bedrock endpoint you configure. The
-plugin author does not operate an AI relay service, and no request passes through anyone else. It is
-built for site owners, developers and teams already on AWS who want predictable requests and
-security-focused defaults.
+Built for site owners, developers and teams who want predictable requests, safe defaults for public chat, and a way to check that answers are still right after a change.
 
-= What you can build =
+= Why site owners choose it =
 
-* An internal assistant, or a public chatbot with explicit guest access
-* An agent that answers from your own content and from approved MCP tools
-* A WordPress MCP endpoint that clients such as Claude Code, Cursor or VS Code can read
+* **Answers from your content, with sources.** The chat searches your published pages, in the visitor's language first, and cites what it used. Questions your site does not cover are listed as content gaps, with a shortcut to draft the missing page.
+* **Ready for WooCommerce.** Live product answers with prices, stock and Add to cart. Signed-in customers can ask where their order is. Product descriptions can be drafted from real attributes.
+* **Safe for public traffic by default.** Guest access is off until you turn it on. Requests are rate limited and tools run on the server. The chat stays hidden until it can actually answer.
+* **No AWS keys to store.** An instance role, a task role or environment variables are enough. Off AWS, one Bedrock API key is enough. Diagnostics generates the least-privilege IAM policy your configuration needs.
+* **Know what it costs.** A dashboard of requests and tokens by the model that answered, the input tokens Claude read from Bedrock's cache, and failed requests by cause.
+* **Know whether answers are still right.** Run questions whose right answer you know and read the result by category. Every check is a program, so no model grades another, and the command-line run can gate a deployment.
 
-Add the chat with the `[ai_chat_bedrock]` shortcode or the chat block, or let it float on every page
-from a single setting.
+= Features =
 
-= Three things this does differently =
+**Chat on any page**
 
-**It runs without storing AWS keys.** An instance role, a task role or environment variables are
-enough. Where keys are stored, they are encrypted, and Diagnostics generates the least-privilege
-IAM policy this site actually needs rather than asking you to attach a broad managed policy.
+* `[ai_chat_bedrock]` shortcode, a chat block, or a floating launcher on every page; full screen above the keyboard on phones
+* Streaming answers that a visitor can stop, which also stops the Bedrock request
+* Answers and posts read aloud with Amazon Polly
+* Several chats with their own profiles, a fallback model, and managed prompts from Bedrock Prompt Management
+* Optional conversation memory, kept in the visitor's browser tab only, or also saved in a signed-in visitor's user data for the days you set
 
-**It assumes a public chat will be abused.** Every default below is the safe one, and each is a
-setting you can change rather than a promise you have to trust:
+**Grounded in your content**
 
-* Guest access is off until you enable it, and the chat is hidden from visitors until it can
-  actually answer, so a half-finished setup is never public
-* Requests are rate limited per visitor and per profile, with optional per-role limits and an
-  optional daily site cap
-* Tools run on the server, so a browser cannot forge a tool result, and a tool that changes data
-  needs an explicit capability
-* External MCP tools are off for visitors, and the built-in MCP routes require authentication unless
-  you deliberately open read-only access
+* Matching by shared words; choose an embedding model to match by meaning instead, so "when will my parcel arrive" finds a page titled "Getting parcels to you"
+* Amazon S3 Vectors searches every passage of every page; a reranking model keeps the passages that best answer the question, from your pages and a knowledge base alike
+* Only what a signed-out visitor can read is ever indexed or quoted, so members-only sections stay out of answers, and pages your SEO plugin keeps out of search engines stay out too
+
+**For WooCommerce stores** (each feature is off until you turn it on)
+
+* **Product answers** from the live catalog, with the price, sale price, stock and options the shop shows right now, as cards with View product and, where nothing has to be chosen, Add to cart. Drafts, private and hidden products are never described.
+* **Order questions** for signed-in customers about their own recent orders only. Only the order number, dates, status, items, total, shipping method and tracking number are sent to the model; addresses, email, phone and payment details never are, and naming another customer's order number reveals nothing.
+* **Product assistant** that drafts the short and full description from the product's name, attributes and categories, or summarizes approved reviews without reviewer names. Nothing is saved until you update the product.
+* Compatible with High-Performance Order Storage and the Cart and Checkout blocks.
+
+**The Amazon Bedrock provider for WordPress AI**
+
+On WordPress 7.0 and later, every plugin that calls the WordPress AI Client, including the official AI plugin, can use Amazon Bedrock. The plugin offers core what each model can actually do:
+
+* Text, with system instructions, several candidates, top P and stop sequences where the model accepts them
+* Images in the prompt for models that read them, such as Claude, Nova Lite and Pro, Llama 4 and Qwen3 VL, so alt text and image descriptions work
+* JSON answers, checked before they are returned and constrained by the schema on models that take one
+* Image generation with Stability AI Stable Image Core, Stable Diffusion 3.5 Large and Stable Image Ultra, including image editing with Stable Diffusion 3.5
+* Embeddings with Amazon Titan and Cohere on WordPress 7.2, where core adds them
+
+A capability a model lacks is not offered, so core picks a model that has it. Every request takes the chat's path, so the guardrail, daily limit, token ceiling and usage dashboard apply to all of them.
+
+**Images in the Media Library**
+
+Choose an image model and turn on the media helpers, and every JPEG, PNG or WebP image gets **Remove background** and, up to about one megapixel, **Upscale 4×**. The result is saved as a new image; the original is never changed.
+
+**AI agents and MCP**
+
+* A WordPress MCP endpoint, on protocol revision 2026-07-28, that clients such as Claude Code, Cursor or VS Code can read. Anonymous access and OAuth are both off by default.
+* Calls to external MCP servers and an Amazon Bedrock AgentCore Gateway, with no authentication, an encrypted bearer token, or SigV4, over public HTTPS only
+* An agent that answers from your own content and from approved tools; a tool that changes data needs an explicit capability
+* The WordPress abilities integration, WP-CLI, and moving a configuration between sites
+* An **llms.txt** file at your site root, written from the site description: your public posts, pages and products by type and language, for AI tools to read. Off until enabled, and served only where nothing else answers the address.
+
+**Channels**
+
+* Answers for a WeChat Official Account from the same pages, and customer service for a mini game
+* A record your agents keep of where each post is published on Bilibili, YouTube or Xiaohongshu, Bilibili embeds, and uploads to YouTube
+
+= Security by default =
+
+Every default below is the safe one, and each is a setting you can change rather than a promise you have to trust:
+
+* Guest access is off until you enable it, and the chat is hidden from visitors until it can actually answer, so a half-finished setup is never public
+* Requests are rate limited per visitor and per profile, with optional per-role limits and an optional daily site cap
+* Tools run on the server, so a browser cannot forge a tool result
+* External MCP tools are off for visitors, and the built-in MCP routes require authentication unless you deliberately open read-only access
 * Input, history, token and tool-call limits are enforced on the server
-* A visitor can stop a long answer, and the server stops the Bedrock request with it rather than
-  paying for text nobody will read
-
-**It can tell you whether an answer was good.** Write questions whose right answer you already know
-and run them: each goes through the pipeline the chat uses, and the result is reported by category,
-so you can see which part of an answer changed after a prompt edit or a model swap. Every check is a
-program, so nothing scores style or tone and no model is asked to judge another model. It runs from
-the command line too and exits nonzero, which is what lets it gate a deployment.
-
-= Grounded in your own content =
-
-Point the chat at your published pages and it answers from them, citing what it used. Choose an
-embedding model and it matches by meaning rather than by shared words, so "when will my parcel
-arrive" can find a page titled "Getting parcels to you". Questions the site does not cover return no
-context, and the Conversations screen lists them as content gaps with a shortcut to draft the page
-that is missing.
-
-= An MCP server, and an MCP client =
-
-The site can expose its own read-only tools to AI clients over JSON-RPC on protocol revision
-2026-07-28, with anonymous access and OAuth both off by default. It can also call external MCP
-servers and an Amazon Bedrock AgentCore Gateway, with no authentication, a bearer token stored
-encrypted, or SigV4. Endpoints must be public HTTPS URLs.
+* Credentials saved through the settings screen are encrypted with authenticated encryption derived from the site's WordPress authentication salts, and are never rendered back into the form
 
 = Stored data and privacy =
 
-No custom table is created. The conversation log is optional and off by default; when enabled it
-holds the 200 most recent exchanges in a WordPress option, with a retention window you set, and it
-supports the WordPress personal-data export and erase tools. Debug mode records redacted metadata,
-not prompts, responses or credentials. The Privacy Policy section
-sets out what is sent, to whom, and what is kept.
+No custom table is created. The conversation log is optional and off by default; when enabled it holds the 200 most recent exchanges in a WordPress option, with a retention window you set, and supports the WordPress personal-data export and erase tools. Conversation memory is off by default too: it can keep a conversation in the visitor's browser tab only, or also save a signed-in visitor's recent conversation in their user data for the days you set. Debug mode records redacted metadata, not prompts, responses or credentials. AWS states that model providers have no access to Bedrock prompts and completions, and that they are not used to train the base models. The Privacy Policy section sets out what is sent, to whom, and what is kept.
 
-= What it costs, and how to watch it =
+= What it costs =
 
-The dashboard shows requests and tokens for the last seven days, broken down by the model that
-actually answered, so a fallback or a profile on a different model is visible. Those counters are
-kept for 30 days and contain no prompts, responses or identities.
+Amazon Bedrock bills your AWS account for what the models use. Whether your AWS plan includes Bedrock depends on the account: AWS's Free Tier page lists it for the Paid plan, while AWS's newer sign-up experience, which AWS is releasing to a limited number of customers, includes it in the Free Tier without multi-Region or cross-Region features. A new AWS Free Tier account gets $100 in credits when it is created and can earn up to $100 more, up to $200 over six months; remaining credits apply to AWS bills after upgrading to the Paid plan. The dashboard shows requests and tokens for the last seven days by the model that actually answered, kept for 30 days without prompts, responses or identities. It also counts chat requests that still failed after any fallback model, grouped as throttled, access denied, rejected, unavailable, network or other, and shows how long streamed answers take to start.
 
-Token counts are what Bedrock reported and are not a price estimate. Rate limiting reduces
-accidental usage but guarantees nothing about your bill, so review Amazon Bedrock pricing and set
-AWS Budgets before opening a chat to public traffic.
+Token counts are what Bedrock reported and are not a price estimate. Rate limiting reduces accidental usage but guarantees nothing about your bill, so review Amazon Bedrock pricing and set AWS Budgets before opening a chat to public traffic.
 
-= The rest =
+= Get started =
 
-Streaming, managed prompts from Bedrock Prompt Management, a fallback model, multiple chats with
-profiles, a floating launcher, the content tools, the WordPress abilities integration, WP-CLI, moving
-a configuration between sites and the full MCP setup are covered in the FAQ tab, with their limits
-stated.
+1. Install and activate the plugin.
+2. Paste an Amazon Bedrock API key, or use the server's IAM role, and pick a model.
+3. Run **Diagnostics**: it sends one short question to the model and reports the answer.
+4. Add the chat block or `[ai_chat_bedrock]` to a page.
+
+The Installation tab has the details, and the FAQ covers every feature with its limits stated. A step-by-step guide for sites on AWS is [in English](https://github.com/noteflowai/ai-chat-for-amazon-bedrock/blob/main/docs/getting-started-on-aws.md) and [in Japanese](https://github.com/noteflowai/ai-chat-for-amazon-bedrock/blob/main/docs/ja/getting-started-on-aws.md).
 
 == Installation ==
 
@@ -104,10 +113,22 @@ Before starting, enable access to the model in the selected AWS Region and creat
 
 1. Install and activate the plugin.
 2. Open **AI Chat Bedrock > Settings**.
-3. Enter the AWS Region, credentials and Bedrock model ID.
+3. Choose the AWS Region, then paste an Amazon Bedrock API key, enter AWS credentials, or leave both empty to use the server's IAM role. Pick a Bedrock model.
 4. Save the settings and run **Diagnostics** while signed in.
 5. Add `[ai_chat_bedrock]` to a page or post, or insert the chat block.
 6. Review model pricing and request limits before enabling guest chat.
+
+= Quickest start: an Amazon Bedrock API key =
+
+1. In the Amazon Bedrock console, in the same Region you chose in the plugin, open **API keys** and generate a long-term key. Give it an expiry.
+2. Paste it into **AI Chat Bedrock > Settings > AWS authentication > Amazon Bedrock API key** and save. It is stored encrypted and never shown again. On WordPress 7.1 and later it can be pasted under **Settings > Connectors > Amazon Bedrock** instead, where it is checked with Bedrock before it is kept.
+3. Run **Diagnostics**. It sends one short question to the model and reports the answer.
+
+To keep the key out of the database, define it in `wp-config.php` instead:
+
+`define( 'AI_CHAT_BEDROCK_API_KEY', 'replace-with-bedrock-api-key' );`
+
+The plugin also reads `AWS_BEARER_TOKEN_BEDROCK`, the variable the AWS SDKs use. An API key covers chat, streaming, the model list and embeddings. Knowledge Bases, reranking, Prompt Management and AgentCore Gateway do not accept API keys, so they still need an IAM role or access keys, and Diagnostics says so when one of them is configured. Short-term keys expire after at most 12 hours, which suits a test but not a live site.
 
 = Minimal IAM policy =
 
@@ -136,21 +157,51 @@ Credentials saved through the settings screen are encrypted with authenticated e
 
 == Frequently Asked Questions ==
 
+= Where do I get help? =
+
+Run **AI Chat Bedrock > Diagnostics** first: most problems are a missing IAM permission or model access, and it names which. Then ask in the [support forum](https://wordpress.org/support/plugin/ai-chat-for-amazon-bedrock/), without posting keys. Longer answers are in the [detailed FAQ](https://github.com/noteflowai/ai-chat-for-amazon-bedrock/blob/main/docs/faq.md).
+
 = Do I need an OpenAI API key? =
 
 No. Model requests use Amazon Bedrock and your AWS credentials. Availability, model access, pricing, and data handling are governed by your AWS account and Region.
 
+= Can I try it without an AWS account? =
+
+Yes, in the Live Preview on the plugin's WordPress.org page, which runs WordPress in your browser with demo mode on. The chat then quotes the passage of the site's pages that best matches each question, and says that no AI model was called. Demo mode is off unless `AI_CHAT_BEDROCK_DEMO` is defined, and ends once AWS credentials are found.
+
 = Which Bedrock models are supported? =
 
-Version 1.1.0 includes request and response formats for Anthropic Claude, Amazon Nova and Titan, Meta Llama, Mistral, and DeepSeek model families. A specific model may still require model access, a supported Region, the correct model or inference-profile ID, and suitable IAM permissions.
+Claude, Amazon Nova and Titan, Meta Llama, Mistral, DeepSeek and the other chat models your Region offers, including Claude Sonnet 5, Claude Opus 5.5 and Claude Haiku 4.5; Stability AI models for images; Cohere Rerank 3.5 and Amazon Rerank 1.0 for reranking. The settings screen lists what your account offers, and a new installation starts on Amazon Nova Lite. [Regions, inference profiles and image models](https://github.com/noteflowai/ai-chat-for-amazon-bedrock/blob/main/docs/faq.md#which-bedrock-models-are-supported).
+
+= What is an Amazon Bedrock API key, and should I use one? =
+
+It is a single credential created in the Amazon Bedrock console and sent as a bearer token, so there is no IAM user or access key pair to manage. It is the quickest way to get a first answer, especially on hosting outside AWS. On an EC2 instance, ECS or EKS an IAM role is still the better choice, because nothing long-lived is stored at all. If a key stops working, check that it has not expired or been revoked and that its identity is allowed `bedrock:CallWithBearerToken`; the IAM policy that Diagnostics generates includes it when a key is configured.
+
+= Does the plugin use prompt caching? =
+
+Yes, on Claude 3.5 Haiku, Claude 3.7 Sonnet and newer Claude models, which Bedrock supports it for. The site's system prompt and tool definitions are the same for every visitor, so they are marked for Bedrock's prompt cache; a later request that starts the same way reads them at a fraction of the input price. Writing to the cache costs slightly more than a normal input token, and a prompt shorter than the model's minimum is simply not cached, so a site with a short prompt pays what it paid before. The dashboard and `wp ai-chat-bedrock usage` show cache reads and writes. The `ai_chat_bedrock_prompt_caching` filter turns it off.
+
+= What does "Time to first text" on the dashboard mean? =
+
+The "Time to first text (streamed, 7 days)" line under the usage panel shows how long visitors waited for a streamed answer to start: the number of answers measured, the average in milliseconds and the median band (under 1 s, 1 to 2 s, 2 to 5 s, 5 to 10 s, or 10 s and over). It covers streamed answers only. It is measured on the server, from the moment the plugin starts the Bedrock request to the moment the first text arrives, so it does not include page load or network time in the visitor's browser. When the primary model sends no text and the fallback model answers, the wait is counted from the first attempt. Requests that fail before any text, setup errors and empty answers are not measured.
+
+"Unknown, no streamed answers recorded yet" means no streamed answer has been measured in the last seven days, for example on a new installation, right after an upgrade or reset, or when streaming is off. It never reports 0 ms for an empty period. Only a count, a sum of milliseconds and five band counters are kept for each day, with no prompt, answer, visitor or request ID. They follow the same 30-day retention as the other usage counters and are cleared when usage is reset.
+
+From a terminal or a scheduled report, `wp ai-chat-bedrock usage` prints the same figure as its last line, for example `Time to first text (streamed, 7 days): 12 answers, average 1840 ms, median 1 to 2 s.` It covers the days asked for, up to the 30 that are kept, reads `average unknown` or `median unknown` when a stored figure is missing or invalid, and exits zero when nothing was measured. `--by-model` leaves the line out, because latency is not recorded per model. The line just before it counts chat requests that still failed after any fallback model, by cause, over the same days. For example, `Failed requests (7 days): 3 after any fallback model: throttled 2, access denied 1.` When nothing failed in those days the line is left out, as it is with `--by-model`.
+
+Directly after its Total line, `wp ai-chat-bedrock usage` also says when Bedrock did not report complete token counts for some chat requests, for example `Token usage unknown for 2 requests in this window: Bedrock did not report complete token counts for them, so the token totals above are a lower bound.` A chat request is counted when its input or output token count was missing or not a number; any count it did report is still added to the totals. Embedding, rerank and speech requests are not counted. Requests recorded before 1.74.1 were never classified, so they are not counted and the line gives no "N of M" figure. The line is left out when there is nothing to report, and with `--by-model`. Only a per-day count is stored, under the same 30-day retention.
 
 = Why do I receive AccessDeniedException or a model access error? =
 
-Confirm that the model is available and enabled in the configured AWS Region, the model ID is correct, and the IAM identity can call `bedrock:InvokeModel` for the required resource. Some models use inference profiles with different IDs and IAM resources.
+Amazon Bedrock no longer has a Model access page: a model is turned on for the AWS account the first time it is called. That first call fails when the identity may not subscribe through AWS Marketplace, when the account has no payment method, or, for Anthropic models, before the one-time use case form is submitted. Opening the model once in the Bedrock console playground as an administrator settles all three, and the chat's error names which one it was. Otherwise, check the model ID, whether it needs an inference profile ID, and that the identity can call `bedrock:InvokeModel` on it.
 
-= Why can guests not use the chat after upgrading? =
+= Does the chat work on a multilingual site? =
 
-Version 1.1.0 defaults to signed-in users to reduce the risk of anonymous scripts generating unbounded AWS charges. An administrator can explicitly enable guest access and configure a request limit.
+Yes, with Polylang or WPML. The chat title, welcome message and suggested questions are listed for translation under "AI Chat for Amazon Bedrock" in Languages > Translations (Polylang) or String Translation (WPML), including those of each profile, and each edition of the site shows its own. Answers are asked for in the language of the page, and with Polylang are drawn from pages in that language first. Keep the system prompt in one language; it is not translated. The chat's own buttons and notices, and the plugin's admin screens, come in Simplified Chinese and Japanese with the plugin, and in other languages once translate.wordpress.org has them.
+
+= Why can guests not use the chat? =
+
+The chat defaults to signed-in users to reduce the risk of anonymous scripts generating unbounded AWS charges. Guests see a sign-in link that brings them back to the same page; the `ai_chat_bedrock_sign_in_url` filter can point it at a custom sign-in page, or hide the chat from guests by returning an empty string. An administrator can explicitly enable guest access and configure a request limit.
 
 = Are AWS credentials stored in plaintext? =
 
@@ -158,9 +209,9 @@ Newly saved credentials are encrypted with authenticated encryption derived from
 
 = Can I use temporary AWS credentials? =
 
-Yes. Configure the access key, secret key, and session token together, or define all three constants in `wp-config.php`.
+Yes. Configure the access key, secret key, and session token together, or define all three constants in `wp-config.php`. A short-term Amazon Bedrock API key also works, and Diagnostics warns that it expires within 12 hours.
 
-= Does version 1.2.0 stream responses? =
+= Does the chat stream responses? =
 
 Yes. Streaming is the default and uses an authenticated POST request with Server-Sent Events. The removed 1.0.x implementation was unsafe because it used a GET EventSource that placed conversation data in URLs and issued duplicate Bedrock requests. If the PHP cURL extension is missing or a proxy buffers the stream, the chat falls back to one buffered request automatically.
 
@@ -194,30 +245,35 @@ No. Amazon Bedrock and AWS are trademarks of Amazon.com, Inc. or its affiliates.
 
 = How does streaming work, and where do credentials come from? =
 
-Streaming is on by default. Each message sends one authenticated POST request to a plugin REST route, and Bedrock response events are relayed to the browser with Server-Sent Events. Conversation content never appears in a URL, and one visitor message still results in exactly one Bedrock invocation. Streaming needs the PHP cURL extension; when it is unavailable, disabled or interrupted, the chat falls back to a single buffered request so answers are still delivered.
-
-Credentials are resolved in this order: `wp-config.php` constants, encrypted WordPress settings, environment variables, an ECS or EKS task role, then an EC2 instance role using IMDSv2. The last three let a site on AWS run with no long-lived keys in WordPress at all. Role credentials are cached encrypted and refreshed before expiry, role lookups can be disabled with the `ai_chat_bedrock_use_role_credentials` filter, and the active source is shown in the settings without revealing secrets.
+Each message is one authenticated POST to a plugin REST route, relayed to the browser with Server-Sent Events, with a buffered fallback when PHP cURL is unavailable. Credentials come from an API key, `wp-config.php` constants, encrypted settings, environment variables, an ECS or EKS task role, or an EC2 instance role, in that order; Diagnostics shows which one is used. [The full order and caching](https://github.com/noteflowai/ai-chat-for-amazon-bedrock/blob/main/docs/faq.md#how-does-streaming-work-and-where-do-credentials-come-from).
 
 = What can the agent do with tools, and what stops it? =
 
-An authenticated conversation can call tools from an administrator-configured MCP server. Tool calls execute on the WordPress server and their results go back to Bedrock for the final answer, always framed as untrusted data.
-
-Tool use is governed by a policy layer:
-
-* A capability is required to use tools at all, defaulting to `edit_posts`.
-* Tools that appear to change data are blocked until an administrator allows them, and stay administrator-only.
-* Up to five calls run per round, rounds are configurable from 1 to 5, and the final round answers without tools so a conversation always terminates.
-* Every call is audited with the tool, round, outcome, duration and parameter key names. Values, output and chat content are never stored.
-
-While the agent works, the chat names the tools it is running. The finished answer carries a collapsible list of every call, its round and whether it succeeded, showing metadata only. If the round limit is reached, the answer says so instead of quietly stopping.
+An authenticated conversation can call tools from an MCP server an administrator configured. A capability is required (`edit_posts` by default), tools that change data stay blocked until allowed, rounds are capped, and every call is audited without its values. [How the policy works](https://github.com/noteflowai/ai-chat-for-amazon-bedrock/blob/main/docs/faq.md#what-can-the-agent-do-with-tools-and-what-stops-it).
 
 = Can I keep the system prompt in AWS instead of in WordPress? =
 
-Point the chat at a prompt in Bedrock Prompt Management and its text replaces the local system prompt, so one prompt can be reviewed and versioned in AWS and reused by every site. Pin a version for stability or follow the draft to pick up edits. `{{site_name}}`, `{{site_description}}`, `{{site_url}}` and `{{current_date}}` are filled in; anything else is sent exactly as written. The prompt must live in the same region as the chat, the text is cached briefly, and if it cannot be read the local system prompt is used instead rather than sending an empty one.
+Yes. Point the chat at a prompt in Bedrock Prompt Management, pinned to a version or following the draft; the local prompt is used if it cannot be read. [Placeholders and caching](https://github.com/noteflowai/ai-chat-for-amazon-bedrock/blob/main/docs/faq.md#can-i-keep-the-system-prompt-in-aws-instead-of-in-wordpress).
 
 = How does semantic search differ from keyword search? =
 
-Keyword search only finds passages sharing words with the question, so "when will my parcel arrive" misses "Getting parcels to you". Choose an embedding model and the plugin indexes published content, then matches questions by meaning. Indexing runs in small batches from the settings screen, unattended through WP-Cron, or with `wp ai-chat-bedrock index`. Editing a post marks it for re-indexing, and keyword search runs when nothing relevant is found. Questions the site does not cover return no context.
+Choose an embedding model and questions are matched by meaning, not shared words, over published content as a signed-out visitor sees it. Vectors live in the WordPress database or, for a larger site, in Amazon S3 Vectors in your AWS account. [Indexing, S3 Vectors, filters and languages](https://github.com/noteflowai/ai-chat-for-amazon-bedrock/blob/main/docs/faq.md#how-does-semantic-search-differ-from-keyword-search).
+
+= What does reranking do? =
+
+A reranking model scores up to eight passages from site content and the knowledge base against the question and keeps only the best. It is one extra request per question, shown apart on the dashboard, and the passages are used as before if it fails. [Thresholds and IAM](https://github.com/noteflowai/ai-chat-for-amazon-bedrock/blob/main/docs/faq.md#what-does-reranking-do).
+
+= Can the chat show where an answer came from? =
+
+Turn on Show sources under Answer grounding and up to three links are listed under each answer, to the published pages and knowledge base documents it was given. Pages that only share a single word with the question are not listed.
+
+= What are the fixes for other plugins? =
+
+The Fixes for other plugins tab has small, optional adjustments for FluentAuth, Polylang and Yoast SEO. Each is off until you turn it on, and does nothing while the plugin it adjusts is inactive: read-only GitHub sign-in, social-only registration, an hreflang x-default for search engines, and crediting articles to the organization in Yoast's structured data.
+
+= Why do all guests share one rate limit behind a CDN? =
+
+Behind a load balancer or CDN every guest arrives from the proxy's address. If you control the proxy, return the address it reports from the `ai_chat_bedrock_client_ip` filter, for example CloudFront's `CloudFront-Viewer-Address` header. Never use a header a visitor can set directly, such as an unverified `X-Forwarded-For`, or anyone can escape the limit by sending a new value each time.
 
 = What happens when a model is throttled or unavailable? =
 
@@ -228,6 +284,38 @@ Model access is the most common reason a Bedrock chat stops answering: a model i
 The chat is a self-contained, responsive interface with message bubbles, a typing indicator, a live streaming caret, tool activity status and per-answer token counts. Answers can be copied, failed requests can be retried, and every message carries a timestamp. It follows dark-mode and reduced-motion preferences and keeps focus styles and screen-reader labels intact.
 
 Add up to four suggested questions and they appear as buttons above the input, disappear once the conversation starts and return when the chat is cleared. When the conversation log is enabled, each answer also gets a discreet **Was this helpful?** control; only the rating is stored, never anything about the visitor.
+
+= Can the chat remember a conversation? =
+
+Yes, under Chat > Conversation memory, which is off by default so every page starts a new conversation. **Keep it while the visitor browses** stores the conversation in the browser tab's session storage: it follows the visitor from page to page and is gone when the tab closes, and nothing is stored on the site. **Also save it for signed-in visitors** keeps a signed-in visitor's last 30 messages per chat on the site, so the conversation is there on their next visit and on another device. Saved messages are deleted after the days you set (30 by default), when the visitor clears the chat, through Tools > Erase Personal Data, and all at once when you switch the option off. Guests only ever get the browser-tab memory. Add the suggested text from Settings > Privacy to your privacy policy before turning saving on.
+
+= Can answers and posts be read aloud? =
+
+Yes, with Amazon Polly, off by default: a Listen button under chat answers and one above posts, in a voice for the page's language. Post audio is saved once and reused. New audio has a daily limit for the site and for each visitor, crawlers cannot have posts read, and posts can be kept for signed-in visitors. [Voices, costs and filters](https://github.com/noteflowai/ai-chat-for-amazon-bedrock/blob/main/docs/faq.md#can-answers-and-posts-be-read-aloud).
+
+= Can a visitor ask for a person? =
+
+Yes, under Chat > Contact requests, off by default. A Contact a person button below the chat opens a short form, and the assistant points to it when it cannot help. Requests need consent and are listed under Contact requests; Akismet, Flamingo and Joinchat are used when present. [Spam checks, email and hooks](https://github.com/noteflowai/ai-chat-for-amazon-bedrock/blob/main/docs/faq.md#can-a-visitor-ask-for-a-person).
+
+= Can I see what the chat does in Google Analytics? =
+
+Yes, under Chat > Analytics events, off by default. Opens, questions, answers, followed sources and products, ratings and contact requests go to Site Kit, MonsterInsights, Google Tag Manager, Matomo or Plausible, without message text, and wait for statistics consent where the WP Consent API is used. [Events and parameters](https://github.com/noteflowai/ai-chat-for-amazon-bedrock/blob/main/docs/faq.md#can-i-see-what-the-chat-does-in-google-analytics).
+
+= Can it answer my WeChat Official Account? =
+
+Yes, under Settings > Channels > WeChat Official Account, off by default. Followers' text messages are answered from your pages in plain text with sources, in plaintext or safe mode, within the time WeChat waits, and a new follower gets the welcome message. It works with unverified personal subscription accounts and needs no AppSecret. [Setup and limits](https://github.com/noteflowai/ai-chat-for-amazon-bedrock/blob/main/docs/faq.md#can-it-answer-my-wechat-official-account).
+
+= Can it post to my WeChat Official Account? =
+
+It makes drafts, under Settings > Channels, off by default: featured posts become articles in the account's draft box, from the editor, by an agent or on a schedule, and you publish them in the Official Accounts Platform, since WeChat lets only verified company accounts publish through its API. Followers who write 菜单 get your menu text instead of a menu. [How it works](https://github.com/noteflowai/ai-chat-for-amazon-bedrock/blob/main/docs/faq.md#can-it-post-to-my-wechat-official-account).
+
+= Can it handle my WeChat mini game's customer service? =
+
+Yes, under Settings > Channels > WeChat mini game, off by default. Players who open the game's customer service chat are welcomed and get your set answers by keyword, without AI, and the site counts players, chats, scenes and subscription choices a day without keeping their IDs. [Setup and limits](https://github.com/noteflowai/ai-chat-for-amazon-bedrock/blob/main/docs/faq.md#can-it-handle-my-wechat-mini-games-customer-service).
+
+= Can it publish to Bilibili, YouTube or Xiaohongshu? =
+
+It keeps the record and writes the copy, under Settings > Channels, off by default: a publishing kit drafts each platform's title, text and tags with your own model, you publish with the platforms' creator tools and record the address, since Bilibili and Xiaohongshu offer individual creators no publishing API. YouTube uploads go through its API once a channel is connected. [The record, embeds and uploads](https://github.com/noteflowai/ai-chat-for-amazon-bedrock/blob/main/docs/faq.md#can-it-publish-to-bilibili-youtube-or-xiaohongshu).
 
 = Can the chat float instead of sitting in the page? =
 
@@ -258,27 +346,25 @@ All content tools are optional, require the capability to edit the item, and are
 
 = Does it work with the AI features in WordPress core? =
 
-On WordPress 7.0 and later, Bedrock is registered with core's AI Client, so
-`wp_ai_client_prompt()` reaches it from any plugin that knows nothing about AWS.
-Those calls use this plugin's request path, so the guardrail, model, region, token ceiling,
-daily limit and usage accounting configured here apply to them.
+On WordPress 7.0 and later, Bedrock is registered with core's AI Client, so `wp_ai_client_prompt()` reaches it from any plugin that knows nothing about AWS. Those calls use this plugin's request path, so the guardrail, model, region, token ceiling, daily limit and usage accounting configured here apply to them.
 
-On 7.1 it also joins the connector registry, declared as storing no credential: Bedrock signs
-with IAM, not a key this site must keep. The Settings > Connectors screen lists only
-connectors with a credential to manage, so Bedrock is absent there.
+On 7.1 and later, Amazon Bedrock also appears under Settings > Connectors. On AWS it shows as connected with nothing entered, because the IAM role is used. Elsewhere, paste an Amazon Bedrock API key there: it is checked with Bedrock before it is kept, and stored encrypted. A key in the plugin settings or `wp-config.php` takes precedence. The official AI plugin counts Bedrock as connected however it signs, with an IAM role, access keys or a key in these settings, and offers its image generation once you choose an image model.
+
+Core asks for a model by what it must do, and the plugin describes each Bedrock model truthfully: image input only on models that read images, image generation only on the Stability models, and embeddings only on WordPress 7.2 and later. [More on model capabilities](https://github.com/noteflowai/ai-chat-for-amazon-bedrock/blob/main/docs/faq.md#does-it-work-with-the-ai-features-in-wordpress-core).
+
+= Can it generate or edit images? =
+
+Yes, once you choose an image model on the Model tab. Plugins that use the WordPress AI Client can
+then generate images, and with the media helpers on, the Media Library offers Remove background and
+Upscale 4× on each image. Edits are saved as new images. A prompt is checked with your guardrail
+first, because Bedrock Guardrails headers do not apply to image models, and an image the model
+filtered is reported rather than saved. Each image is a billed request to Stability AI on Amazon
+Bedrock, counted against the daily limit. The IAM policy in Diagnostics includes the image models
+you turned on.
 
 = How do I connect Claude Code, Cursor or another AI client to this site? =
 
-The plugin exposes this WordPress site as an MCP server, so clients such as Claude Code, Cursor, VS Code or an agent framework can read it.
-
-* Endpoint: `https://example.com/wp-json/ai-chat-bedrock/v1/mcp`
-* Transport: JSON-RPC 2.0 over Streamable HTTP on protocol revision 2026-07-28, with `server/discover`, `tools/list` and `tools/call`. Clients on 2025-11-25 and 2025-06-18 are still answered
-* Authentication: a WordPress Application Password works out of the box, over HTTPS
-* Tools: five read-only content tools, plus SEO suggestions, WooCommerce lookup and draft creation when site abilities are on. Every call is capability-checked and audited.
-
-Clients can connect with OAuth 2.1 instead of copying tokens: paste the endpoint, sign in to WordPress and approve, and no WordPress password reaches the client. Discovery uses `/.well-known/oauth-authorization-server` and `/.well-known/oauth-protected-resource`, client registration is dynamic, PKCE with S256 is mandatory, redirect targets must be HTTPS or loopback, authorization codes are single use, access tokens last an hour, and refresh tokens rotate so reusing one revokes the connection. Tokens are stored only as hashes. Each connection inherits the approving account's permissions and can be revoked at any time.
-
-Anonymous access and OAuth are both disabled by default. If the endpoint returns 404, open Settings > Permalinks and save once so WordPress registers pretty REST routes.
+Point the client at `https://example.com/wp-json/ai-chat-bedrock/v1/mcp` and sign in with a WordPress Application Password over HTTPS, or turn on OAuth 2.1 so the client connects by signing in and approving, with no password copied. Every tool call is capability-checked and audited; anonymous access and OAuth are off by default. [Protocol revisions, tools and OAuth details](https://github.com/noteflowai/ai-chat-for-amazon-bedrock/blob/main/docs/faq.md#how-do-i-connect-claude-code-cursor-or-another-ai-client-to-this-site).
 
 = How do I connect an external MCP server or an AgentCore Gateway? =
 
@@ -290,11 +376,29 @@ External servers are called with JSON-RPC over Streamable HTTP with a declared p
 
 Endpoints must be public HTTPS URLs. Private, loopback, link-local and credential-bearing URLs are rejected, redirects are disabled and response size is capped. Discovered tools remain subject to the tool policy above.
 
+= What does the WooCommerce integration send to Amazon Bedrock? =
+
+With Product answers on, the facts of up to four matching products (eight at most, set under WooCommerce) are sent with the question: name, link, SKU, price, stock, rating, categories, visible attributes, options and a short description, exactly as the shop shows them to any visitor. With Order questions on, a signed-in customer's question about orders or delivery adds their five most recent orders, plus any they name by number that are theirs: order number, dates, status, items, total, shipping method, tracking number and the link to the order page. Billing and shipping addresses, email, phone, payment details and customer notes are never read into the prompt. A question that is not about orders sends no order data, and a visitor who is not signed in is asked to sign in. Add the suggested text from Settings > Privacy to your privacy policy before turning Order questions on. The `ai_chat_bedrock_woocommerce_products`, `ai_chat_bedrock_woocommerce_product_facts`, `ai_chat_bedrock_woocommerce_orders` and `ai_chat_bedrock_woocommerce_order_lines` filters adjust what is sent.
+
+= Why does the chat not show a product I know is in the shop? =
+
+Only products any visitor can see are described: published, without a password, visible in the catalog or in search, and in stock when WooCommerce is set to hide out-of-stock items. A SKU in the question, such as "is ARM-6 in stock?", finds that product directly. Otherwise products are found by name and description, then by category, and a follow-up such as "how much is it?" searches with the previous question. The `ai_chat_bedrock_woocommerce_listable` filter can leave out more products.
+
 = What can an agent read from and write to my site? =
 
-Narrow abilities can be registered for agents and other plugins: search published posts and pages, read one published post or page, suggest an SEO title and meta description without saving, look up published WooCommerce products, and create a draft post.
+With site abilities on (off by default), agents can search and read published posts and pages, get SEO suggestions without saving, look up published products and create a draft. Nothing is published, updated or deleted, and orders and customers are never exposed. The abilities are in WordPress's own registry, so the official MCP adapter and `/wp-abilities/v1/` see them too. [How the declared behaviour is enforced](https://github.com/noteflowai/ai-chat-for-amazon-bedrock/blob/main/docs/faq.md#what-can-an-agent-read-from-and-write-to-my-site).
 
-Reads never return draft, private or password-protected content. The only write operation creates a new draft: nothing is published, updated or deleted, and WooCommerce orders and customers are never exposed. Draft creation requires `edit_posts`, reads require the capability configured for MCP tools, and the feature is disabled by default.
+= What does the site description tell an agent? =
+
+Turn on Site description and agents get a describe-site ability listing what the site holds as schema.org types, with counts per language, how the types relate and a sensitivity class for each property. IDs match the ones Yoast SEO and WooCommerce print in the page. The same rules decide what the index, the chat, agents and channels may use, whether or not the description is turned on, and Diagnostics lists what agents can reach. [Sensitivity rules and single-item descriptions](https://github.com/noteflowai/ai-chat-for-amazon-bedrock/blob/main/docs/faq.md#what-does-the-site-description-tell-an-agent).
+
+= Does the plugin publish an llms.txt file? =
+
+Only if you turn on llms.txt under Settings > Agents and tools. It lists what agents may see, grouped by schema.org type, with each item's language on a multilingual site: no drafts, members-only content, hidden products or pages kept out of search engines. It is served only where nothing else answers: a real llms.txt file at the site root, a page at that address and any plugin answering before the page template loads go first, and any other plugin can claim the address with the ai_chat_bedrock_llms_txt_serve filter.
+
+= What do business insights show, and to whom? =
+
+Turn on Business insights under Answer grounding. Editors see content figures, administrators also see AI usage and question figures, and store figures need the WooCommerce reports capability. Store figures come from WooCommerce Analytics with its status and date settings. Any figure counted from fewer than five orders or questions is withheld, together with one more where it could be worked out from the total. Agents get the same figures through the query-metrics ability and MCP tool, except those about visitors' questions.
 
 = Is there a command line? =
 
@@ -318,7 +422,7 @@ what a good answer says.
 == Screenshots ==
 
 1. A grounded answer on the front end, citing the pages it used, with a timestamp, a copy action and a helpfulness control.
-2. Dashboard with today's usage, a seven-day trend, a per-model breakdown of requests and tokens, and the setup checklist.
+2. Dashboard with today's usage, a seven-day trend, a per-model breakdown of requests and tokens, and what is worth setting up next.
 3. Grounding settings: site content search, semantic search with an embedding model, batch indexing progress, knowledge base and controlled abilities.
 4. Diagnostics running a live Amazon Bedrock connectivity test, with round-trip time and tokens used.
 5. Answer checks: run a set of questions whose right answer you know, and read the result by category. Every check is a program; no model judges another model.
@@ -327,348 +431,199 @@ what a good answer says.
 8. Content generator streaming a draft as it is written, before the post is created.
 9. Conversations: the content gaps this site has, each with a shortcut to draft the missing page, above the log with its filters, CSV export and per-answer token counts.
 10. Chat settings with the system prompt, an optional Amazon Bedrock managed prompt, suggested questions and streaming.
-11. Per-role request limits, so editors and administrators can be given more requests per minute than anonymous visitors.
+11. Safety and spend: a daily request limit with each visitor's share, and per-role request limits, so editors and administrators can be given more requests per minute than anonymous visitors.
 12. The least-privilege IAM policy generated for this site's own configuration, ready to paste into AWS.
 13. Drafting a first set of pages from a description of the business. Every page is a draft, and nothing existing is touched.
-
+14. On a phone the chat opens full screen above the keyboard, from a small button in the corner, and renders lists and links in its answers.
+15. Settings > Channels, one page per account: a WeChat Official Account answered from the site's pages, with whether WeChat reaches it, and featured posts sent to its draft box.
 
 == Changelog ==
 
-= 1.41.0 =
-* `wp ai-chat-bedrock eval --json` now works. It never had. WP-CLI translates --json into --format json before a command sees it, and this command declared a bare --json flag with no format parameter, so every documented use of it failed with "unknown --format parameter" and wrote nothing. The command now declares --format with table and json, so both --json and --format=json produce the report and a bare run still prints the readable form.
-* Covered the command line contract, which is the part of this plugin other people's pipelines depend on: a failing case exits nonzero, a passing run exits zero, a run that could not happen at all is an error rather than a pass, JSON mode writes exactly one document and nothing else, an inapplicable check stays null instead of counting as a pass, and --record stores a failing run as it was.
-* `--compare` reports and always exits zero, even when it shows a regression. That was already true and is now said in the help text, so nobody wires it into a pipeline expecting it to fail a build.
+= 1.74.3 =
+* WeChat drafts can leave the "Read more" address empty, for a site its readers cannot open. With the setting on, no line in the article points back to the site, and an article too long for WeChat is refused before anything is uploaded instead of being cut. Off by default.
+* Tested up to WordPress 7.2.
 
-= 1.40.0 =
-* Deactivating the plugin now removes its scheduled event. The embeddings index schedules an hourly job and nothing cleared it, so switching the plugin off left a recurring event in the site's cron array that fired every hour with nothing loaded to answer it. Settings still survive deactivation, which is deliberate; permanent cleanup still belongs to uninstall.
-* Covered the Server-Sent Events framing, which every streamed answer passes through. The text inside those frames is model output, retrieved page content and tool results, and in the SSE format a blank line ends an event while a line starting "event:" begins one. JSON encoding is what stops that text forging frames, ending the stream early, or injecting an event the browser would act on, and nothing asserted it: emitting the text raw instead produces two events where there should be one.
-* Also covered there: a hostile event name is reduced to a key, a type supplied in the payload cannot override the real event name, a payload that cannot be encoded sends nothing rather than a broken frame, and text in other languages and URLs are sent unescaped so answers stay readable.
-* Verified against a real streamed Bedrock answer rather than only constructed payloads: 35 deltas produced 35 well-formed frames with no malformed output, from a reply containing ten newlines.
+= 1.74.2 =
+* The WeChat draft read `get-wechat-pick` also returns `last_run`: when and how the last scheduled run ended, with a code for why it made no draft (drafts off, no credentials, schedule off, another run in progress, no pick, or a pick that no longer qualifies). A run that does not go on is recorded beside the last result and never replaces it.
 
-= 1.39.0 =
-* Streaming is on after a fresh install. The settings field has always labelled it the default, and every part of the plugin that reads an absent value agrees, but activation wrote 'off', so a new site had it disabled with the box unticked until someone noticed and ticked it.
-* The generated IAM policy no longer grants bedrock:InvokeModelWithResponseStream to sites that have turned streaming off. The setting is stored as the strings 'on' and 'off', and four places read it by comparing against 'off' while the policy generator used a truthiness test, which treats the string 'off' as true. A least-privilege policy that grants an action the site will never call is not least privilege.
-* Covered the gate on the streaming endpoint, which is the path most visitors actually use. Its four steps are a nonce, the guest gate, whether streaming is enabled, and a rate limit; each helper was tested alone and the composition was not. Includes the order: a request refused at the nonce must not consume the rate limit, or anyone can exhaust a visitor's allowance without holding a valid nonce.
-* Covered the state a new installation starts in, including that guests cannot chat, MCP is off and not publicly readable, no credential fields are stored, a rate limit applies from the first request, and reactivating does not overwrite a configured site.
-* The rate limit identifies a guest by an HMAC of their address rather than the address, so the limit works without the site accumulating visitor IPs. Now asserted, along with two visitors not sharing one allowance.
+= 1.74.1 =
+* `wp ai-chat-bedrock usage` says, after Total, how many chat requests had incomplete Bedrock token counts, so token totals read as a lower bound. Requests recorded before 1.74.1 are not classified. Not in `--by-model`.
 
-= 1.38.0 =
-* Two more defences turned out to be untested for the same reason as the one fixed in 1.37.0, and both are now covered. Retrieval kept drafts, pending posts and password-protected pages out of an answer through two independent layers, and both could be deleted with every suite passing. Abilities checked a capability before letting a model generate text or invoke a site ability, and that check could be deleted too. The cause in all three cases was a suite defining its own stand-in for the class, so the real implementation was never loaded.
-* Added a check that fails the build when a class is shadowed by a stand-in in the suites without any suite loading the real one. One class is exempt and the exemption states its reason. This is the third time this pattern hid something, so it is now caught structurally rather than by noticing.
-* Keyword retrieval now stops at its own result limit instead of trusting the query to honour posts_per_page, which a pre_get_posts filter can change. The knowledge base path already did this.
-* New suites for retrieval and abilities, 24 fault injections between them confirming the assertions fail when each behaviour is removed.
-* A chat request sent with message as an array, which any caller can do with message[]=x, logged a PHP warning and then sent the literal string "Array" to the model as the question. It is now refused as an empty message. The history parameter beside it had already been hardened against exactly this, so the fix follows what the surrounding code had decided.
+= 1.74.0 =
+* `wp ai-chat-bedrock usage` counts chat requests that still failed after any fallback model, by cause, over the days asked (up to 30), on a line just before Time to first text. The line is left out when none were recorded.
 
-= 1.37.0 =
-* The defence that stops a remote MCP server from injecting instructions is now covered by tests. Tool output is returned to the model wrapped in a frame that labels it as data and tells the model not to act on anything inside it. That frame could be deleted outright and all twenty-six suites stayed green, because the suite exercising tool rounds substitutes a stand-in for the class that builds it. It is now asserted against the real class, using hostile content, and five fault injections confirm the assertions fail when the frame is removed, weakened, or moved after the payload.
-* The same method's two limits, at most five tool results per round and a byte ceiling on the payload, were also unasserted and now are.
-* Added the GPL text as a licence file in the source repository. The licence was declared in three places and the file itself was missing, which only became visible when the repository became readable.
+= 1.73.1 =
+* pick-wechat-post takes an optional date: today or tomorrow (Singapore time). The content pipeline publishes after the 09:00 run, so its pick is for the next morning; the scheduled run still drafts only the post picked for its own day.
 
-= 1.36.0 =
-* The source is public again, and the plugin now points at it. The repository this plugin advertised carried version 1.0.7 and had not been touched since May 2025, so anyone checking the code behind a plugin that asks for AWS credentials found something 34 versions behind and missing 46 of its files. Plugin URI, Author URI and the Composer name now resolve to the repository the released code actually comes from.
-* Uninstall removes the two options the answer checks added in 1.32.0. They were missed, and a guard already existed for exactly this mistake: it compared the meta keys the source writes against the keys uninstall removes, because one had been missed before. It was scoped to meta keys, so the next miss landed in options and nothing failed. The comparison is now made for option names and for scheduled hooks as well.
-* The masking test no longer uses this machine's real account number, IAM role name and EC2 instance id as its input. Those were harmless in a private repository and a disclosure in a public one; AWS documentation examples exercise the same assertions.
+= 1.73.0 =
+* The scheduled WeChat run makes one draft a day, Singapore time, of the post an editor picked for the day through the pick-wechat-post ability, bound to its exact reviewed version; no pick, no draft. Every way of making a draft (schedule, editor, agent) takes the day under one lock before anything is sent, so the account gets one new draft a day; a draft request without an answer holds that day and later ones until the owner reconciles it from the draft box (reconcile-wechat-draft), and nothing is sent again on a guess. Reservation, settlement and the owner's reconciliation are serialized under one ledger lock and bound to the attempt, so an in-flight draft is never cleared or counted twice; a reservation the database did not keep sends nothing; the day's record freezes the sent articles, so only that draft can be adopted from the draft box; and the scheduled run sends the pick exactly as picked.
 
-= 1.35.0 =
-* Re-shot every catalogue screenshot. Adding the Answer checks menu entry in 1.33.0 left all of them one item short of the plugin they show, and the screen carrying the newest feature was not in the set at all, which for a directory listing means most visitors never learn it exists. Answer checks is now slots 5 and 6.
-* Merged the two Conversations screenshots into one. That page is shorter than the viewport, so the content gaps and the log are always on screen together and no framing could separate them; two captions over one picture would have padded the set.
-* Captions and file names now come from a single ordered manifest, so a renumber cannot leave a caption pointing at the wrong picture, and each capture asserts its expected content is on screen before saving.
-* No functional change.
+= 1.72.3 =
+* The bundled Japanese translation follows the ja.wordpress.org translation style guide: half-width parentheses, colons, question and exclamation marks with the guide's spacing, and a space between half-width words and Japanese text. Wording, placeholders and links are unchanged.
 
-= 1.34.0 =
-* Rewrote the directory listing. The description had grown to 2308 words across twenty subsections, which is a catalogue rather than a case for installing anything, and it sat one word under the 2500-word budget, so recent releases spent effort shaving sentences instead of writing them. It now leads with what the plugin does, then the three things it does differently, in 811 words.
-* Moved fifteen sections of detail into the FAQ tab, which the directory does not count against that budget and renders separately. Nothing was deleted: a check compares the old description against the new file statement by statement and fails on anything absent that is not listed with the wording that replaced it. It caught one dropped billing disclaimer, which is back.
-* No functional change.
+= 1.72.2 =
+* Renamed AI Chatbot, Agents & MCP for Amazon Bedrock, naming the built-in WordPress MCP server.
+* A step-by-step guide for WordPress sites on AWS, in English and Japanese, and the readme says which AWS plans include Bedrock and how new-account credits apply.
 
-= 1.33.0 =
-* Added the Answer checks screen, so the golden set is not command-line only. Edit cases, run them, and read the result by category with each check named. The command line still runs the same set and still exits nonzero for CI.
-* The screen proposes cases from questions this site was actually asked: the ones no content answered, and the ones a visitor marked unhelpful. A proposal carries the question and the expectation that follows from the record, and leaves required and forbidden text empty. Filling those in would be inventing the ground truth the set exists to hold.
-* Requires the administrator capability: a run spends money and the cases decide what a good answer means for the whole site.
+= 1.72.1 =
+* The official WordPress AI plugin now sees Amazon Bedrock as connected on sites that sign with an IAM role, access keys or a key in this plugin's settings. It looked only for a key stored on Settings > Connectors, so on those sites every AI plugin feature asked to connect a provider. Its image generation is offered once an image model is chosen, the choice that agrees to send prompts to the Stability models.
 
-= 1.32.0 =
-* Added a golden set and `wp ai-chat-bedrock eval`. The plugin could stop a bad request and could not say whether an answer that got through was any good, which leaves the most common failure unattended: a prompt edit or a model swap changes behaviour with no diff to review. Cases run through the same pipeline the chat uses and are reported by category, with a nonzero exit so the run can gate a deployment.
-* No judge model. On a deployed multi-turn agent, a built-in LLM judge surfaced 2 of 9 human-confirmed problem patterns and its gate flagged zero of 100 rounds in a batch with 23 confirmed defects (arXiv:2606.10315); in 113 of 114 rounds its own note described the defect while the score read something else. So every check here is a program, every check names its category, and the verdict is derived from the check records alone, which is what stops a detected problem from failing to reach the gate.
-* Retrieval now reports how well the best passage matched, not only that one was found. Running the new evaluation against a real site found the reason it matters: an unrelated question retrieved a passage at 0.1223 against a floor of 0.12, while genuinely answered questions scored 0.153 to 0.408. A single flag cannot tell those apart, and the content gap report is built on that flag. The threshold is unchanged, since one site's corpus is not enough to set it; a case can now require a real match instead.
-* `--compare` reports the per-category difference between two runs and refuses to read a changed number of checks as progress.
+= 1.72.0 =
+* Diagnostics and Site Health have an AI agents line: what is turned on for agents and tools (the site description, llms.txt with its address, the site content abilities, and the WordPress MCP server with how it is reached), which of them follow the public-content rule, and where to turn the rest on. A real llms.txt file at the site root, which AI tools get instead, is named as such.
+* Developers: AI_Chat_Bedrock_Ontology::agent_surface() returns these settings in one place, and Diagnostics reads them from it.
+* The Live Preview on WordPress.org shows llms.txt and the site description, and leaves out WordPress's sample post and page.
 
-= 1.31.0 =
-* Diagnostics no longer prints the whole caller ARN. It kept the full AWS account number and, for an assumed role on EC2, the session name, which is the instance id. Admins share that screen in support threads and screenshots, and neither identifier is needed to answer which role is in use. The account is now masked to its last four digits and the session name is dropped; the role or user name, which is the useful part, is unchanged.
-* The generated IAM policy is untouched: it has to stay pasteable, so it keeps the real account wherever an ARN needs one.
-* Refreshed nine catalogue screenshots. They predated the Site Pages menu item added in 1.18.0, so every one showed a sidebar the plugin no longer has, and the Diagnostics shot predated the guardrail and knowledge base checks added in 1.27.0.
-
-= 1.30.1 =
-* Corrected a claim in 1.30.0. Amazon Bedrock is registered with the WordPress 7.1 connector registry, and any plugin reading `wp_get_connectors()` sees it, but it does not appear on the Settings > Connectors screen: that screen renders only connectors with a credential to manage, and Bedrock has none to store. Confirmed by registering two connectors of the same shape, one declaring an API key and one declaring none; only the first was shown. Making the card appear would mean claiming a credential method Bedrock does not use.
-* No functional change. The AI Client integration, the governance checks and the usage accounting are unaffected.
-
-= 1.30.0 =
-* Registered Amazon Bedrock with the AI Client that WordPress 7.0 added, so `wp_ai_client_prompt()` reaches it from any plugin. Those calls go through this plugin's request path, so the guardrail, model, region, token ceiling, daily limit and usage accounting a site has already configured apply to them as well.
-* Registered Bedrock with the WordPress 7.1 connector registry, declared as storing no credential. Bedrock signs with IAM, and the alternative would have put a field in front of site owners inviting them to paste a long-lived key into the database.
-* The pre-flight check spends nothing, because WordPress runs it for support probes as well as generations; a plugin asking whether a feature exists cannot consume a visitor's budget. Tokens are still counted where they are spent.
-* The provider declares only the options it honours, with their real limits, so WordPress reports no matching model rather than handing over a request that is then quietly ignored.
-* Nothing loads on WordPress without the AI Client, so 6.x installations are unaffected.
-
-= 1.29.0 =
-* Updated the MCP server and client to protocol revision 2026-07-28, which removes the initialize handshake and protocol-level sessions and carries the version, capabilities and identity on each request. WordPress is stateless anyway, so this fits it better than what came before.
-* Added server/discover, which the revision requires, plus deterministic tool ordering and cache hints on list results.
-* Clients on 2025-11-25 and 2025-06-18 keep working and receive exactly what they received before. A revision this site does not speak is refused with the error code the specification reserves for it.
-* The client declares its revision on every request and retries once on an older one if a server refuses.
-
-= 1.28.0 =
-* Added configuration transfer: download everything except credentials as a file, and apply it on another site. Useful for moving a staging setup into production without retyping thirty five fields.
-* AWS keys and MCP tokens are never written to the file. They are encrypted for one site, so they would be useless elsewhere, and a configuration file is not a safe place for them. Credentials already present on the receiving site are left untouched.
-* Imported values go through the same validation the settings screens use, and only known options are written.
-* Fixed the settings validator depending on a function that only exists inside the admin area, which would have broken any non-admin caller.
-
-= 1.27.0 =
-* Diagnostics now checks a configured guardrail and reports its name, version and readiness. Amazon Bedrock refuses every request when the guardrail identifier is wrong, so this used to be discovered by a visitor rather than on the settings screen.
-* Diagnostics also checks a configured knowledge base. An identifier of the wrong shape is caught without calling AWS, and anything plausible is tried for real.
-* A rejected guardrail now produces a message naming the guardrail instead of pointing at the IAM policy.
-
-= 1.26.0 =
-* An MCP server that does not answer now says why. The status column said only "Unavailable" while the reason, whether the host was unreachable, the credentials were rejected or the endpoint returned an HTTP error, was being discarded.
-* The reason is length limited and inserted as text, since a remote server controls part of it.
-
-= 1.25.1 =
-* Saving settings now confirms it. The page displayed notices for its own slug while WordPress registers the built-in confirmation under another, so a save came back silently with no way to tell whether it had worked.
-
-= 1.25.0 =
-* The chat title is now a second level heading instead of a third, which skipped a level under the page title on the front end and on the Test Chat screen.
-* The editor assistant sidebar no longer uses WordPress APIs deprecated in 6.6, so it will not quietly disappear when they are removed. Older versions still work through a fallback.
-
-= 1.24.0 =
-* Fixed the Amazon Bedrock Chat block, which could not be inserted in the block editor at all. Its editor script was registered without dependencies, so it ran before the editor libraries existed and failed silently.
-* The block now offers a menu of the chat profiles that exist, instead of asking for a profile key typed from memory.
-* Uninstall now removes the marker left on scaffolded pages, which was being left behind.
-
-= 1.23.0 =
-* The chat no longer renders for visitors when it cannot answer. Until now a fresh install showed a working-looking chat that failed on the first message.
-* Administrators see a short message in its place saying what is still missing, with a link to finish the setup. Visitors see nothing at all.
-* The floating widget stays silent in that state rather than putting a notice in the footer.
-
-= 1.22.0 =
-* Added a Stop button while an answer is streaming. Whatever has arrived is kept, and stopping is not reported as an error.
-* Stopping now stops the Amazon Bedrock request too. Measured on a 3,939 character answer: stopping after 222 characters took 1.3 seconds instead of 8.9, so the rest was never generated or billed.
-* A visitor closing the tab has the same effect. Until now the server carried on consuming the answer nobody was reading.
-
-= 1.21.0 =
-* Fixed the chat being close to unusable with a screen reader. Streaming rewrote the whole answer into a live region on every chunk, so one short answer was read out fifteen times over. Answers are announced once now, when complete, from a dedicated region.
-* Announcements use the rendered text rather than the raw reply, so a screen reader no longer reads markdown asterisks aloud.
-* When Amazon Bedrock refuses a request the message now names the credential source that was used, and warns when temporary credentials are in use that nothing will renew.
-* Checked the visitor chat at phone width: no horizontal overflow and no tap target under 24 pixels.
-
-= 1.20.0 =
-* Fixed the dashboard checklist. The last step was written as permanently incomplete, so the list could never be finished however the site was configured. It now detects the chat block, the shortcode and the floating button, and says which one it found.
-* The checklist shows progress, and once setup is done it lists what is still worth configuring: grounding, conversation recording, a fallback model, and a guest limit when guest chat is on.
-* Each suggestion disappears once it no longer applies.
-* Fixed the seven-day usage chart drawing a small bar for days with no requests, which made idle days look busy.
-
-= 1.19.0 =
-* Added a content gap report to the Conversations screen: the questions visitors asked that no site content answered, or that they marked unhelpful, grouped by subject and counted.
-* Each gap links to the content generator with the subject filled in, so the loop from question to draft is one click.
-* Each stored exchange now records whether site content was found for the question, and the CSV export carries that column.
-* Similar wordings are grouped without stemming, so two subjects are never merged into one; the same subject may appear twice if worded very differently.
-
-= 1.18.1 =
-* Fixed accessibility on the Site Pages screen: every row of the proposed page list exposed the same name, so a screen reader could not tell the title fields apart. Names now carry the page title and follow it as you edit.
-* Removed stray hidden labels from that list which were read out as loose text.
-* Shortened the description, which repeated what the Privacy Policy section already states.
-
-= 1.18.0 =
-* Added Site Pages: describe the business, review the proposed page list, and get each page as a draft. Output is always a draft, an existing title is skipped rather than overwritten, and the theme, menus and options are untouched.
-* Bedrock failures now say what to do. A model that cannot be called on demand, a model ID the region does not offer, a model the provider retired, a missing model grant and an IAM denial were all reported with one generic message before, and each has a different fix.
-* An IAM denial now names the action that was refused.
-* Replaced a call to get_page_by_title(), which WordPress deprecated in 6.2.
-
-= 1.17.0 =
-* Diagnostics now generates the IAM policy this site actually needs, scoped to the configured models, region and optional features, with a copy button.
-* The policy covers what is easy to get wrong by hand: InvokeModelWithResponseStream is a separate action from InvokeModel, a cross-region inference profile also needs its underlying foundation model, a guardrail needs ApplyGuardrail, and an AgentCore gateway uses its own service prefix.
-* Diagnostics reports which AWS identity the credentials belong to, so a site pointing at the wrong account is obvious.
-* Added the matching entries to Common fixes, including why chat can work while streaming fails.
-
-= 1.16.0 =
-* Added per-role request limits on the Chat tab, so editors or administrators can be given more requests per minute than anonymous visitors.
-* A visitor holding several roles receives the most permissive of them, matching how WordPress capabilities accumulate.
-* Leaving a role empty keeps the site-wide limit and setting it to zero removes the override. Existing sites are unchanged until an override is added.
-
-= 1.15.2 =
-* Restored the Privacy Policy section, which 1.15.1 removed by accident while shortening an upgrade notice. The plugin behaved the same, but the data flow disclosure was missing from the readme.
-* Added a pre-release script that checks version consistency, readme limits, every test suite and the package contents, so a missing section cannot slip through again. It caught this very regression.
-* Added a WordPress coding standards ruleset and worked the code to a clean run: 623 errors and 230 warnings down to none.
-* Replaced dirname( __FILE__ ) with __DIR__, renamed view variables that shadowed WordPress globals such as $paged and $post_id, and renamed parameters that used reserved words.
-* Fixed a latent bug in the event stream parser found while tidying: the frame loop cached the buffer length without shrinking it, so a read containing several frames could stall. Added assertions for multi-frame reads and trailing partial frames.
-
-= 1.15.1 =
-* Ran the official Plugin Check against the plugin and worked through every finding: shipped errors went from ten to none, and warnings from 160 to one documented case.
-* Added the missing translator comments so strings with placeholders can be translated correctly.
-* AWS endpoints are now built in one place and can be redirected with a filter, which suits FIPS endpoints and VPC interface endpoints.
-* Global functions and uninstall variables now carry the plugin prefix, avoiding collisions with other code.
-* Environment variable reads are unslashed and sanitized, and one option write is sanitized explicitly rather than by usage.
-* Removed the manual text domain loading, which WordPress.org has handled automatically since WordPress 4.6, and the now unused class behind it.
-* Shortened two overlong upgrade notices to the 300 character limit.
-
-= 1.15.0 =
-* Added WP-CLI commands: index, index-status, diagnose and usage, so indexing and checks can run in a deploy step or from cron instead of a browser tab.
-* Added optional background indexing through WP-Cron, scheduled only while semantic search is on and removed again when it is switched off or the plugin is deactivated.
-* Indexing a large site no longer requires the settings page to stay open; a full rebuild of ten items took eight seconds from the command line in testing.
-* Tightened the legacy text domain regression check to look at translation calls rather than any occurrence of the string, so a legitimately named CLI command no longer trips it.
-
-= 1.14.1 =
-* Every settings control is now programmatically associated with its row label, so screen readers announce a name instead of an unlabelled field. Checkbox rows keep their single inline label rather than being announced twice.
-* Gave the MCP signing region input an accessible name.
-* Refreshed all catalog screenshots for the current interface and added two, covering the usage breakdown, semantic search, the streaming generator, the conversation log and managed prompts.
-* Audited all twelve plugin screens for overflow, duplicate headings, console errors and unlabelled controls; no layout or script problems remained.
-
-= 1.14.0 =
-* Added Amazon Bedrock Prompt Management support: the system prompt can come from a versioned prompt in AWS, with a settings preview of the exact text that will be sent.
-* Pinning a version keeps the prompt stable while following the draft picks up edits, both verified against a real prompt.
-* A prompt that cannot be read falls back to the local system prompt instead of sending nothing, and the reason is shown in the settings.
-* Fixed request signing for AWS paths that end in a slash. The canonical path dropped the trailing slash, so every Bedrock control plane call of that shape, including GetPrompt, failed with a signature mismatch.
-* Site variables in a prompt template are substituted, and any variable this plugin cannot resolve is listed in the settings instead of being guessed.
-
-= 1.13.0 =
-* Added semantic search: published content can be indexed with an Amazon Titan or Cohere embedding model, and questions are then matched by meaning rather than by shared words. Verified against a question keyword search could not answer at all.
-* Vectors are stored in post meta, indexing runs in batches from the settings screen, and editing a post marks it for re-indexing.
-* Relevance filtering uses a measured floor plus a relative cut instead of one fixed threshold, so an off-topic question returns no context rather than an unrelated passage.
-* Embedding requests appear in the per-model usage panel like any other Bedrock call.
-* Only published, publicly readable content is indexed or returned; drafts and password protected posts are never embedded.
-* The chat request builder now accepts conversation history as an array as well as a JSON string.
-
-= 1.12.0 =
-* Added a seven-day usage panel to the dashboard with a per-day trend and a per-model breakdown of requests and tokens.
-* Usage is now attributed to the model that actually answered, so a fallback or a profile on another model shows up separately. Failed requests are still not counted.
-* The fallback model now also covers a model identifier Bedrock does not recognize, which it reports as HTTP 400. Payload errors are still never retried.
-* Fixed usage pruning, which rebuilt each day's record and would have discarded the new per-model counters.
-* Streaming now keeps a small copy of the first response bytes, because the event-stream parser consumed the body and an HTTP error message was gone before it could be classified.
-
-= 1.11.0 =
-* The content generator now streams the draft as it is written instead of leaving the screen blank until the model finishes. In testing the first text appeared after about 1.5 seconds of a 4.5 second generation.
-* The draft post is only created after the model completes, so an interrupted or failed generation leaves no orphan post.
-* The generator form still works without JavaScript, falling back to the previous synchronous submission.
-* Moved Server-Sent Events framing into one shared class used by both the chat stream and the generator, so the two cannot drift apart.
-* Split the generator into request preparation and draft creation, which is what let the streaming route reuse the same permission checks, limits and prompt.
-
-= 1.10.0 =
-* Added an optional fallback model. When the main model is denied, throttled or unreachable, the request is retried once on the fallback and the reply says which model answered.
-* Streams are only retried before any text has been sent, so a fallback can never duplicate output.
-* Requests refused for other reasons, such as an invalid payload, missing credentials or the daily limit, are never retried.
-* When the fallback also fails, the primary error is still reported but now carries the fallback outcome so the cause is diagnosable.
-* Registered the conversation log with WordPress' personal data export and erase tools, so privacy requests cover stored chat content.
-* Bedrock HTTP failures now carry the status code internally, which is what makes retry decisions possible.
-
-= 1.9.1 =
-* Renamed the plugin to AI Agents & Chat for Amazon Bedrock, which describes the governed tool-using agent it has become. The plugin slug, text domain and settings are unchanged, so nothing needs to be reconfigured.
-* Tool rounds now report which tools ran, instead of only how many, while the agent is working.
-* Answers that used tools gain a collapsible step trace listing each tool, its round and whether it succeeded. Parameter values and tool output are never included, matching the audit log.
-* Reaching the tool round limit is now stated in the answer instead of silently truncating the agent loop.
-* Tool names in the trace and status line are shown in a readable form, such as core/get-site-info, with the internal identifier available on hover.
-* Fixed WordPress Abilities used as chat tools, which could never run: the MCP handler claimed every ability call because it shares the owner___tool shape, and failed it as an invalid server.
-
-= 1.9.0 =
-* Added suggested questions that appear as buttons above the chat input, with a per-profile list and a global default.
-* Added answer feedback: visitors can mark an answer helpful or not, and only the rating is stored.
-* Added search, source and rating filters, pagination and CSV export to the conversation log, with spreadsheet formula characters neutralized in the export.
-* Added a media library bulk action that generates alt text for up to 20 selected images at once, skipping images that already have alt text.
-* Added result notices after alt text generation, reporting how many images were described, skipped or failed.
-* The floating chat now stays open while a visitor browses other pages in the same tab.
-* Fixed conversation log pruning, which dropped the entry identifier and rating so feedback could not be stored after a prune.
-
-= 1.8.0 =
-* Added optional media helpers: a Generate alt text action in the media library that describes images with a Bedrock vision model, and a Generate excerpt button in the block editor sidebar.
-* Existing alt text is preserved unless overwriting is requested, unsupported file types are refused, and images are downscaled before being sent.
-* Split the settings screen into five tabs, which reduced its height from about 3090 to about 970 pixels, and made each tab save only its own fields so other tabs keep their values.
-* Split the MCP screen into Servers, AI clients, Tool policy and Activity sections, which reduced its height from about 2070 to about 1225 pixels; the page stays fully readable without JavaScript.
-* Added Settings and Diagnostics links to the plugin row on the Plugins screen.
-* Added a copy button, a timestamp and a retry action to chat messages.
-* Added an administrator notice when no usable AWS credentials are found, linking to the settings screen.
-* Fixed the floating chat, whose styles and script were queued too late in the footer, leaving the launcher invisible and unable to open.
-* Hardened settings saving so a submission without the tab field list, such as a cached form, no longer resets unrelated settings to their defaults.
-
-= 1.7.0 =
-* Added a floating chat mode for the shortcode and block, plus an optional site-wide floating chat that skips pages already containing a chat.
-* Added a content generator that turns a topic into a draft post with a chosen tone, length, language and optional source notes.
-* Converted generated markdown into paragraph, heading and list blocks, with headings escaped and bodies capped.
-* Rebuilt the translation template, which had been left at the 1.1.0 string set; it now covers all 514 translatable strings with file references and translator comments.
-
-= 1.6.0 =
-* Added named chat profiles so one site can run several chats with their own model, prompt, presentation, guest access, grounding and limits.
-* Added a Chat Profiles admin screen with per-profile shortcodes, and a profile attribute for the chat block and shortcode.
-* Validated profile keys from untrusted input against the stored profiles, so an unknown key falls back to the main settings and cannot unlock guest access.
-* Applied rate limiting per profile instead of one shared bucket.
-* Allowed the Bedrock client to receive per-request model, token and temperature overrides while access flags stay server-side.
-
-= 1.5.0 =
-* Added an optional block editor assistant with improve, shorten, expand, summarize, title suggestion and translate actions; suggestions are never saved automatically.
-* Added an optional conversation log with a 200-entry cap, configurable retention from 1 to 90 days, per-user deletion and one-click clearing.
-* Added a Conversations admin screen showing stored exchanges, token totals and the oldest entry.
-* Recorded editor assistant requests under their own source so they can be reviewed separately.
-* Extended uninstall cleanup to conversation, OAuth and site ability options.
-
-= 1.4.0 =
-* Added an OAuth 2.1 authorization server so MCP clients can connect by signing in to WordPress and approving, with no token copying.
-* Added authorization server and protected resource discovery documents at the standard well-known paths.
-* Added dynamic client registration, mandatory PKCE S256, single-use authorization codes, and HTTPS or loopback redirect validation.
-* Added bearer token authentication for the MCP endpoint, with hashed token storage, one-hour access tokens and rotating refresh tokens.
-* Revoked a connection automatically when a rotated refresh token is reused.
-* Added a connected clients list in the MCP settings with individual and bulk revocation.
-
-= 1.3.0 =
-* Rebuilt the built-in WordPress MCP server on JSON-RPC 2.0 over Streamable HTTP, so standard MCP clients can now connect; the previous custom routes could not be used by any MCP client.
-* Added `initialize` with protocol-version negotiation, `tools/list`, `tools/call`, `ping`, batch requests and notification handling.
-* Exposed the controlled site abilities through the MCP server: SEO suggestions, WooCommerce product lookup and draft-only post creation, each capability-checked.
-* Recorded every MCP server tool call in the audit log with metadata only.
-* Kept the legacy discovery and tool routes for existing integrations.
-
-= 1.2.0 =
-* Added streaming Bedrock responses over an authenticated POST request with Server-Sent Events, enabled by default.
-* Added automatic fallback to a buffered request when streaming is unavailable, disabled, or interrupted.
-* Added an AWS credential provider chain covering environment variables, ECS and EKS task roles, and EC2 instance roles (IMDSv2).
-* Cached temporary role credentials encrypted, with refresh before expiry and invalidation when settings change.
-* Fixed SigV4 canonicalization so model identifiers containing colons or slashes are signed correctly; affected requests previously failed with a signature mismatch.
-* Replaced the fixed model list with live discovery of Bedrock models and cross-region inference profiles, and expanded the region list.
-* Added a diagnostics screen and Site Health check covering credentials, region, model, streaming, encryption, guest access and MCP, with an optional live connectivity test.
-* Added an Amazon Bedrock Chat block with server-side rendering alongside the existing shortcode.
-* Added optional Amazon Bedrock Guardrails support and a site-wide daily request limit.
-* Added request and token usage counters with 30-day retention; counters never include prompts or responses.
-* Added MCP tool governance: a required capability, per-tool allow list, administrator-only handling of tools that change data, configurable multi-round tool loops, and a metadata-only audit log.
-* Replaced the custom MCP request format with JSON-RPC over Streamable HTTP, so standard MCP servers and Amazon Bedrock AgentCore Gateway endpoints work; the previous format is still accepted as a fallback.
-* Added MCP authentication choices: none, an encrypted bearer token, or AWS SigV4 for AgentCore Gateway.
-* Added WordPress Abilities API support: this plugin registers text generation and status abilities, and abilities registered by other plugins can be offered to the chat model under the tool policy.
-* Added answer grounding from published site content and from an Amazon Bedrock knowledge base, inserted as clearly labelled reference data.
-* Added optional narrow site abilities: published content search and read, SEO suggestions, WooCommerce product lookup, and draft-only post creation.
-* Redesigned the chat interface with message bubbles, a typing indicator, a streaming caret, tool status, token counts, dark-mode and reduced-motion support.
-* Redesigned the admin experience with a status dashboard, quick-start checklist and usage overview.
-* Shared one validated request builder between the streaming and buffered endpoints.
-* Extended uninstall cleanup to usage counters, model caches, credential caches, tool policy and the audit log.
-
-= 1.1.0 =
-* Added encrypted AWS credential storage and `wp-config.php` credential constants.
-* Added AWS session-token support for temporary credentials.
-* Disabled guest chat by default and added configurable per-visitor rate limits.
-* Removed duplicate and arbitrary-option AJAX handlers.
-* Removed the duplicate-request EventSource implementation and conversation data in URLs.
-* Moved MCP tool-result processing entirely to the server.
-* Added HTTPS-only, SSRF-resistant MCP requests with response-size and redirect limits.
-* Made WordPress MCP routes authenticated by default and restricted them to published, non-sensitive content.
-* Removed unconditional prompt/tool logging and ensured debug logs contain metadata only.
-* Fixed AI-response and admin-notice XSS paths.
-* Removed PHP sessions and the unused chat-history table.
-* Added strict settings, message, history, model, and REST input limits.
-* Unified the `ai-chat-for-amazon-bedrock` text domain.
-* Completed uninstall cleanup and added automated security regression checks.
-
-= 1.0.7 =
-* Added Model Context Protocol client, server, management, and tool integration.
-
-= 1.0.6 =
-* Improved escaping, internationalization, and direct-file-access protection.
-
-= 1.0.5 =
-* Added additional Bedrock models and chat customization.
-
-= 1.0.0 =
-* Initial release.
+= 1.71.1 =
+* A WeChat editorial review now binds what readers get, the exact article the writer would send with its title, excerpt, cover and image bytes, and no longer the plugin's code files. An update that changes nothing a reader sees keeps the review; one that changes the output still asks for a fresh review. Reviews recorded before this version need one fresh review.
 
 == Upgrade Notice ==
+
+= 1.74.3 =
+WeChat drafts can leave the "Read more" address empty. Off by default; drafts are unchanged until you turn it on.
+
+= 1.74.2 =
+The WeChat pick read shows why a scheduled run made no draft. Drafts and their timing are unchanged.
+
+= 1.74.1 =
+`wp ai-chat-bedrock usage` flags chat requests whose token counts Bedrock did not fully report. Requests recorded before this version are not classified.
+
+= 1.74.0 =
+`wp ai-chat-bedrock usage` shows failed requests by cause. This changes command output only; stored data is the same.
+
+= 1.72.2 =
+New name and a getting-started guide for sites on AWS; no change to how the plugin works.
+
+= 1.72.1 =
+The WordPress AI plugin now works with Bedrock on sites that sign with an IAM role or keys in this plugin's settings.
+
+= 1.72.0 =
+Diagnostics shows what AI agents and tools can reach on your site, and where to turn the rest on.
+
+= 1.71.1 =
+Plugin updates no longer invalidate WeChat editorial reviews unless the article readers get changes. Reviews recorded before 1.71.1 need one fresh review.
+
+= 1.71.0 =
+Optional llms.txt written from the site description. Every use of a post now follows the description's sensitivity policy; products hidden from the catalog stay out of answers and agents.
+
+= 1.70.0 =
+Prepare and independently review a public WeChat edition before automatic drafting. Keep one draft writer and schedule owner; this release does not enable drafting or publish articles.
+
+= 1.69.0 =
+Automatic WeChat drafting now requires a current curated review. Review existing candidates before the next scheduled draft; missing or changed native drafts require reconciliation.
+
+= 1.68.0 =
+MCP access is saved with a Save button, and every MCP save is confirmed.
+
+= 1.67.1 =
+Security fix for the chat's answer formatting and WeChat drafts. Update recommended.
+
+= 1.67.0 =
+Optional publishing kits and recording published addresses by hand; a full-screen chat on phones and an accent colour for the chat.
+
+= 1.66.0 =
+Optional publishing record, Bilibili embeds and YouTube uploads; drafts and a keyword menu for a WeChat Official Account; customer service for a WeChat mini game; settings grouped by task. With a daily limit, each visitor now gets a share of it.
+
+= 1.65.0 =
+Optional answers for a WeChat Official Account, streamed time to first text on the dashboard and in WP-CLI, faster pages on hosts outside AWS before credentials are set, and PHP 8.5 support.
+
+= 1.64.0 =
+Pages your SEO plugin marks noindex are no longer used for answers; Answer grounding can include them again. Optional contact requests and analytics events, WP Consent API support, and fairer read-aloud limits.
+
+= 1.63.0 =
+Amazon Bedrock appears under Settings > Connectors: connected through the IAM role, or with an API key that is checked and stored encrypted. Renamed AI Chatbot & Agents for Amazon Bedrock.
+
+= 1.62.0 =
+Optional business insights: content, chat, AI usage and WooCommerce figures over a period, asked in words or queried by agents, with small counts withheld. Off until enabled.
+
+= 1.61.0 =
+An optional site description for agents: schema.org types, counts per language, relations and data-sensitivity rules, through an ability and the MCP server. Off until enabled.
+
+= 1.60.0 =
+Optional reading aloud of chat answers and posts with Amazon Polly. It is off until enabled, and then needs polly:SynthesizeSpeech for the AWS identity.
+
+= 1.59.0 =
+Optional conversation memory, in the browser tab or saved for signed-in visitors, and a fix for long conversations in Chinese and Japanese. Memory is off until enabled.
+
+= 1.58.0 =
+Optional reranking of retrieved passages with Cohere or Amazon rerank models, and S3 Vectors filtering before the search. Reranking is off until enabled.
+
+= 1.57.0 =
+A full WordPress AI Client provider: image input, JSON, Stability image generation and embeddings. Media Library background removal and upscaling. All new features are off until enabled.
+
+= 1.56.1 =
+WooCommerce order questions send a customer's orders only when the question is clearly about an order.
+
+= 1.56.0 =
+WooCommerce: product answers with live prices and stock, order questions for signed-in customers, and a product description assistant. All off until enabled.
+
+= 1.55.1 =
+Chinese and Japanese list separators in the admin.
+
+= 1.55.0 =
+The whole admin, not only the chat, in Chinese and Japanese.
+
+= 1.54.0 =
+The popup's Send button is no longer hidden by themes like Blocksy. New Color scheme setting; the chat is now light unless set to follow the device. Indexing no longer uses up the daily request limit.
+
+= 1.53.0 =
+The dashboard counts failed Bedrock chat requests by cause, today and over seven days. Counters only; no messages are stored.
+
+= 1.52.1 =
+The token count under each answer in Chinese and Japanese.
+
+= 1.52.0 =
+The chat's buttons and notices in Chinese and Japanese.
+
+= 1.51.1 =
+With Polylang, the chat's strings are listed once for translation instead of twice.
+
+= 1.51.0 =
+Multilingual chats reply in the language of the page, their title, greeting and suggested questions can be translated with Polylang or WPML, and source links show titles without HTML entities.
+
+= 1.50.0 =
+Security fix: blocks Block Visibility shows only to signed-in visitors could be indexed from the settings screen. Rebuild the index after updating. Guests now see a sign-in link in a members-only chat.
+
+= 1.49.0 =
+Optional Amazon S3 Vectors search over every passage, members-only text kept out of answers, OAuth tokens limited to MCP, a working Stop button, and settings tabs that no longer reset each other.
+
+= 1.48.0 =
+Choose a 7, 30 or 90-day period for the content gaps panel and its CSV. The default 30-day view and download are unchanged.
+
+= 1.47.6 =
+Plural forms and site date formats throughout wp-admin, clearer MCP and profile screens, and an accurate site builder summary.
+
+= 1.47.5 =
+The setup notice can be dismissed, and running answer checks saves your edits first and cannot be sent twice.
+
+= 1.47.4 =
+Tidier settings screens: import and export on its own tab, clearer profile limits and status badges.
+
+= 1.47.3 =
+Guest ratings on profile chats, the block's editor preview and popup mode, and confirmations before deleting.
+
+= 1.47.2 =
+Fixes the Test Chat screen in wp-admin, where the chat did not respond.
+
+= 1.47.1 =
+Fixes "Amazon Bedrock could not be reached" on sites whose VPC has a private-DNS interface endpoint for Bedrock.
+
+= 1.47.0 =
+Adds a protected CSV download to the Content gaps panel. Existing logging settings and stored conversations are unchanged.
+
+= 1.46.0 =
+Connect with an Amazon Bedrock API key instead of an IAM user. gpt-oss, Qwen3, DeepSeek R1, Llama 4, Mistral Large and Kimi now answer through the Converse API, and Claude prompts are cached.
+
+= 1.45.0 =
+Makes Claude Sonnet 5, Opus 5.5 and other current Claude models work; Bedrock rejected every request the plugin sent them. Also stops a missing model setting falling back to a retired model.
+
+= 1.44.0 =
+New installations defaulted to a model its provider has retired, so the first question failed. Existing sites that already chose a model are unaffected.
+
+= 1.43.0 =
+Fixes a fault that could produce a fatal error on sites where the AI client library WordPress bundles is incomplete. Worth taking.
+
+= 1.42.0 =
+The abilities this plugin defines were never reaching the WordPress Abilities registry, so AI clients reading it saw nothing from this plugin. They register now, and declare what each one does.
 
 = 1.41.0 =
 The documented wp ai-chat-bedrock eval --json had never worked, because WP-CLI maps --json onto a format parameter the command did not declare. Both --json and --format=json now work.
@@ -818,6 +773,22 @@ Security and reliability release. Review the AWS credential settings after upgra
 
 Chat messages and the configured system prompt are sent to Amazon Bedrock. When MCP tools are enabled for authenticated users, relevant tool parameters are sent to the selected external MCP server and tool output is sent to Amazon Bedrock to complete the answer. Review AWS and each MCP provider's privacy terms before use.
 
+When semantic search is on, the text a signed-out visitor can read on each published post is sent to Amazon Bedrock to create embeddings, and each question is embedded the same way. With a reranking model chosen, the question and the passages found for it are also sent to that model on Amazon Bedrock. With Amazon S3 Vectors chosen, those passages and their vectors are stored in the vector bucket of your own AWS account, labelled with the site and post they came from. Uninstalling the plugin does not delete them; delete the index in AWS.
+
 Conversation logging is disabled by default, and with it off no chat content is written to the database. When an administrator enables it, questions and answers are stored for the configured retention window, capped at the 200 most recent exchanges, and can be deleted per user or in full from the Conversations screen. Administrators are responsible for disclosing this recording to visitors.
 
-The plugin creates no custom database tables; the optional log is kept in a WordPress option and is reachable through Tools > Export Personal Data and Erase Personal Data. Request limiting stores a salted hash-derived transient counter for each visitor for up to one minute. Debug logging is optional and records only redacted operational metadata. Administrators are responsible for disclosing these data flows and obtaining any consent required in their jurisdiction.
+Conversation memory is off by default. In browser-tab mode the conversation is kept in the visitor's own session storage and nothing is stored on the site. When saving for signed-in visitors is on, their questions, answers and the links listed under each answer are stored in their user data on this site, up to 30 messages per chat, for the configured number of days. They are deleted when the visitor clears the chat or the option is switched off, and are reachable through Tools > Export Personal Data and Erase Personal Data.
+
+Reading aloud is off by default. With Listen under answers on, the text of an answer is sent to Amazon Polly when the visitor presses Listen, and the audio is not kept. With Listen to this post on, the text a signed-out visitor can read on the post is sent to Amazon Polly the first time someone listens, and the audio is kept in the uploads folder until the post changes or the option is switched off. Nothing about the visitor is sent.
+
+Contact requests are off by default. When a visitor sends one, the name, email address, phone number and message they enter, the page and, if they choose, the conversation are stored on this site for the days set (180 by default), with their consent. With Akismet set up, the request, IP address and browser are sent to Akismet to check for spam. Requests are reachable through Tools > Export Personal Data and Erase Personal Data, and uninstalling deletes them.
+
+Business insights are off by default. They are worked out on the site from content, the conversation log, usage counters and WooCommerce Analytics, and only totals are shown; those from fewer than five orders or questions are withheld. Asking in words sends the question and the list of figures to Amazon Bedrock, never a figure.
+
+The plugin creates no custom database tables; the optional log is kept in a WordPress option and is reachable through Tools > Export Personal Data and Erase Personal Data. Request limiting stores a salted hash-derived transient counter for each visitor for up to one minute, and reading aloud a count of the characters read for that visitor for a day. Debug logging is optional and records only redacted operational metadata. Administrators are responsible for disclosing these data flows and obtaining any consent required in their jurisdiction.
+
+On a WooCommerce store with Product answers on, the public details of matching products are sent to Amazon Bedrock with each question. With Order questions on, a signed-in customer's question about orders sends their recent orders' number, dates, status, items, total, shipping method and tracking number to Amazon Bedrock; addresses, email, phone and payment details are not sent. The product assistant sends the product's own details, or its approved review texts without reviewer names, when an editor asks for a draft.
+
+With WeChat answers on, followers' text messages, passed on by WeChat (Tencent), go to Amazon Bedrock with up to three earlier exchanges, kept 30 minutes under a hash of the OpenID. Embedded Bilibili players load from Bilibili, which receives the visitor's IP address and can set cookies. YouTube uploads, off until a channel is connected with its owner's consent, send the chosen video file, title, description and tags to the YouTube Data API, under the [Google Privacy Policy](https://policies.google.com/privacy) and the [YouTube Terms of Service](https://www.youtube.com/t/terms). Mini game messages arrive through WeChat, set answers return through its API, and daily totals and a 12-hour welcome code are kept; drafts send posts' public title, text, excerpt, images and address to WeChat.
+
+When an image model is chosen, image prompts, and any image supplied for editing, are sent to Stability AI models on Amazon Bedrock in US West (Oregon) unless the site moves them to another region. The prompt is first checked with the site's guardrail in its own region. With the media helpers on, Remove background and Upscale send the selected image when an editor asks. Requests from other plugins through the WordPress AI Client send what those plugins put in the prompt, including any images.

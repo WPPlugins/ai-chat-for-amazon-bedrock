@@ -158,21 +158,27 @@ class AI_Chat_Bedrock_Rate_Limits {
 	public static function describe( $fallback ) {
 		$limits = self::all();
 		if ( empty( $limits ) ) {
-			/* translators: %d: requests per minute. */
-			return sprintf( __( 'Every visitor gets %d requests per minute.', 'ai-chat-for-amazon-bedrock' ), max( 1, (int) $fallback ) );
+			$per_minute = max( 1, (int) $fallback );
+			/* translators: %s: requests per minute. */
+			return sprintf( _n( 'Every visitor gets %s request per minute.', 'Every visitor gets %s requests per minute.', $per_minute, 'ai-chat-for-amazon-bedrock' ), number_format_i18n( $per_minute ) );
 		}
 
 		$names = self::roles();
 		$parts = array();
 		foreach ( $limits as $role => $limit ) {
 			$label   = isset( $names[ $role ] ) ? $names[ $role ] : $role;
-			$parts[] = sprintf( '%s: %d', $label, (int) $limit );
+			$parts[] = sprintf(
+				/* translators: 1: user role, 2: requests per minute for that role. */
+				_x( '%1$s: %2$d', 'user role and its requests per minute', 'ai-chat-for-amazon-bedrock' ),
+				$label,
+				(int) $limit
+			);
 		}
 
 		return sprintf(
 			/* translators: 1: comma separated role limits, 2: fallback requests per minute. */
 			__( 'Overrides in effect (%1$s). Everyone else gets %2$d per minute.', 'ai-chat-for-amazon-bedrock' ),
-			implode( ', ', $parts ),
+			AI_Chat_Bedrock_Translation::items( $parts ),
 			max( 1, (int) $fallback )
 		);
 	}

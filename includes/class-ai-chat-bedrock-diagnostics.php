@@ -19,7 +19,7 @@ class AI_Chat_Bedrock_Diagnostics {
 	 */
 	public function register_site_health_tests( $tests ) {
 		$tests['direct']['ai_chat_bedrock_configuration'] = array(
-			'label' => __( 'AI Chat for Amazon Bedrock configuration', 'ai-chat-for-amazon-bedrock' ),
+			'label' => __( 'AI Chatbot, Agents & MCP for Amazon Bedrock configuration', 'ai-chat-for-amazon-bedrock' ),
 			'test'  => array( $this, 'site_health_configuration' ),
 		);
 		return $tests;
@@ -87,6 +87,10 @@ class AI_Chat_Bedrock_Diagnostics {
 		$options = get_option( 'ai_chat_bedrock_settings', array() );
 		$options = is_array( $options ) ? $options : array();
 		$checks  = array();
+		// Asked for a fresh look, as after attaching an IAM role, nothing remembered stands in for it.
+		if ( $include_live && class_exists( 'AI_Chat_Bedrock_AWS_Credentials' ) ) {
+			AI_Chat_Bedrock_AWS_Credentials::flush_cache();
+		}
 
 		$checks[] = $this->check_php();
 		$checks[] = $this->check_credentials( $options );
@@ -96,8 +100,13 @@ class AI_Chat_Bedrock_Diagnostics {
 		$checks[] = $this->check_encryption();
 		$checks[] = $this->check_public_access( $options );
 		$checks[] = $this->check_mcp();
+		if ( class_exists( 'AI_Chat_Bedrock_Ontology' ) ) {
+			$checks[] = $this->check_agents();
+		}
+		$checks[] = $this->check_schedules();
 		$checks[] = $this->check_guardrail( $options );
 		$checks[] = $this->check_knowledge_base( $options );
+		$checks[] = $this->check_vector_store( $options );
 
 		if ( $include_live ) {
 			$checks[] = $this->check_live_invocation( $options );
@@ -122,13 +131,25 @@ class AI_Chat_Bedrock_Diagnostics {
 	private function check_credentials( $options ) {
 		$status = AI_Chat_Bedrock_AWS_Credentials::describe( $options );
 		if ( ! $status['configured'] ) {
-			return $this->result( 'credentials', __( 'AWS credentials', 'ai-chat-for-amazon-bedrock' ), 'fail', __( 'No usable AWS credentials were found. Add credentials or enable IAM role credentials.', 'ai-chat-for-amazon-bedrock' ) );
+			return $this->result( 'credentials', __( 'AWS credentials', 'ai-chat-for-amazon-bedrock' ), 'fail', __( 'No usable AWS credentials were found. Paste an Amazon Bedrock API key, add access keys, or enable IAM role credentials.', 'ai-chat-for-amazon-bedrock' ) );
 		}
 
 		$state   = in_array( $status['source'], array( 'options' ), true ) ? 'warn' : 'pass';
 		$message = $status['message'];
 		if ( 'options' === $status['source'] ) {
-			$message .= ' ' . __( 'Consider wp-config.php constants or an IAM role so keys are not stored in the database.', 'ai-chat-for-amazon-bedrock' );
+			$message = AI_Chat_Bedrock_Translation::sentences( $message, __( 'Consider wp-config.php constants or an IAM role so keys are not stored in the database.', 'ai-chat-for-amazon-bedrock' ) );
+		}
+		if ( 0 === strpos( $status['source'], 'api_key_' ) ) {
+			if ( ! empty( $status['temporary'] ) ) {
+				$state   = 'warn';
+				$message = AI_Chat_Bedrock_Translation::sentences( $message, __( 'This is a short-term key, which stops working within 12 hours. Use a long-term key or an IAM role.', 'ai-chat-for-amazon-bedrock' ) );
+			}
+			// Agents endpoints refuse API keys, so a feature that uses them needs signing credentials too.
+			$needs_signing = ! empty( $options['knowledge_base_id'] ) || ! empty( $options['prompt_id'] );
+			if ( $needs_signing && ! ( new AI_Chat_Bedrock_AWS() )->has_signing_credentials() ) {
+				$state   = 'warn';
+				$message = AI_Chat_Bedrock_Translation::sentences( $message, __( 'A Knowledge Base or managed prompt is configured, and those only accept signed requests. Add access keys or an IAM role for them; chat keeps using the API key.', 'ai-chat-for-amazon-bedrock' ) );
+			}
 		}
 		return $this->result( 'credentials', __( 'AWS credentials', 'ai-chat-for-amazon-bedrock' ), $state, $message );
 	}
@@ -150,7 +171,7 @@ class AI_Chat_Bedrock_Diagnostics {
 
 		$catalog = AI_Chat_Bedrock_Models::options();
 		if ( ! isset( $catalog[ $model ] ) ) {
-			return $this->result( 'model', __( 'Model selection', 'ai-chat-for-amazon-bedrock' ), 'warn', __( 'The selected model was not returned by the region catalog. Confirm model access and whether an inference profile ID is required.', 'ai-chat-for-amazon-bedrock' ) );
+			return $this->result( 'model', __( 'Model selection', 'ai-chat-for-amazon-bedrock' ), 'warn', __( 'The selected model was not returned by the region catalog. Confirm the region offers it and whether an inference profile ID is required.', 'ai-chat-for-amazon-bedrock' ) );
 		}
 		return $this->result( 'model', __( 'Model selection', 'ai-chat-for-amazon-bedrock' ), 'pass', $model );
 	}
@@ -201,9 +222,9 @@ class AI_Chat_Bedrock_Diagnostics {
 			__( 'Guest access', 'ai-chat-for-amazon-bedrock' ),
 			'warn',
 			sprintf(
-				/* translators: %d: requests allowed per visitor per minute. */
-				__( 'Guest chat is enabled with %d requests per visitor each minute. Confirm AWS Budgets and model pricing.', 'ai-chat-for-amazon-bedrock' ),
-				max( 1, $guest_limit )
+				/* translators: %s: requests allowed per visitor per minute. */
+				_n( 'Guest chat is enabled with %s request per visitor each minute. Confirm AWS Budgets and model pricing.', 'Guest chat is enabled with %s requests per visitor each minute. Confirm AWS Budgets and model pricing.', max( 1, $guest_limit ), 'ai-chat-for-amazon-bedrock' ),
+				number_format_i18n( max( 1, $guest_limit ) )
 			)
 		);
 	}
@@ -222,7 +243,7 @@ class AI_Chat_Bedrock_Diagnostics {
 		$label      = __( 'Guardrail', 'ai-chat-for-amazon-bedrock' );
 		$identifier = isset( $options['guardrail_id'] ) ? trim( (string) $options['guardrail_id'] ) : '';
 		if ( '' === $identifier ) {
-			return $this->result( 'guardrail', $label, 'pass', __( 'No guardrail is configured, so nothing is filtered by Amazon Bedrock.', 'ai-chat-for-amazon-bedrock' ) );
+			return $this->result( 'guardrail', $label, 'off', __( 'No guardrail is configured, so nothing is filtered by Amazon Bedrock.', 'ai-chat-for-amazon-bedrock' ) );
 		}
 
 		$version = isset( $options['guardrail_version'] ) ? trim( (string) $options['guardrail_version'] ) : '';
@@ -286,7 +307,7 @@ class AI_Chat_Bedrock_Diagnostics {
 		$label = __( 'Knowledge base', 'ai-chat-for-amazon-bedrock' );
 		$id    = isset( $options['knowledge_base_id'] ) ? trim( (string) $options['knowledge_base_id'] ) : '';
 		if ( '' === $id ) {
-			return $this->result( 'knowledge_base', $label, 'pass', __( 'No Amazon Bedrock knowledge base is configured.', 'ai-chat-for-amazon-bedrock' ) );
+			return $this->result( 'knowledge_base', $label, 'off', __( 'No Amazon Bedrock knowledge base is configured.', 'ai-chat-for-amazon-bedrock' ) );
 		}
 
 		// AWS requires ten alphanumeric characters, or a knowledge base ARN.
@@ -321,14 +342,167 @@ class AI_Chat_Bedrock_Diagnostics {
 		return $this->result( 'knowledge_base', $label, 'pass', __( 'The knowledge base answered a test query.', 'ai-chat-for-amazon-bedrock' ) );
 	}
 
+	/**
+	 * Whether the semantic search index can be used.
+	 *
+	 * @param array $options Plugin settings.
+	 * @return array
+	 */
+	private function check_vector_store( $options ) {
+		$label = __( 'Semantic search index', 'ai-chat-for-amazon-bedrock' );
+		$model = isset( $options['embedding_model_id'] ) ? (string) $options['embedding_model_id'] : '';
+		if ( '' === $model || ! class_exists( 'AI_Chat_Bedrock_Embeddings' ) ) {
+			return $this->result( 'vector_store', $label, 'off', __( 'Semantic search is off; answers use keyword search.', 'ai-chat-for-amazon-bedrock' ) );
+		}
+		if ( 's3_vectors' !== AI_Chat_Bedrock_Embeddings::store( $options ) ) {
+			$status = AI_Chat_Bedrock_Embeddings::status( $model );
+			if ( (int) $status['total'] > AI_Chat_Bedrock_Embeddings::MAX_CANDIDATES ) {
+				return $this->result(
+					'vector_store',
+					$label,
+					'warn',
+					sprintf(
+						/* translators: 1: published item count, 2: items compared per question. */
+						__( 'Vectors are stored in the WordPress database, which compares a question with %2$s of the %1$s published items. Amazon S3 Vectors searches all of them.', 'ai-chat-for-amazon-bedrock' ),
+						number_format_i18n( (int) $status['total'] ),
+						number_format_i18n( AI_Chat_Bedrock_Embeddings::MAX_CANDIDATES )
+					)
+				);
+			}
+			return $this->result( 'vector_store', $label, 'pass', __( 'Vectors are stored in the WordPress database.', 'ai-chat-for-amazon-bedrock' ) );
+		}
+		if ( ! AI_Chat_Bedrock_S3_Vectors::enabled( $options ) ) {
+			return $this->result( 'vector_store', $label, 'fail', __( 'Amazon S3 Vectors is chosen, but the bucket or index name is missing, so semantic search is off.', 'ai-chat-for-amazon-bedrock' ) );
+		}
+
+		$index = AI_Chat_Bedrock_S3_Vectors::describe_index( $model, $options );
+		if ( is_wp_error( $index ) ) {
+			return $this->result(
+				'vector_store',
+				$label,
+				'fail',
+				sprintf(
+					/* translators: %s: reason the index could not be read. */
+					__( 'The S3 Vectors index could not be read: %s', 'ai-chat-for-amazon-bedrock' ),
+					$index->get_error_message()
+				)
+			);
+		}
+		if ( ! empty( $index['problems'] ) ) {
+			return $this->result( 'vector_store', $label, 'fail', AI_Chat_Bedrock_Translation::sentences( ...$index['problems'] ) );
+		}
+		$message = __( 'The S3 Vectors index exists and matches the embedding model.', 'ai-chat-for-amazon-bedrock' );
+		if ( 'classic' === $index['mode'] ) {
+			$message = AI_Chat_Bedrock_Translation::sentences( $message, __( 'It is a CLASSIC index, which applies metadata filters during the similarity search. The plugin asks for filtering first on every query; to make that the index default, switch it to ENHANCED with UpdateIndexMode.', 'ai-chat-for-amazon-bedrock' ) );
+		}
+		return $this->result( 'vector_store', $label, 'pass', $message );
+	}
+
+	/**
+	 * Whether WordPress runs the plugin's background tasks on time.
+	 *
+	 * Scheduled WeChat drafts, YouTube uploads, indexing and clean-ups run through WP-Cron,
+	 * which runs only when someone visits and which a page cache or DISABLE_WP_CRON without a
+	 * server cron job can stop altogether. Nothing failed then, so nothing said so.
+	 *
+	 * @return array
+	 */
+	private function check_schedules() {
+		$label  = __( 'Background tasks', 'ai-chat-for-amazon-bedrock' );
+		$late   = 0;
+		$oldest = 0;
+		$cutoff = time() - 15 * MINUTE_IN_SECONDS;
+		foreach ( (array) ( function_exists( 'wp_get_ready_cron_jobs' ) ? wp_get_ready_cron_jobs() : array() ) as $time => $hooks ) {
+			foreach ( (array) $hooks as $hook => $events ) {
+				if ( 0 === strpos( (string) $hook, 'ai_chat_bedrock_' ) && (int) $time < $cutoff ) {
+					$late  += count( (array) $events );
+					$oldest = $oldest ? min( $oldest, (int) $time ) : (int) $time;
+				}
+			}
+		}
+		if ( $late > 0 ) {
+			$advice = defined( 'DISABLE_WP_CRON' ) && DISABLE_WP_CRON
+				? __( 'WP-Cron is turned off with DISABLE_WP_CRON, so a server cron job has to call wp-cron.php, or run wp cron event run --due-now, every few minutes.', 'ai-chat-for-amazon-bedrock' )
+				: __( 'WP-Cron runs only when someone visits, and a page cache can keep it from running. Have a server cron job call wp-cron.php every few minutes, then set DISABLE_WP_CRON.', 'ai-chat-for-amazon-bedrock' );
+			return $this->result(
+				'schedules',
+				$label,
+				'warn',
+				AI_Chat_Bedrock_Translation::sentences(
+					sprintf(
+						/* translators: 1: number of tasks, 2: how long ago the oldest was due, such as 3 hours. */
+						_n( '%1$s background task is overdue, by %2$s.', '%1$s background tasks are overdue, the oldest by %2$s.', $late, 'ai-chat-for-amazon-bedrock' ),
+						number_format_i18n( $late ),
+						human_time_diff( $oldest, time() )
+					),
+					$advice
+				)
+			);
+		}
+		// The recurring tasks, by name, so the check needs none of their classes loaded.
+		foreach ( array( 'ai_chat_bedrock_wechat_drafts', 'ai_chat_bedrock_index_embeddings', 'ai_chat_bedrock_prune_leads', 'ai_chat_bedrock_prune_chat_history' ) as $hook ) {
+			if ( wp_next_scheduled( $hook ) ) {
+				return $this->result( 'schedules', $label, 'pass', __( 'The plugin\'s background tasks run on time.', 'ai-chat-for-amazon-bedrock' ) );
+			}
+		}
+		return $this->result( 'schedules', $label, 'off', __( 'No background tasks are scheduled.', 'ai-chat-for-amazon-bedrock' ) );
+	}
+
 	private function check_mcp() {
 		if ( ! get_option( 'ai_chat_bedrock_enable_mcp', false ) ) {
-			return $this->result( 'mcp', __( 'MCP tools', 'ai-chat-for-amazon-bedrock' ), 'pass', __( 'MCP tools are disabled.', 'ai-chat-for-amazon-bedrock' ) );
+			return $this->result( 'mcp', __( 'MCP tools', 'ai-chat-for-amazon-bedrock' ), 'off', __( 'MCP tools are disabled.', 'ai-chat-for-amazon-bedrock' ) );
 		}
 		if ( get_option( 'ai_chat_bedrock_mcp_public_access', false ) ) {
 			return $this->result( 'mcp', __( 'MCP tools', 'ai-chat-for-amazon-bedrock' ), 'warn', __( 'The built-in WordPress MCP endpoint is publicly readable. Disable public access unless it is required.', 'ai-chat-for-amazon-bedrock' ) );
 		}
 		return $this->result( 'mcp', __( 'MCP tools', 'ai-chat-for-amazon-bedrock' ), 'pass', __( 'MCP tools are enabled and require authentication.', 'ai-chat-for-amazon-bedrock' ) );
+	}
+
+	/**
+	 * What is turned on for AI agents and tools, in one line, with where to turn the rest on.
+	 * It reports the settings, not whether each address answers right now. The MCP check above
+	 * already warns about public access, so this one only reports.
+	 */
+	private function check_agents() {
+		$surface = AI_Chat_Bedrock_Ontology::agent_surface();
+		$label   = __( 'AI agents', 'ai-chat-for-amazon-bedrock' );
+		$on      = array();
+		$public  = false;
+		if ( $surface['site_description']['on'] ) {
+			$on[]   = __( 'the site description', 'ai-chat-for-amazon-bedrock' );
+			$public = true;
+		}
+		if ( $surface['site_abilities']['on'] ) {
+			$on[]   = __( 'the site content abilities', 'ai-chat-for-amazon-bedrock' );
+			$public = true;
+		}
+		$file = '';
+		if ( $surface['llms_txt']['on'] && ! $surface['llms_txt']['file'] ) {
+			/* translators: %s: the llms.txt address. */
+			$on[]   = sprintf( __( 'llms.txt at %s', 'ai-chat-for-amazon-bedrock' ), $surface['llms_txt']['url'] );
+			$public = true;
+		} elseif ( $surface['llms_txt']['file'] ) {
+			$file = __( 'An llms.txt file at the site root, not written by this plugin, is served to AI tools.', 'ai-chat-for-amazon-bedrock' );
+		}
+		// The MCP server answers with its own sign-in and tool permissions, so it is listed with
+		// how it is reached, and the public-content rule is not claimed for it.
+		if ( $surface['mcp']['on'] ) {
+			$on[] = $surface['mcp']['public'] ? __( 'the WordPress MCP server, readable without signing in', 'ai-chat-for-amazon-bedrock' ) : __( 'the WordPress MCP server, for signed-in accounts', 'ai-chat-for-amazon-bedrock' );
+		}
+		if ( empty( $on ) ) {
+			return $this->result( 'agents', $label, 'off', AI_Chat_Bedrock_Translation::sentences( __( 'AI agents and tools get nothing from the plugin. The site description, llms.txt, site content abilities and the MCP server are under Settings > Agents and tools.', 'ai-chat-for-amazon-bedrock' ), $file ) );
+		}
+		return $this->result(
+			'agents',
+			$label,
+			'pass',
+			AI_Chat_Bedrock_Translation::sentences(
+				/* translators: %s: what is turned on, such as "the site description, llms.txt at https://example.com/llms.txt". */
+				sprintf( __( 'Turned on for AI agents and tools: %s.', 'ai-chat-for-amazon-bedrock' ), AI_Chat_Bedrock_Translation::items( $on ) ),
+				$public ? __( 'The site description, the site content abilities and the plugin\'s llms.txt show only published, public content, never drafts or members-only text.', 'ai-chat-for-amazon-bedrock' ) : '',
+				$file
+			)
+		);
 	}
 
 	private function check_live_invocation( $options ) {
@@ -342,14 +516,17 @@ class AI_Chat_Bedrock_Diagnostics {
 		$message = $result['message'];
 		if ( isset( $result['duration'] ) ) {
 			/* translators: %d: round trip duration in milliseconds. */
-			$message .= ' ' . sprintf( __( 'Round trip took %d ms.', 'ai-chat-for-amazon-bedrock' ), (int) $result['duration'] );
+			$message = AI_Chat_Bedrock_Translation::sentences( $message, sprintf( __( 'Round trip took %d ms.', 'ai-chat-for-amazon-bedrock' ), (int) $result['duration'] ) );
 		}
 		if ( isset( $result['usage']['input_tokens'], $result['usage']['output_tokens'] ) ) {
-			$message .= ' ' . sprintf(
-				/* translators: 1: input token count, 2: output token count. */
-				__( 'Tokens used: %1$d input, %2$d output.', 'ai-chat-for-amazon-bedrock' ),
-				(int) $result['usage']['input_tokens'],
-				(int) $result['usage']['output_tokens']
+			$message = AI_Chat_Bedrock_Translation::sentences(
+				$message,
+				sprintf(
+					/* translators: 1: input token count, 2: output token count. */
+					__( 'Tokens used: %1$d input, %2$d output.', 'ai-chat-for-amazon-bedrock' ),
+					(int) $result['usage']['input_tokens'],
+					(int) $result['usage']['output_tokens']
+				)
 			);
 		}
 		return $this->result( 'invocation', __( 'Model invocation', 'ai-chat-for-amazon-bedrock' ), 'pass', $message );
@@ -359,7 +536,7 @@ class AI_Chat_Bedrock_Diagnostics {
 		return array(
 			'id'      => sanitize_key( $id ),
 			'label'   => $label,
-			'status'  => in_array( $status, array( 'pass', 'warn', 'fail' ), true ) ? $status : 'warn',
+			'status'  => in_array( $status, array( 'pass', 'off', 'warn', 'fail' ), true ) ? $status : 'warn',
 			'message' => $message,
 		);
 	}

@@ -25,11 +25,25 @@ $aicfab_search = isset( $_GET['aicfab_s'] ) ? sanitize_text_field( wp_unslash( $
 $source        = isset( $_GET['aicfab_source'] ) ? sanitize_key( wp_unslash( $_GET['aicfab_source'] ) ) : '';
 $rating        = isset( $_GET['aicfab_rating'] ) ? sanitize_key( wp_unslash( $_GET['aicfab_rating'] ) ) : '';
 $aicfab_paged  = isset( $_GET['paged'] ) ? absint( wp_unslash( $_GET['paged'] ) ) : 1;
+$aicfab_log    = isset( $_GET['aicfab-log'] ) ? sanitize_key( wp_unslash( $_GET['aicfab-log'] ) ) : '';
+// Content gaps period: only 7, 30 or 90 pass, anything else is the 30-day default.
+$aicfab_gap_days = AI_Chat_Bedrock_Insights::gap_window( isset( $_GET['aicfab_gap_days'] ) && is_scalar( $_GET['aicfab_gap_days'] ) ? wp_unslash( $_GET['aicfab_gap_days'] ) : null ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- validated by gap_window().
+// Carried in log URLs only when it is not the default, so default URLs stay as they were.
+$aicfab_gap_param = AI_Chat_Bedrock_Insights::DEFAULT_GAP_WINDOW === $aicfab_gap_days ? '' : (string) $aicfab_gap_days;
 // phpcs:enable WordPress.Security.NonceVerification.Recommended
 
-$sources = array( 'chat', 'stream', 'editor', 'ability' );
-$source  = in_array( $source, $sources, true ) ? $source : '';
+$sources = array(
+	'chat'    => __( 'Chat', 'ai-chat-for-amazon-bedrock' ),
+	'stream'  => __( 'Chat, streamed', 'ai-chat-for-amazon-bedrock' ),
+	'editor'  => __( 'Editor tools', 'ai-chat-for-amazon-bedrock' ),
+	'ability' => __( 'Abilities API', 'ai-chat-for-amazon-bedrock' ),
+	'wechat'  => __( 'WeChat Official Account', 'ai-chat-for-amazon-bedrock' ),
+	'wxgame'  => __( 'WeChat mini game', 'ai-chat-for-amazon-bedrock' ),
+);
+$source  = isset( $sources[ $source ] ) ? $source : '';
 $rating  = in_array( $rating, array( 'up', 'down', 'none' ), true ) ? $rating : '';
+// Times follow the site's date and time formats, as they do everywhere else in the admin.
+$aicfab_datetime = get_option( 'date_format' ) . ' ' . get_option( 'time_format' );
 
 $results    = AI_Chat_Bedrock_Conversations::query(
 	array(
@@ -45,9 +59,10 @@ $page_base  = admin_url( 'admin.php?page=ai-chat-for-amazon-bedrock-conversation
 $filter_url = add_query_arg(
 	array_filter(
 		array(
-			'aicfab_s'      => $aicfab_search,
-			'aicfab_source' => $source,
-			'aicfab_rating' => $rating,
+			'aicfab_s'        => $aicfab_search,
+			'aicfab_source'   => $source,
+			'aicfab_rating'   => $rating,
+			'aicfab_gap_days' => $aicfab_gap_param,
 		),
 		static function ( $value ) {
 			return '' !== $value;
@@ -55,9 +70,26 @@ $filter_url = add_query_arg(
 	),
 	$page_base
 );
+// Reset clears the log's own filters; a chosen gap period stays.
+$aicfab_reset_url = '' === $aicfab_gap_param ? $page_base : add_query_arg( 'aicfab_gap_days', $aicfab_gap_param, $page_base );
+// The period form keeps the log filters, but not the page: a new period starts the log at page 1.
+$aicfab_gap_keep = array_filter(
+	array(
+		'aicfab_s'      => $aicfab_search,
+		'aicfab_source' => $source,
+		'aicfab_rating' => $rating,
+	),
+	static function ( $value ) {
+		return '' !== $value;
+	}
+);
 ?>
 <div class="wrap aicfab-dashboard">
 	<h1><?php echo esc_html( get_admin_page_title() ); ?></h1>
+
+	<?php if ( 'cleared' === $aicfab_log ) : ?>
+		<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'All stored conversations were deleted.', 'ai-chat-for-amazon-bedrock' ); ?></p></div>
+	<?php endif; ?>
 
 	<?php if ( ! $enabled ) : ?>
 		<div class="notice notice-info">
@@ -69,11 +101,16 @@ $filter_url = add_query_arg(
 	<?php else : ?>
 		<p class="aicfab-lede">
 			<?php
-			printf(
-				/* translators: 1: number of stored entries, 2: retention in days. */
-				esc_html__( 'Storing the most recent %1$d exchanges for up to %2$d days. Inform your visitors that chat content is recorded.', 'ai-chat-for-amazon-bedrock' ),
-				(int) $summary['count'],
-				(int) AI_Chat_Bedrock_Conversations::retention_days()
+			$aicfab_days = (int) AI_Chat_Bedrock_Conversations::retention_days();
+			echo esc_html(
+				sprintf(
+					/* translators: 1: number of stored exchanges, such as "12 exchanges", 2: retention, such as "30 days". */
+					__( 'Storing the most recent %1$s for up to %2$s. Inform your visitors that chat content is recorded.', 'ai-chat-for-amazon-bedrock' ),
+					/* translators: %s: number of stored exchanges. */
+					sprintf( _n( '%s exchange', '%s exchanges', (int) $summary['count'], 'ai-chat-for-amazon-bedrock' ), number_format_i18n( (int) $summary['count'] ) ),
+					/* translators: %s: number of days. */
+					sprintf( _n( '%s day', '%s days', $aicfab_days, 'ai-chat-for-amazon-bedrock' ), number_format_i18n( $aicfab_days ) )
+				)
 			);
 			?>
 		</p>
@@ -82,28 +119,62 @@ $filter_url = add_query_arg(
 	<div class="aicfab-cards">
 		<div class="aicfab-card">
 			<h2><?php esc_html_e( 'Content gaps', 'ai-chat-for-amazon-bedrock' ); ?></h2>
+			<form method="get" action="<?php echo esc_url( admin_url( 'admin.php' ) ); ?>" class="aicfab-gap-period">
+				<input type="hidden" name="page" value="ai-chat-for-amazon-bedrock-conversations">
+				<?php foreach ( $aicfab_gap_keep as $aicfab_keep_name => $aicfab_keep_value ) : ?>
+					<input type="hidden" name="<?php echo esc_attr( $aicfab_keep_name ); ?>" value="<?php echo esc_attr( $aicfab_keep_value ); ?>">
+				<?php endforeach; ?>
+				<label for="aicfab-gap-days"><?php esc_html_e( 'Period', 'ai-chat-for-amazon-bedrock' ); ?></label>
+				<select id="aicfab-gap-days" name="aicfab_gap_days">
+					<?php foreach ( AI_Chat_Bedrock_Insights::GAP_WINDOWS as $aicfab_gap_option ) : ?>
+						<option value="<?php echo esc_attr( $aicfab_gap_option ); ?>" <?php selected( $aicfab_gap_days, $aicfab_gap_option ); ?>>
+							<?php
+							echo esc_html(
+								sprintf(
+									/* translators: %s: number of days. */
+									_n( 'Last %s day', 'Last %s days', $aicfab_gap_option, 'ai-chat-for-amazon-bedrock' ),
+									number_format_i18n( $aicfab_gap_option )
+								)
+							);
+							?>
+						</option>
+					<?php endforeach; ?>
+				</select>
+				<button type="submit" class="button"><?php esc_html_e( 'Show', 'ai-chat-for-amazon-bedrock' ); ?></button>
+			</form>
 			<?php
-			$aicfab_gap_summary = AI_Chat_Bedrock_Insights::summary( 30 );
-			$aicfab_gaps        = AI_Chat_Bedrock_Insights::content_gaps( array( 'days' => 30 ) );
+			$aicfab_gap_summary = AI_Chat_Bedrock_Insights::summary( $aicfab_gap_days );
+			$aicfab_gaps        = AI_Chat_Bedrock_Insights::content_gaps( array( 'days' => $aicfab_gap_days ) );
 			?>
 			<p>
 				<?php
-				printf(
-					/* translators: 1: number of questions asked, 2: number with no site content behind them, 3: percentage, 4: number of days. */
-					esc_html__( 'Of %1$s questions in the last %4$s days, %2$s had no site content behind the answer (%3$s%%). Those are subjects visitors expect you to cover.', 'ai-chat-for-amazon-bedrock' ),
-					esc_html( number_format_i18n( $aicfab_gap_summary['asked'] ) ),
-					esc_html( number_format_i18n( $aicfab_gap_summary['ungrounded'] ) ),
-					esc_html( number_format_i18n( $aicfab_gap_summary['percent'] ) ),
-					esc_html( number_format_i18n( $aicfab_gap_summary['days'] ) )
+				echo esc_html(
+					sprintf(
+						/* translators: 1: number of questions asked, 2: number with no site content behind them, 3: percentage, 4: number of days. */
+						_n( 'Of %1$s question in the last %4$s days, %2$s had no site content behind the answer (%3$s%%). Those are subjects visitors expect you to cover.', 'Of %1$s questions in the last %4$s days, %2$s had no site content behind the answer (%3$s%%). Those are subjects visitors expect you to cover.', (int) $aicfab_gap_summary['asked'], 'ai-chat-for-amazon-bedrock' ),
+						number_format_i18n( $aicfab_gap_summary['asked'] ),
+						number_format_i18n( $aicfab_gap_summary['ungrounded'] ),
+						number_format_i18n( $aicfab_gap_summary['percent'] ),
+						number_format_i18n( $aicfab_gap_summary['days'] )
+					)
 				);
 				?>
 			</p>
 
 			<?php if ( empty( $aicfab_gaps ) ) : ?>
 				<p class="description">
-					<?php esc_html_e( 'Nothing to report yet. Gaps appear once visitors ask something the site has no content for, or mark an answer unhelpful.', 'ai-chat-for-amazon-bedrock' ); ?>
+					<?php
+					echo esc_html(
+						sprintf(
+							/* translators: %s: number of days in the chosen period. */
+							_n( 'Nothing to report yet for the last %s day. Gaps appear once visitors ask something the site has no content for, or mark an answer unhelpful. Try a longer period if you expected results.', 'Nothing to report yet for the last %s days. Gaps appear once visitors ask something the site has no content for, or mark an answer unhelpful. Try a longer period if you expected results.', (int) $aicfab_gap_summary['days'], 'ai-chat-for-amazon-bedrock' ),
+							number_format_i18n( $aicfab_gap_summary['days'] )
+						)
+					);
+					?>
 				</p>
 			<?php else : ?>
+				<div class="aicfab-table-scroll">
 				<table class="widefat striped">
 					<thead>
 						<tr>
@@ -138,9 +209,17 @@ $filter_url = add_query_arg(
 					<?php endforeach; ?>
 					</tbody>
 				</table>
+				</div>
 				<p class="description">
 					<?php esc_html_e( 'Questions built from the same significant words are counted as one gap, in any order. Drafting opens the content generator with the subject filled in; the draft is yours to review before publishing.', 'ai-chat-for-amazon-bedrock' ); ?>
 				</p>
+				<?php // Only offered when there is something to download: an empty file would be a header row alone. ?>
+				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="aicfab-gap-export">
+					<?php wp_nonce_field( 'ai_chat_bedrock_export_gaps' ); ?>
+					<input type="hidden" name="action" value="ai_chat_bedrock_export_gaps">
+					<input type="hidden" name="aicfab_gap_days" value="<?php echo esc_attr( $aicfab_gap_days ); ?>">
+					<button type="submit" class="button"><?php esc_html_e( 'Download content gaps CSV', 'ai-chat-for-amazon-bedrock' ); ?></button>
+				</form>
 			<?php endif; ?>
 
 			<h2><?php esc_html_e( 'Stored exchanges', 'ai-chat-for-amazon-bedrock' ); ?></h2>
@@ -157,7 +236,7 @@ $filter_url = add_query_arg(
 					printf(
 						/* translators: %s: date of the oldest stored entry. */
 						esc_html__( 'Oldest entry: %s', 'ai-chat-for-amazon-bedrock' ),
-						esc_html( wp_date( 'Y-m-d H:i', (int) $summary['oldest'] ) )
+						esc_html( wp_date( $aicfab_datetime, (int) $summary['oldest'] ) )
 					);
 					?>
 				</p>
@@ -168,14 +247,17 @@ $filter_url = add_query_arg(
 	<?php if ( $enabled ) : ?>
 		<form method="get" action="<?php echo esc_url( admin_url( 'admin.php' ) ); ?>" class="aicfab-log-filters">
 			<input type="hidden" name="page" value="ai-chat-for-amazon-bedrock-conversations">
+			<?php if ( '' !== $aicfab_gap_param ) : ?>
+				<input type="hidden" name="aicfab_gap_days" value="<?php echo esc_attr( $aicfab_gap_param ); ?>">
+			<?php endif; ?>
 			<label class="screen-reader-text" for="aicfab-log-search"><?php esc_html_e( 'Search conversations', 'ai-chat-for-amazon-bedrock' ); ?></label>
 			<input type="search" id="aicfab-log-search" name="aicfab_s" value="<?php echo esc_attr( $aicfab_search ); ?>" placeholder="<?php esc_attr_e( 'Search questions and answers', 'ai-chat-for-amazon-bedrock' ); ?>" class="regular-text">
 
 			<label class="screen-reader-text" for="aicfab-log-source"><?php esc_html_e( 'Source', 'ai-chat-for-amazon-bedrock' ); ?></label>
 			<select id="aicfab-log-source" name="aicfab_source">
 				<option value=""><?php esc_html_e( 'All sources', 'ai-chat-for-amazon-bedrock' ); ?></option>
-				<?php foreach ( $sources as $option ) : ?>
-					<option value="<?php echo esc_attr( $option ); ?>" <?php selected( $source, $option ); ?>><?php echo esc_html( $option ); ?></option>
+				<?php foreach ( $sources as $option => $aicfab_source_label ) : ?>
+					<option value="<?php echo esc_attr( $option ); ?>" <?php selected( $source, $option ); ?>><?php echo esc_html( $aicfab_source_label ); ?></option>
 				<?php endforeach; ?>
 			</select>
 
@@ -189,7 +271,7 @@ $filter_url = add_query_arg(
 
 			<button type="submit" class="button"><?php esc_html_e( 'Filter', 'ai-chat-for-amazon-bedrock' ); ?></button>
 			<?php if ( '' !== $aicfab_search || '' !== $source || '' !== $rating ) : ?>
-				<a class="button-link" href="<?php echo esc_url( $page_base ); ?>"><?php esc_html_e( 'Reset', 'ai-chat-for-amazon-bedrock' ); ?></a>
+				<a class="button-link" href="<?php echo esc_url( $aicfab_reset_url ); ?>"><?php esc_html_e( 'Reset', 'ai-chat-for-amazon-bedrock' ); ?></a>
 			<?php endif; ?>
 		</form>
 
@@ -200,7 +282,7 @@ $filter_url = add_query_arg(
 				<button type="submit" class="button"><?php esc_html_e( 'Export CSV', 'ai-chat-for-amazon-bedrock' ); ?></button>
 			</form>
 			<?php if ( $summary['count'] > 0 ) : ?>
-				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" data-aicfab-confirm="<?php esc_attr_e( 'Delete every stored conversation? This cannot be undone.', 'ai-chat-for-amazon-bedrock' ); ?>">
 					<?php wp_nonce_field( 'ai_chat_bedrock_clear_conversations' ); ?>
 					<input type="hidden" name="action" value="ai_chat_bedrock_clear_conversations">
 					<button type="submit" class="button"><?php esc_html_e( 'Delete all stored conversations', 'ai-chat-for-amazon-bedrock' ); ?></button>
@@ -212,16 +294,19 @@ $filter_url = add_query_arg(
 	<?php if ( ! empty( $entries ) ) : ?>
 		<p class="aicfab-log-count">
 			<?php
-			printf(
-				/* translators: 1: number of matching entries, 2: current page, 3: total pages. */
-				esc_html__( '%1$d matching entries, page %2$d of %3$d.', 'ai-chat-for-amazon-bedrock' ),
-				(int) $results['total'],
-				(int) $results['page'],
-				(int) $results['pages']
+			echo esc_html(
+				sprintf(
+					/* translators: 1: number of matching entries, 2: current page, 3: total pages. */
+					_n( '%1$s matching entry, page %2$s of %3$s.', '%1$s matching entries, page %2$s of %3$s.', (int) $results['total'], 'ai-chat-for-amazon-bedrock' ),
+					number_format_i18n( (int) $results['total'] ),
+					number_format_i18n( (int) $results['page'] ),
+					number_format_i18n( (int) $results['pages'] )
+				)
 			);
 			?>
 		</p>
 
+		<div class="aicfab-table-scroll">
 		<table class="widefat striped">
 			<thead>
 				<tr>
@@ -231,7 +316,7 @@ $filter_url = add_query_arg(
 					<th scope="col"><?php esc_html_e( 'Question', 'ai-chat-for-amazon-bedrock' ); ?></th>
 					<th scope="col"><?php esc_html_e( 'Answer', 'ai-chat-for-amazon-bedrock' ); ?></th>
 					<th scope="col"><?php esc_html_e( 'Rating', 'ai-chat-for-amazon-bedrock' ); ?></th>
-					<th scope="col"><?php esc_html_e( 'Tokens', 'ai-chat-for-amazon-bedrock' ); ?></th>
+					<th scope="col"><?php esc_html_e( 'Tokens (in / out)', 'ai-chat-for-amazon-bedrock' ); ?></th>
 				</tr>
 			</thead>
 			<tbody>
@@ -242,17 +327,18 @@ $filter_url = add_query_arg(
 					$symbol = 1 === $score ? __( 'Helpful', 'ai-chat-for-amazon-bedrock' ) : ( -1 === $score ? __( 'Not helpful', 'ai-chat-for-amazon-bedrock' ) : '—' );
 					?>
 					<tr>
-						<td><?php echo esc_html( wp_date( 'Y-m-d H:i', (int) $entry['time'] ) ); ?></td>
-						<td><?php echo esc_html( $entry['source'] ); ?></td>
+						<td><?php echo esc_html( wp_date( $aicfab_datetime, (int) $entry['time'] ) ); ?></td>
+						<td><?php echo esc_html( isset( $sources[ $entry['source'] ] ) ? $sources[ $entry['source'] ] : $entry['source'] ); ?></td>
 						<td><?php echo esc_html( $user ? $user->display_name : __( 'Guest', 'ai-chat-for-amazon-bedrock' ) ); ?></td>
-						<td><?php echo esc_html( wp_trim_words( $entry['question'], 22 ) ); ?></td>
-						<td><?php echo esc_html( wp_trim_words( $entry['answer'], 28 ) ); ?></td>
+						<td><?php echo esc_html( wp_trim_words( AI_Chat_Bedrock_Conversations::plain( isset( $entry['question'] ) ? (string) $entry['question'] : '' ), 22 ) ); ?></td>
+						<td><?php echo esc_html( wp_trim_words( AI_Chat_Bedrock_Conversations::plain( isset( $entry['answer'] ) ? (string) $entry['answer'] : '' ), 28 ) ); ?></td>
 						<td><?php echo esc_html( $symbol ); ?></td>
-						<td><?php echo esc_html( (int) $entry['input_tokens'] . ' / ' . (int) $entry['output_tokens'] ); ?></td>
+						<td><?php echo esc_html( ( isset( $entry['input_tokens'] ) ? (int) $entry['input_tokens'] : 0 ) . ' / ' . ( isset( $entry['output_tokens'] ) ? (int) $entry['output_tokens'] : 0 ) ); ?></td>
 					</tr>
 				<?php endforeach; ?>
 			</tbody>
 		</table>
+		</div>
 
 		<?php if ( $results['pages'] > 1 ) : ?>
 			<div class="tablenav"><div class="tablenav-pages">

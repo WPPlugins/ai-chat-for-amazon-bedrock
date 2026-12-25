@@ -152,12 +152,124 @@ class AI_Chat_Bedrock_WP_MCP_Server {
 	}
 
 	/**
+	 * The publishing record, offered when the site turns it on.
+	 *
+	 * @return array
+	 */
+	private function distribution_tools() {
+		$tools = array();
+		if ( class_exists( 'AI_Chat_Bedrock_WeChat_Drafts' ) ) {
+			foreach ( array( 'get_wechat_edition', 'set_wechat_edition' ) as $name ) {
+				$tools[ $name ] = array(
+					'name'        => $name,
+					'description' => 'get_wechat_edition' === $name ? 'Read the protected public WeChat edition, exact digest and review shortfall. Requires publish_posts and edit_post. No remote fetch or WeChat call.' : 'Store a bounded static public WeChat edition on the existing post: independent title, excerpt, HTML and local cover attachment. Use src="attachment:ID" for body images. Requires publish_posts and edit_post. Does not alter the canonical post or contact WeChat. Independent public-only, rights and mobile review remains required.',
+					'parameters'  => AI_Chat_Bedrock_WeChat_Drafts::edition_schema( 'set_wechat_edition' === $name ),
+				);
+			}
+			foreach ( array( 'get_wechat_review', 'review_wechat_post' ) as $name ) {
+				$tools[ $name ] = array(
+					'name'        => $name,
+					'description' => 'get_wechat_review' === $name ? 'Read current guest-visible WeChat input, SHA-256 version binding and curated review status. Requires publish_posts and edit_post. No WeChat API calls.' : 'Record an editorial review for the exact current WeChat digest, with external reviewer identity/evidence and all required checks and substantive reasons. Requires publish_posts and edit_post. Records an attestation, not proof of model independence; does not make or publish a draft.',
+					'parameters'  => AI_Chat_Bedrock_WeChat_Drafts::review_schema( 'review_wechat_post' === $name ),
+				);
+			}
+		}
+		if ( class_exists( 'AI_Chat_Bedrock_WeChat_Drafts' ) && AI_Chat_Bedrock_WeChat_Drafts::enabled() ) {
+			$tools['create_wechat_draft'] = array(
+				'name'        => 'create_wechat_draft',
+				'description' => 'Make one draft in the site\'s WeChat Official Account from up to eight published posts with explicit public editions and current curated reviews, in order: edition title, excerpt, local cover and body images, and the canonical post as Read more. Nothing is published; the owner publishes the draft in the Official Accounts Platform. Notes the draft in each post\'s publishing record. Requires permission to publish posts and to edit each one.',
+				'parameters'  => AI_Chat_Bedrock_WeChat_Drafts::schema(),
+			);
+		}
+		if ( class_exists( 'AI_Chat_Bedrock_Publish_Kit' ) && AI_Chat_Bedrock_Publish_Kit::enabled() ) {
+			$tools['prepare_publish_kit'] = array(
+				'name'        => 'prepare_publish_kit',
+				'description' => 'Write the title, text, tags and category for publishing a published post on Bilibili, Xiaohongshu or YouTube, from the text a signed-out visitor reads, with the site\'s model, within each platform\'s limits, and keep it with the post. Publishes nothing; the copy is an AI draft for a person to check. Requires permission to edit the post.',
+				'parameters'  => AI_Chat_Bedrock_Publish_Kit::schema(),
+			);
+		}
+		if ( ! class_exists( 'AI_Chat_Bedrock_Distribution' ) || ! AI_Chat_Bedrock_Distribution::enabled() ) {
+			return $tools;
+		}
+		$schemas = AI_Chat_Bedrock_Distribution::schemas();
+		return $tools + array(
+			'get_publish_package' => array(
+				'name'        => 'get_publish_package',
+				'description' => 'Return what is needed to publish a post on another platform: title, address, plain text as a signed-out visitor reads it, excerpt, tags, image, translations, and where it is already published. Read only.',
+				'parameters'  => $schemas['get_publish_package'],
+			),
+			'record_publication'  => array(
+				'name'        => 'record_publication',
+				'description' => 'Record or update one item a post was published as on Bilibili, YouTube or Xiaohongshu, after checking it on the platform: its ID, https address, account, language and status. Pass replaces to mark the edition it replaces. Changes only this record, never the post. Requires permission to edit the post.',
+				'parameters'  => $schemas['record_publication'],
+			),
+			'list_publications'   => array(
+				'name'        => 'list_publications',
+				'description' => 'List publishing records across posts, filtered by platform, status, language or post, for example editions that are still public after being replaced. Read only.',
+				'parameters'  => $schemas['list_publications'],
+			),
+		);
+	}
+
+	/**
+	 * The site description, offered when the site turns it on.
+	 *
+	 * @return array
+	 */
+	private function ontology_tools() {
+		if ( ! class_exists( 'AI_Chat_Bedrock_Ontology' ) || ! AI_Chat_Bedrock_Ontology::enabled() ) {
+			return array();
+		}
+		return array(
+			'describe_site' => $this->tool(
+				'describe_site',
+				'Describe what the site holds: schema.org types with counts per language, how they relate, and which data an AI may see. Pass a post ID to describe one published item. Read only.',
+				array( 'id' => 'integer' )
+			),
+		);
+	}
+
+	/**
+	 * Business figures, offered when the site turns them on and the account may read one.
+	 *
+	 * @return array
+	 */
+	private function metrics_tools() {
+		if ( ! class_exists( 'AI_Chat_Bedrock_Metrics' ) || ! AI_Chat_Bedrock_Metrics::enabled() || empty( AI_Chat_Bedrock_Metrics::available( 'agent' ) ) ) {
+			return array();
+		}
+		return array(
+			'query_metrics' => array(
+				'name'        => 'query_metrics',
+				'description' => 'Return one site figure for a period: content published, AI usage and, on a store, orders and sales from WooCommerce Analytics. Optionally split by day, week or month, broken down by one dimension, and compared with an earlier period. Figures from fewer than five orders are withheld and returned as null with hidden set. Read only.',
+				'parameters'  => AI_Chat_Bedrock_Metrics::input_schema( 'agent', true ),
+			),
+		);
+	}
+
+	/**
+	 * What the server tells a client about itself.
+	 *
+	 * @return string
+	 */
+	private function instructions() {
+		$text = __( 'Read-only WordPress content tools. Draft creation is available only when the site enables it and the account has permission.', 'ai-chat-for-amazon-bedrock' );
+		if ( class_exists( 'AI_Chat_Bedrock_Ontology' ) && AI_Chat_Bedrock_Ontology::enabled() ) {
+			$text .= ' ' . __( 'Call describe_site first to learn what the site holds and which data you may see.', 'ai-chat-for-amazon-bedrock' );
+		}
+		if ( ! empty( $this->metrics_tools() ) ) {
+			$text .= ' ' . __( 'Call query_metrics for figures such as orders or sales over a period, instead of counting items yourself.', 'ai-chat-for-amazon-bedrock' );
+		}
+		return $text;
+	}
+
+	/**
 	 * All callable tools for the current request.
 	 *
 	 * @return array
 	 */
 	private function available_tools() {
-		$tools = array_merge( $this->tools, $this->ability_tools() );
+		$tools = array_merge( $this->tools, $this->ontology_tools(), $this->metrics_tools(), $this->distribution_tools(), $this->ability_tools() );
 		return (array) apply_filters( 'ai_chat_bedrock_wp_mcp_tools', $tools );
 	}
 
@@ -262,8 +374,15 @@ class AI_Chat_Bedrock_WP_MCP_Server {
 		// Batched requests are answered in order.
 		if ( isset( $payload[0] ) && is_array( $payload[0] ) ) {
 			$responses = array();
-			foreach ( array_slice( $payload, 0, 20 ) as $single ) {
-				$response = $this->dispatch( is_array( $single ) ? $single : array(), $header );
+			$anonymous = ! current_user_can( 'read' );
+			foreach ( array_slice( $payload, 0, 20 ) as $number => $single ) {
+				$single = is_array( $single ) ? $single : array();
+				// The permission check counted the request once; each further call in a batch counts too.
+				if ( $anonymous && $number > 0 && ! AI_Chat_Bedrock_Security::check_rate_limit( 'mcp-rest', 30 ) ) {
+					$responses[] = $this->rpc_error_body( isset( $single['id'] ) && ( is_string( $single['id'] ) || is_int( $single['id'] ) ) ? $single['id'] : null, -32000, __( 'MCP request limit exceeded.', 'ai-chat-for-amazon-bedrock' ) );
+					continue;
+				}
+				$response = $this->dispatch( $single, $header );
 				if ( null !== $response ) {
 					$responses[] = $response;
 				}
@@ -315,7 +434,7 @@ class AI_Chat_Bedrock_WP_MCP_Server {
 						'protocolVersions' => array_values( self::SUPPORTED_VERSIONS ),
 						'capabilities'     => $this->capabilities(),
 						'serverInfo'       => $this->server_info(),
-						'instructions'     => __( 'Read-only WordPress content tools. Draft creation is available only when the site enables it and the account has permission.', 'ai-chat-for-amazon-bedrock' ),
+						'instructions'     => $this->instructions(),
 					),
 					$version
 				);
@@ -328,7 +447,7 @@ class AI_Chat_Bedrock_WP_MCP_Server {
 						'protocolVersion' => $this->negotiate_version( $params ),
 						'capabilities'    => $this->capabilities(),
 						'serverInfo'      => $this->server_info(),
-						'instructions'    => __( 'Read-only WordPress content tools. Draft creation is available only when the site enables it and the account has permission.', 'ai-chat-for-amazon-bedrock' ),
+						'instructions'    => $this->instructions(),
 					),
 					$version
 				);
@@ -398,8 +517,15 @@ class AI_Chat_Bedrock_WP_MCP_Server {
 			return $this->rpc_result(
 				$id,
 				array(
-					'isError' => true,
-					'content' => array(
+					'isError'           => true,
+					'structuredContent' => array(
+						'error' => array(
+							'code'    => $result->get_error_code(),
+							'message' => $result->get_error_message(),
+							'data'    => $result->get_error_data(),
+						),
+					),
+					'content'           => array(
 						array(
 							'type' => 'text',
 							'text' => $result->get_error_message(),
@@ -415,7 +541,7 @@ class AI_Chat_Bedrock_WP_MCP_Server {
 			$encoded = '{}';
 		}
 		if ( strlen( $encoded ) > 200000 ) {
-			$encoded = substr( $encoded, 0, 200000 );
+			$encoded = AI_Chat_Bedrock_Security::truncate_bytes( $encoded, 200000 );
 		}
 
 		return $this->rpc_result(
@@ -446,6 +572,26 @@ class AI_Chat_Bedrock_WP_MCP_Server {
 				return array( 'tags' => $this->format_terms( get_tags( $this->term_args_from( $arguments ) ) ) );
 			case 'get_site_info':
 				return array( 'site_info' => $this->site_info() );
+			case 'describe_site':
+				if ( ! class_exists( 'AI_Chat_Bedrock_Ontology' ) || ! AI_Chat_Bedrock_Ontology::enabled() ) {
+					return new WP_Error( 'tool_unavailable', __( 'This tool is not enabled on this site.', 'ai-chat-for-amazon-bedrock' ) );
+				}
+				return AI_Chat_Bedrock_Ontology::describe( $arguments );
+			case 'query_metrics':
+				if ( empty( $this->metrics_tools() ) ) {
+					return new WP_Error( 'tool_unavailable', __( 'This tool is not enabled on this site.', 'ai-chat-for-amazon-bedrock' ) );
+				}
+				return AI_Chat_Bedrock_Metrics::query( $arguments, 'agent' );
+			case 'get_publish_package':
+			case 'record_publication':
+			case 'list_publications':
+			case 'create_wechat_draft':
+			case 'get_wechat_review':
+			case 'review_wechat_post':
+			case 'get_wechat_edition':
+			case 'set_wechat_edition':
+			case 'prepare_publish_kit':
+				return $this->distribution_call( $name, $arguments );
 		}
 
 		if ( ! class_exists( 'AI_Chat_Bedrock_Site_Abilities' ) || ! AI_Chat_Bedrock_Site_Abilities::enabled() ) {
@@ -474,6 +620,44 @@ class AI_Chat_Bedrock_WP_MCP_Server {
 		}
 
 		return new WP_Error( 'unknown_tool', __( 'Unknown tool.', 'ai-chat-for-amazon-bedrock' ) );
+	}
+
+	/**
+	 * Run a publishing record tool, with the permissions of the signed-in account.
+	 *
+	 * @param string $name      Tool name.
+	 * @param array  $arguments Arguments.
+	 * @return array|WP_Error
+	 */
+	private function distribution_call( $name, $arguments ) {
+		if ( ! isset( $this->distribution_tools()[ $name ] ) ) {
+			return new WP_Error( 'tool_unavailable', __( 'This tool is not enabled on this site.', 'ai-chat-for-amazon-bedrock' ) );
+		}
+		$arguments = is_array( $arguments ) ? $arguments : array();
+		if ( in_array( $name, array( 'get_wechat_edition', 'set_wechat_edition' ), true ) ) {
+			$drafts = new AI_Chat_Bedrock_WeChat_Drafts();
+			return 'get_wechat_edition' === $name ? $drafts->ability_get_edition( $arguments ) : $drafts->ability_set_edition( $arguments );
+		}
+		if ( in_array( $name, array( 'get_wechat_review', 'review_wechat_post' ), true ) ) {
+			$drafts = new AI_Chat_Bedrock_WeChat_Drafts();
+			return 'get_wechat_review' === $name ? $drafts->ability_get_review( $arguments ) : $drafts->ability_review( $arguments );
+		}
+		if ( 'prepare_publish_kit' === $name ) {
+			$kit = new AI_Chat_Bedrock_Publish_Kit();
+			return $kit->can_generate( $arguments ) ? $kit->ability_generate( $arguments ) : new WP_Error( 'forbidden', __( 'This account cannot edit that post.', 'ai-chat-for-amazon-bedrock' ) );
+		}
+		if ( 'create_wechat_draft' === $name ) {
+			$drafts = new AI_Chat_Bedrock_WeChat_Drafts();
+			return $drafts->can_send( $arguments ) ? $drafts->ability_create( $arguments ) : new WP_Error( 'forbidden', __( 'This account cannot send those posts.', 'ai-chat-for-amazon-bedrock' ) );
+		}
+		$record = new AI_Chat_Bedrock_Distribution();
+		if ( 'list_publications' === $name ) {
+			return $record->can_list() ? AI_Chat_Bedrock_Distribution::search( $arguments ) : new WP_Error( 'forbidden', __( 'This account cannot read the publishing record.', 'ai-chat-for-amazon-bedrock' ) );
+		}
+		if ( ! $record->can_edit_input_post( $arguments ) ) {
+			return new WP_Error( 'forbidden', __( 'This account cannot edit that post.', 'ai-chat-for-amazon-bedrock' ) );
+		}
+		return 'record_publication' === $name ? $record->ability_record( $arguments ) : $record->ability_package( $arguments );
 	}
 
 	private function negotiate_version( $params ) {
@@ -556,7 +740,7 @@ class AI_Chat_Bedrock_WP_MCP_Server {
 
 	private function server_info() {
 		return array(
-			'name'    => 'AI Chat for Amazon Bedrock — WordPress MCP',
+			'name'    => 'AI Chatbot, Agents & MCP for Amazon Bedrock — WordPress MCP',
 			'version' => AI_CHAT_BEDROCK_VERSION,
 		);
 	}
@@ -715,7 +899,8 @@ class AI_Chat_Bedrock_WP_MCP_Server {
 	}
 
 	private function is_public_post( $post ) {
-		return $post instanceof WP_Post && 'publish' === $post->post_status && '' === $post->post_password;
+		// Also kept out: what the site keeps from AI answers, such as pages hidden from search.
+		return class_exists( 'AI_Chat_Bedrock_Ontology' ) && AI_Chat_Bedrock_Ontology::allows( $post, 'agent' );
 	}
 
 	private function site_info() {
@@ -735,12 +920,18 @@ class AI_Chat_Bedrock_WP_MCP_Server {
 			'title'   => get_the_title( $post ),
 			'slug'    => $post->post_name,
 			'date'    => get_the_date( 'c', $post ),
-			'excerpt' => wp_strip_all_tags( get_the_excerpt( $post ) ),
+			// From what a signed-out visitor reads: the stored post can hold members-only sections.
+			'excerpt' => class_exists( 'AI_Chat_Bedrock_Distribution' ) ? AI_Chat_Bedrock_Distribution::public_excerpt( $post ) : wp_strip_all_tags( (string) $post->post_excerpt ),
 			'author'  => $author ? $author->display_name : '',
 			'url'     => get_permalink( $post ),
 		);
 		if ( $include_content ) {
-			$data['content'] = wp_strip_all_tags( strip_shortcodes( apply_filters( 'the_content', $post->post_content ) ) ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- applying a core filter, not declaring a hook.
+			$text  = class_exists( 'AI_Chat_Bedrock_Content' ) ? AI_Chat_Bedrock_Content::public_text( $post ) : '';
+			$title = class_exists( 'AI_Chat_Bedrock_Content' ) ? AI_Chat_Bedrock_Content::title( $post ) : '';
+			if ( '' !== $title && 0 === strpos( $text, $title ) ) {
+				$text = substr( $text, strlen( $title ) );
+			}
+			$data['content'] = trim( $text );
 		}
 		return $data;
 	}

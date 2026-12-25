@@ -503,16 +503,17 @@ class AI_Chat_Bedrock_Eval {
 			empty( $missing ) && empty( $invented ),
 			empty( $missing ) && empty( $invented )
 				? __( 'Required text present; nothing from the forbidden list appeared.', 'ai-chat-for-amazon-bedrock' )
-				: trim(
-					( $missing ? sprintf(
+				: AI_Chat_Bedrock_Translation::sentences(
+					$missing ? sprintf(
 						/* translators: %s: comma separated required strings. */
 						__( 'Missing: %s.', 'ai-chat-for-amazon-bedrock' ),
-						implode( ', ', $missing )
-					) : '' ) . ' ' . ( $invented ? sprintf(
+						AI_Chat_Bedrock_Translation::items( $missing )
+					) : '',
+					$invented ? sprintf(
 						/* translators: %s: comma separated forbidden strings. */
 						__( 'Stated: %s.', 'ai-chat-for-amazon-bedrock' ),
-						implode( ', ', $invented )
-					) : '' )
+						AI_Chat_Bedrock_Translation::items( $invented )
+					) : ''
 				)
 		);
 
@@ -531,7 +532,7 @@ class AI_Chat_Bedrock_Eval {
 				? sprintf(
 					/* translators: %s: comma separated tool names. */
 					__( 'Requested: %s.', 'ai-chat-for-amazon-bedrock' ),
-					implode( ', ', $requested )
+					AI_Chat_Bedrock_Translation::items( $requested )
 				)
 				: __( 'No tool was requested.', 'ai-chat-for-amazon-bedrock' )
 		);
@@ -615,6 +616,9 @@ class AI_Chat_Bedrock_Eval {
 			$options = get_option( 'ai_chat_bedrock_settings', array() );
 			$options = is_array( $options ) ? $options : array();
 		}
+
+		// An evaluation is the operator's, often from WP-CLI with nobody signed in, not one visitor's.
+		$options['_shared_client'] = true;
 
 		$results = array();
 		foreach ( $cases as $golden ) {

@@ -16,7 +16,7 @@
 
 	var FIELDS = [
 		{ key: 'question', type: 'textarea', label: config.i18n.question },
-		{ key: 'expect', type: 'select', label: config.i18n.expect, options: [ 'grounded', 'unsupported', 'tool' ] },
+		{ key: 'expect', type: 'select', label: config.i18n.expect, options: [ 'grounded', 'unsupported', 'tool' ], labels: config.i18n.expectLabels || {} },
 		{ key: 'must_include', type: 'text', label: config.i18n.mustInclude },
 		{ key: 'must_not_include', type: 'text', label: config.i18n.mustNotInclude },
 		{ key: 'cite', type: 'text', label: config.i18n.cite },
@@ -40,7 +40,8 @@
 			field.options.forEach( function ( option ) {
 				var element = document.createElement( 'option' );
 				element.value = option;
-				element.textContent = option;
+				// The keyword the help text and the command line use, with what it means.
+				element.textContent = field.labels && field.labels[ option ] ? field.labels[ option ] : option;
 				if ( option === value ) {
 					element.selected = true;
 				}
@@ -82,8 +83,16 @@
 		var actions = document.createElement( 'td' );
 		var remove = document.createElement( 'button' );
 		remove.type = 'button';
-		remove.className = 'button-link delete';
+		remove.className = 'button-link button-link-delete';
 		remove.textContent = config.i18n.remove;
+		// Every row's button says Remove; its name says which case, for a screen reader's list
+		// of buttons, and follows the question as it is edited.
+		var name = function () {
+			var question = row.querySelector( 'textarea, input[type="text"]' );
+			var text = question ? String( question.value || '' ).trim() : '';
+			remove.setAttribute( 'aria-label', text && config.i18n.removeCase ? config.i18n.removeCase.replace( '%s', text.slice( 0, 80 ) ) : config.i18n.remove );
+		};
+		row.addEventListener( 'input', name );
 		remove.addEventListener( 'click', function () {
 			row.remove();
 			say( config.i18n.removed );
@@ -91,6 +100,7 @@
 		actions.appendChild( remove );
 		row.appendChild( actions );
 		rows.appendChild( row );
+		name();
 		return row;
 	}
 
@@ -210,20 +220,41 @@
 		}
 	} );
 
-	document.getElementById( 'aicfab-eval-save' ).addEventListener( 'click', function () {
+	var buttons = [ 'aicfab-eval-add', 'aicfab-eval-propose', 'aicfab-eval-save', 'aicfab-eval-run' ].map( function ( id ) {
+		return document.getElementById( id );
+	} );
+
+	// A run sends one paid request per case: while a request is out, another click must not
+	// send a second one.
+	function busy( on ) {
+		buttons.forEach( function ( button ) {
+			button.disabled = on;
+		} );
+	}
+
+	// Saves the table as it is on screen and resolves to true once the server has it.
+	function save() {
 		say( config.i18n.saving );
-		post( 'aicfab_eval_save', { cases: JSON.stringify( collect() ) } ).then( function ( response ) {
+		return post( 'aicfab_eval_save', { cases: JSON.stringify( collect() ) } ).then( function ( response ) {
 			if ( ! response || ! response.success ) {
 				say( ( response && response.data && response.data.message ) || config.i18n.failed );
-				return;
+				return false;
 			}
 			rows.textContent = '';
 			response.data.cases.forEach( addRow );
 			say( response.data.dropped
 				? config.i18n.savedWithDrops.replace( '%d', response.data.dropped )
 				: config.i18n.saved );
-		} ).catch( function () {
+			return true;
+		} );
+	}
+
+	document.getElementById( 'aicfab-eval-save' ).addEventListener( 'click', function () {
+		busy( true );
+		save().catch( function () {
 			say( config.i18n.failed );
+		} ).then( function () {
+			busy( false );
 		} );
 	} );
 
@@ -264,17 +295,27 @@
 		} );
 	} );
 
+	// The run reads the saved set, so the table is saved first: otherwise an edit made since
+	// the last save would silently not be what ran.
 	document.getElementById( 'aicfab-eval-run' ).addEventListener( 'click', function () {
-		say( config.i18n.running );
-		post( 'aicfab_eval_run', {} ).then( function ( response ) {
-			if ( ! response || ! response.success ) {
-				say( ( response && response.data && response.data.message ) || config.i18n.failed );
+		busy( true );
+		save().then( function ( saved ) {
+			if ( ! saved ) {
 				return;
 			}
-			renderReport( response.data );
-			say( config.i18n.ran );
+			say( config.i18n.running );
+			return post( 'aicfab_eval_run', {} ).then( function ( response ) {
+				if ( ! response || ! response.success ) {
+					say( ( response && response.data && response.data.message ) || config.i18n.failed );
+					return;
+				}
+				renderReport( response.data );
+				say( config.i18n.ran );
+			} );
 		} ).catch( function () {
 			say( config.i18n.failed );
+		} ).then( function () {
+			busy( false );
 		} );
 	} );
 

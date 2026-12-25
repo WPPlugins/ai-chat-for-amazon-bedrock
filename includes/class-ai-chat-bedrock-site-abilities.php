@@ -68,6 +68,15 @@ class AI_Chat_Bedrock_Site_Abilities {
 				),
 				'output_schema'       => array( 'type' => 'object' ),
 				'execute_callback'    => array( $this, 'search_content' ),
+				'category'            => AI_Chat_Bedrock_Abilities::CATEGORY,
+				'meta'                => array(
+					// Read-only and repeatable, so a client may call it without asking first.
+					'annotations' => array(
+						'readonly'   => true,
+						'idempotent' => true,
+					),
+					'public'      => true,
+				),
 				'permission_callback' => array( $this, 'can_read' ),
 			)
 		);
@@ -89,6 +98,15 @@ class AI_Chat_Bedrock_Site_Abilities {
 				),
 				'output_schema'       => array( 'type' => 'object' ),
 				'execute_callback'    => array( $this, 'get_post_content' ),
+				'category'            => AI_Chat_Bedrock_Abilities::CATEGORY,
+				'meta'                => array(
+					// Read-only and repeatable, so a client may call it without asking first.
+					'annotations' => array(
+						'readonly'   => true,
+						'idempotent' => true,
+					),
+					'public'      => true,
+				),
 				'permission_callback' => array( $this, 'can_read' ),
 			)
 		);
@@ -114,6 +132,22 @@ class AI_Chat_Bedrock_Site_Abilities {
 				),
 				'output_schema'       => array( 'type' => 'object' ),
 				'execute_callback'    => array( $this, 'create_draft' ),
+				'category'            => AI_Chat_Bedrock_Abilities::CATEGORY,
+				'meta'                => array(
+
+					/*
+					 * The one ability here that writes. Additive rather than destructive: it
+					 * inserts a draft and never publishes, updates or deletes anything, which
+					 * is why destructive is false rather than absent. Not idempotent, since
+					 * calling it again makes another draft.
+					 */
+					'annotations' => array(
+						'readonly'    => false,
+						'destructive' => false,
+						'idempotent'  => false,
+					),
+					'public'      => true,
+				),
 				'permission_callback' => array( $this, 'can_draft' ),
 			)
 		);
@@ -135,6 +169,15 @@ class AI_Chat_Bedrock_Site_Abilities {
 				),
 				'output_schema'       => array( 'type' => 'object' ),
 				'execute_callback'    => array( $this, 'suggest_seo_meta' ),
+				'category'            => AI_Chat_Bedrock_Abilities::CATEGORY,
+				'meta'                => array(
+					// Read-only and repeatable, so a client may call it without asking first.
+					'annotations' => array(
+						'readonly'   => true,
+						'idempotent' => true,
+					),
+					'public'      => true,
+				),
 				'permission_callback' => array( $this, 'can_draft' ),
 			)
 		);
@@ -160,6 +203,15 @@ class AI_Chat_Bedrock_Site_Abilities {
 					),
 					'output_schema'       => array( 'type' => 'object' ),
 					'execute_callback'    => array( $this, 'get_products' ),
+					'category'            => AI_Chat_Bedrock_Abilities::CATEGORY,
+					'meta'                => array(
+						// Read-only and repeatable, so a client may call it without asking first.
+						'annotations' => array(
+							'readonly'   => true,
+							'idempotent' => true,
+						),
+						'public'      => true,
+					),
 					'permission_callback' => array( $this, 'can_read' ),
 				)
 			);
@@ -223,10 +275,10 @@ class AI_Chat_Bedrock_Site_Abilities {
 			}
 			$results[] = array(
 				'id'      => (int) $post->ID,
-				'title'   => get_the_title( $post ),
+				'title'   => AI_Chat_Bedrock_Content::title( $post ),
 				'url'     => get_permalink( $post ),
 				'type'    => $post->post_type,
-				'excerpt' => $this->plain_text( $post->post_content, 400 ),
+				'excerpt' => $this->plain_text( $post, 400 ),
 			);
 		}
 		wp_reset_postdata();
@@ -251,10 +303,10 @@ class AI_Chat_Bedrock_Site_Abilities {
 
 		return array(
 			'id'      => (int) $post->ID,
-			'title'   => get_the_title( $post ),
+			'title'   => AI_Chat_Bedrock_Content::title( $post ),
 			'url'     => get_permalink( $post ),
 			'type'    => $post->post_type,
-			'content' => $this->plain_text( $post->post_content, self::MAX_EXCERPT ),
+			'content' => $this->plain_text( $post, self::MAX_EXCERPT ),
 		);
 	}
 
@@ -314,8 +366,8 @@ class AI_Chat_Bedrock_Site_Abilities {
 			return $post;
 		}
 
-		$title   = get_the_title( $post );
-		$content = $this->plain_text( $post->post_content, 2000 );
+		$title   = AI_Chat_Bedrock_Content::title( $post );
+		$content = $this->plain_text( $post, 2000 );
 		$words   = preg_split( '/\s+/', $content, -1, PREG_SPLIT_NO_EMPTY );
 		$words   = is_array( $words ) ? $words : array();
 
@@ -374,7 +426,7 @@ class AI_Chat_Bedrock_Site_Abilities {
 			}
 			$entry = array(
 				'id'   => (int) $post->ID,
-				'name' => get_the_title( $post ),
+				'name' => AI_Chat_Bedrock_Content::title( $post ),
 				'url'  => get_permalink( $post ),
 			);
 
@@ -411,16 +463,27 @@ class AI_Chat_Bedrock_Site_Abilities {
 	}
 
 	private function is_public_post( $post ) {
-		if ( ! $post instanceof WP_Post || 'publish' !== $post->post_status || '' !== $post->post_password ) {
+		if ( ! AI_Chat_Bedrock_Ontology::allows( $post, 'agent' ) ) {
 			return false;
 		}
 		$type = get_post_type_object( $post->post_type );
 		return $type && ! empty( $type->public );
 	}
 
-	private function plain_text( $content, $limit ) {
-		$text = wp_strip_all_tags( strip_shortcodes( (string) $content ) );
-		$text = preg_replace( '/\s+/', ' ', (string) $text );
-		return AI_Chat_Bedrock_Security::string_substr( trim( (string) $text ), 0, absint( $limit ) );
+	/**
+	 * The post as a signed-out visitor reads it, without the title. The stored markup can
+	 * hold members-only sections, and an agent calling these abilities is not a member.
+	 *
+	 * @param WP_Post $post  Post.
+	 * @param int     $limit Characters.
+	 * @return string
+	 */
+	private function plain_text( $post, $limit ) {
+		$text  = AI_Chat_Bedrock_Content::public_text( $post );
+		$title = AI_Chat_Bedrock_Content::title( $post );
+		if ( '' !== $title && 0 === strpos( $text, $title ) ) {
+			$text = substr( $text, strlen( $title ) );
+		}
+		return AI_Chat_Bedrock_Security::string_substr( AI_Chat_Bedrock_Content::flatten( $text ), 0, absint( $limit ) );
 	}
 }

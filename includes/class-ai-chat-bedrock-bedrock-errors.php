@@ -81,6 +81,16 @@ class AI_Chat_Bedrock_Bedrock_Errors {
 			);
 		}
 
+		// Observed: ResourceNotFoundException, "This model version has reached the end of its
+		// life. Please refer to the AWS documentation for more details." Returned for Claude
+		// 3.7 Sonnet and Titan Text Express; it fell through to the IAM advice for a 404.
+		if ( false !== strpos( $haystack, 'end of its life' ) ) {
+			return array(
+				'kind'    => 'retired_model',
+				'message' => __( 'Amazon Bedrock no longer serves this model version. Choose a current model on the settings screen.', 'ai-chat-for-amazon-bedrock' ),
+			);
+		}
+
 		// Observed: ValidationException, "The provided model identifier is invalid." The
 		// same message covers a typo and a model that region does not offer, so both are
 		// named rather than guessing.
@@ -94,12 +104,54 @@ class AI_Chat_Bedrock_Bedrock_Errors {
 			);
 		}
 
+		/*
+		 * Since late 2025 there is no model access page to visit: Bedrock turns a model on for
+		 * the account the first time it is called. That fails for three reasons, each with its
+		 * own fix, and the payloads below are as users have reported them rather than
+		 * reproduced here.
+		 *
+		 * Reported: ResourceNotFoundException, "Model use case details have not been submitted
+		 * for this account. Fill out the Anthropic use case details form before using the
+		 * model." It is a 404, so it read as an unknown failure.
+		 */
+		if ( false !== strpos( $haystack, 'use case details' ) ) {
+			return array(
+				'kind'    => 'use_case_required',
+				'message' => __( 'Anthropic asks each AWS account to describe its use case once before its models can be used. Open any Anthropic model in the Amazon Bedrock console model catalog and submit the form; access usually follows within 15 minutes. Models from other providers do not need it.', 'ai-chat-for-amazon-bedrock' ),
+			);
+		}
+
+		// Reported: AccessDeniedException, "Model access is denied due to
+		// INVALID_PAYMENT_INSTRUMENT: A valid payment instrument must be provided." Checked
+		// before the Marketplace permissions, since the same payload mentions the subscription.
+		if ( false !== strpos( $haystack, 'payment instrument' ) ) {
+			return array(
+				'kind'    => 'payment_required',
+				'message' => __( 'The AWS account has no valid payment method for AWS Marketplace, through which most third-party models are sold. Add one in the AWS Billing console, or choose an Amazon Nova model, which does not need it.', 'ai-chat-for-amazon-bedrock' ),
+			);
+		}
+
+		// Reported: AccessDeniedException, "Model access is denied due to IAM user or service
+		// role is not authorized to perform the required AWS Marketplace actions
+		// (aws-marketplace:ViewSubscriptions, aws-marketplace:Subscribe) to enable access to
+		// this model." The generated policy leaves these out on purpose: they are needed once
+		// per account and model, not by the site for every answer.
+		if ( false !== strpos( $haystack, 'aws-marketplace' ) || false !== strpos( $haystack, 'aws marketplace actions' ) ) {
+			return array(
+				'kind'    => 'marketplace_first_use',
+				'message' => AI_Chat_Bedrock_Translation::sentences(
+					__( 'This model has not been used in the AWS account before, and the first use has to subscribe to it through AWS Marketplace, which this AWS identity may not do. Have an administrator open the model once in the Amazon Bedrock console playground, or allow aws-marketplace:Subscribe, aws-marketplace:Unsubscribe and aws-marketplace:ViewSubscriptions for one request. Access can take up to 15 minutes to follow.', 'ai-chat-for-amazon-bedrock' ),
+					self::credential_note( $credentials )
+				),
+			);
+		}
+
 		// Documented rather than reproduced here: an account that has not been granted
 		// access to the model answers with AccessDeniedException naming the model.
 		if ( false !== strpos( $haystack, "don't have access to the model" ) || false !== strpos( $haystack, 'do not have access to the model' ) ) {
 			return array(
 				'kind'    => 'model_access_missing',
-				'message' => __( 'This account has not been granted access to the model. Request access for it in the Amazon Bedrock console, under Model access, in this region.', 'ai-chat-for-amazon-bedrock' ),
+				'message' => __( 'This AWS account does not have access to the model yet. Open the model once in the Amazon Bedrock console playground, in this region, which turns it on or says what is missing.', 'ai-chat-for-amazon-bedrock' ),
 			);
 		}
 
@@ -107,15 +159,17 @@ class AI_Chat_Bedrock_Bedrock_Errors {
 		if ( false !== strpos( $haystack, 'is not authorized to perform' ) ) {
 			return array(
 				'kind'    => 'iam_denied',
-				'message' => self::denied_action_message( $detail ) . self::credential_note( $credentials ),
+				'message' => AI_Chat_Bedrock_Translation::sentences( self::denied_action_message( $detail ), self::credential_note( $credentials ) ),
 			);
 		}
 
 		if ( 403 === $status || 401 === $status ) {
 			return array(
 				'kind'    => 'forbidden',
-				'message' => __( 'Amazon Bedrock refused the request. Attach the generated IAM policy from the Diagnostics screen, and confirm model access is granted in this region.', 'ai-chat-for-amazon-bedrock' )
-					. self::credential_note( $credentials ),
+				'message' => AI_Chat_Bedrock_Translation::sentences(
+					__( 'Amazon Bedrock refused the request. Attach the generated IAM policy from the Diagnostics screen, and open the model once in the Amazon Bedrock console playground in this region to confirm the account can use it.', 'ai-chat-for-amazon-bedrock' ),
+					self::credential_note( $credentials )
+				),
 			);
 		}
 
@@ -165,19 +219,29 @@ class AI_Chat_Bedrock_Bedrock_Errors {
 			'container_role' => __( 'the container IAM role', 'ai-chat-for-amazon-bedrock' ),
 			'instance_role'  => __( 'the instance IAM role', 'ai-chat-for-amazon-bedrock' ),
 			'settings'       => __( 'keys stored in the settings', 'ai-chat-for-amazon-bedrock' ),
+			// The credential chain calls this source "options"; "settings" was never produced.
+			'options'        => __( 'keys stored in the settings', 'ai-chat-for-amazon-bedrock' ),
 		);
 		$source = (string) $credentials['source'];
+
+		if ( 0 === strpos( $source, 'api_key_' ) ) {
+			$note = __( 'The request used an Amazon Bedrock API key. Bedrock refuses a key that has expired or been revoked, and one whose IAM identity lacks bedrock:CallWithBearerToken or permission for this model.', 'ai-chat-for-amazon-bedrock' );
+			if ( ! empty( $credentials['temporary'] ) ) {
+				$note = AI_Chat_Bedrock_Translation::sentences( $note, __( 'It is a short-term key, which lasts at most 12 hours. Use a long-term key or an IAM role for a site that has to keep working.', 'ai-chat-for-amazon-bedrock' ) );
+			}
+			return $note;
+		}
 		if ( ! isset( $labels[ $source ] ) ) {
 			return '';
 		}
 
 		/* translators: %s: where the AWS credentials came from. */
-		$note = ' ' . sprintf( __( 'The request used credentials from %s.', 'ai-chat-for-amazon-bedrock' ), $labels[ $source ] );
+		$note = sprintf( __( 'The request used credentials from %s.', 'ai-chat-for-amazon-bedrock' ), $labels[ $source ] );
 
 		// A role refreshes itself. Anything else carrying a session token does not.
 		$is_role = in_array( $source, array( 'container_role', 'instance_role' ), true );
 		if ( ! $is_role && ! empty( $credentials['temporary'] ) ) {
-			$note .= ' ' . __( 'Those are temporary credentials, which nothing renews once they expire. Replace them, or use an IAM role instead.', 'ai-chat-for-amazon-bedrock' );
+			$note = AI_Chat_Bedrock_Translation::sentences( $note, __( 'Those are temporary credentials, which nothing renews once they expire. Replace them, or use an IAM role instead.', 'ai-chat-for-amazon-bedrock' ) );
 		}
 
 		return $note;

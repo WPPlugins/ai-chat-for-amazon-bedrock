@@ -8,13 +8,16 @@
         showNotice: function (message, type) {
             const allowed = ['success', 'error', 'warning', 'info'];
             type = allowed.indexOf(type) === -1 ? 'info' : type;
-            const $notice = $('<div>', { 'class': 'notice notice-' + type + ' is-dismissible' });
+            // One message at a time: repeated actions used to stack a notice per click.
+            $('.aicfab-js-notice').remove();
+            const $notice = $('<div>', { 'class': 'notice notice-' + type + ' is-dismissible aicfab-js-notice' });
             $notice.append($('<p>').text(String(message || '')));
-            const $button = $('<button>', { type: 'button', 'class': 'notice-dismiss' });
-            $button.append($('<span>', { 'class': 'screen-reader-text', text: 'Dismiss this notice.' }));
-            $notice.append($button);
             $('.wrap h1').first().after($notice);
-            $button.on('click', function () { $notice.remove(); });
+            // Core's common.js adds the dismiss button, with its translated label.
+            $(document).trigger('wp-updates-notice-added');
+            if (window.wp && window.wp.a11y && window.wp.a11y.speak) {
+                window.wp.a11y.speak(String(message || ''), 'error' === type ? 'assertive' : 'polite');
+            }
         },
 
         post: function (action, data) {
@@ -48,8 +51,8 @@
 
             AIChatBedrockAdmin.post('ai_chat_bedrock_refresh_models').done(function (response) {
                 if (response && response.success && response.data && response.data.message) {
+                    refillModelMenus(response.data.models);
                     $status.text(response.data.message);
-                    AIChatBedrockAdmin.showNotice(response.data.message, 'success');
                 } else {
                     $status.text('');
                     AIChatBedrockAdmin.showNotice(i18n.ajax_error || 'The request could not be completed.', 'error');
@@ -63,14 +66,44 @@
         });
     }
 
+    // Both model menus, in the new order, keeping what is selected in each even if it is not
+    // saved yet: a choice the new list lacks stays, so refreshing never changes a setting.
+    function refillModelMenus(models) {
+        if (!Array.isArray(models) || !models.length) {
+            return;
+        }
+        $('#aicfab_field_model_id, #aicfab_field_fallback_model_id').each(function () {
+            const $select = $(this);
+            const current = String($select.val() || '');
+            const $none = $select.find('option[value=""]').detach();
+            const $selected = $select.find('option:selected').detach();
+            const listed = models.some(function (model) { return model.value === current; });
+            $select.empty().append($none);
+            models.forEach(function (model) {
+                $select.append($('<option>', { value: model.value }).text(model.label));
+            });
+            if ('' !== current && !listed) {
+                $select.append($selected);
+            }
+            $select.val(current);
+        });
+    }
+
     function statusLabel(status) {
         if ('pass' === status) {
             return i18n.status_pass || 'Pass';
+        }
+        if ('off' === status) {
+            return i18n.status_off || 'Not in use';
         }
         if ('fail' === status) {
             return i18n.status_fail || 'Action required';
         }
         return i18n.status_warn || 'Review';
+    }
+
+    function statusTone(status) {
+        return { pass: 'is-good', warn: 'is-warn', fail: 'is-bad' }[status] || 'is-neutral';
     }
 
     function renderChecks(checks) {
@@ -84,7 +117,9 @@
             const status = String(check.status || 'warn');
             const $row = $('<tr>', { 'data-check': String(check.id || '') });
             $row.append($('<td>').text(String(check.label || '')));
-            $row.append($('<td>', { 'class': 'aicfab-status aicfab-status-' + status }).text(statusLabel(status)));
+            $row.append($('<td>', { 'class': 'aicfab-status aicfab-status-' + status }).append(
+                $('<span>', { 'class': 'aicfab-pill ' + statusTone(status) }).text(statusLabel(status))
+            ));
             $row.append($('<td>').text(String(check.message || '')));
             $tbody.append($row);
         });
@@ -118,9 +153,70 @@
         });
     }
 
+    // Actions that cannot be undone ask first, with the consequence in the question. Forms
+    // carry the question when every submit deletes; a button when only that one does.
+    function bindConfirmations() {
+        $(document).on('click', 'button[data-aicfab-confirm]', function (event) {
+            if (!window.confirm($(this).attr('data-aicfab-confirm'))) {
+                event.preventDefault();
+            }
+        });
+        $(document).on('submit', 'form[data-aicfab-confirm]', function (event) {
+            if (!window.confirm($(this).attr('data-aicfab-confirm'))) {
+                event.preventDefault();
+            }
+        });
+    }
+
+    /**
+     * Whether what a group of fields depends on is on: any of the named checkboxes ticked, or
+     * the named select at the given value.
+     */
+    function dependencyMet(names, value, find) {
+        return names.some(function (name) {
+            const $control = find(name);
+            if (!$control.length) {
+                return false;
+            }
+            if ($control.is(':checkbox')) {
+                return $control.is(':checked');
+            }
+            return value ? value === String($control.val()) : '' !== String($control.val() || '');
+        });
+    }
+
+    // Fields of a feature show once the feature is on, as WooCommerce's payment settings do.
+    // Hidden fields are still sent, so nothing saved is lost by turning a feature off.
+    function bindDependents() {
+        $('[data-aicfab-depends]').each(function () {
+            const $group = $(this);
+            const names = String($group.attr('data-aicfab-depends')).split(/\s+/).filter(Boolean);
+            const value = String($group.attr('data-aicfab-value') || '');
+            const find = function (name) {
+                return $('[name="' + name.replace(/"/g, '') + '"]').not('[type="hidden"]');
+            };
+            const update = function () {
+                $group.prop('hidden', !dependencyMet(names, value, find));
+            };
+            names.forEach(function (name) {
+                find(name).on('change', update);
+            });
+            update();
+        });
+    }
+
+    function bindColorFields() {
+        if ($.fn.wpColorPicker) {
+            $('.aicfab-color-field').wpColorPicker();
+        }
+    }
+
     $(function () {
         bindModelRefresh();
         bindDiagnostics();
+        bindConfirmations();
+        bindColorFields();
+        bindDependents();
     });
 
     window.AIChatBedrockAdmin = AIChatBedrockAdmin;
@@ -201,7 +297,7 @@
                 $result.empty();
                 if ( payload.edit_url ) {
                     $result.append(
-                        $( '<a>', { href: String( payload.edit_url ), 'class': 'button button-primary' } ).text( labels.generate_edit || '' )
+                        $( '<a>', { href: String( payload.edit_url ) } ).text( labels.generate_edit || '' )
                     );
                 }
                 if ( payload.fallback_model && labels.generate_fallback ) {
@@ -337,16 +433,16 @@
             }
         }
 
-        function finish() {
+        function finish( message ) {
             $button.prop( 'disabled', false ).text( labels.index_button || '' );
-            if ( labels.index_done ) {
-                $progress.text(
-                    labels.index_done
-                        .replace( '%1$d', totals.indexed )
-                        .replace( '%2$d', totals.skipped )
-                        .replace( '%3$d', totals.failed )
-                );
-            }
+            var text = labels.index_done
+                ? labels.index_done
+                    .replace( '%1$d', totals.indexed )
+                    .replace( '%2$d', totals.skipped )
+                    .replace( '%3$d', totals.failed )
+                : '';
+            // Say why posts failed, instead of replacing the reason with the totals.
+            $progress.text( message ? ( text + ' ' + message ).trim() : text );
         }
 
         function runBatch() {
@@ -355,8 +451,7 @@
                 nonce: settings.nonce
             } ).done( function ( response ) {
                 if ( ! response || ! response.success || ! response.data ) {
-                    $progress.text( ( response && response.data && response.data.message ) || labels.ajax_error || '' );
-                    finish();
+                    finish( ( response && response.data && response.data.message ) || labels.ajax_error || '' );
                     return;
                 }
 
@@ -371,10 +466,9 @@
                     runBatch();
                     return;
                 }
-                finish();
+                finish( data.message || '' );
             } ).fail( function () {
-                $progress.text( labels.ajax_error || '' );
-                finish();
+                finish( labels.ajax_error || '' );
             } );
         }
 
@@ -383,6 +477,42 @@
             $button.prop( 'disabled', true ).text( labels.indexing || '' );
             $progress.text( labels.indexing || '' );
             runBatch();
+        } );
+    } );
+} )( jQuery );
+
+/**
+ * Check or create the Amazon S3 Vectors index.
+ */
+( function ( $ ) {
+    'use strict';
+
+    $( function () {
+        var settings = window.ai_chat_bedrock_admin || {};
+        var labels = settings.i18n || {};
+        var $buttons = $( '#aicfab-s3v-check, #aicfab-s3v-create' );
+        var $status = $( '#aicfab-s3v-status' );
+
+        if ( ! $buttons.length ) {
+            return;
+        }
+
+        $buttons.on( 'click', function () {
+            $buttons.prop( 'disabled', true );
+            $status.text( labels.testing || '' );
+            $.post( settings.ajax_url, {
+                action: 'ai_chat_bedrock_s3_vectors',
+                op: $( this ).data( 'op' ),
+                nonce: settings.s3v_nonce
+            } ).done( function ( response ) {
+                var message = response && response.data && response.data.message;
+                $status.text( message || labels.ajax_error || '' );
+            } ).fail( function ( xhr ) {
+                var message = xhr && xhr.responseJSON && xhr.responseJSON.data && xhr.responseJSON.data.message;
+                $status.text( message || labels.ajax_error || '' );
+            } ).always( function () {
+                $buttons.prop( 'disabled', false );
+            } );
         } );
     } );
 } )( jQuery );

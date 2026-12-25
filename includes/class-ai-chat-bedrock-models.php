@@ -11,9 +11,15 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class AI_Chat_Bedrock_Models {
 
-	const CACHE_PREFIX  = 'aicfab_models_';
-	const CACHE_TTL     = 43200;
-	const DEFAULT_MODEL = 'anthropic.claude-3-haiku-20240307-v1:0';
+	const CACHE_PREFIX = 'aicfab_models_';
+	const CACHE_TTL    = 43200;
+
+	/*
+	 * Must match the model activation writes. 1.44.0 moved activation off Claude 3 Haiku and
+	 * left this constant behind, so a settings form saved without a model, and a site whose
+	 * settings were never written, still fell back to the retired model.
+	 */
+	const DEFAULT_MODEL = 'amazon.nova-lite-v1:0';
 
 	/**
 	 * Model identifiers that remain selectable when discovery is unavailable.
@@ -22,16 +28,24 @@ class AI_Chat_Bedrock_Models {
 	 */
 	public static function fallback_models() {
 		return array(
-			'anthropic.claude-3-haiku-20240307-v1:0'       => 'Claude 3 Haiku',
-			'anthropic.claude-3-5-sonnet-20240620-v1:0'    => 'Claude 3.5 Sonnet',
-			'us.anthropic.claude-3-5-sonnet-20241022-v2:0' => 'Claude 3.5 Sonnet v2 (inference profile)',
-			'us.anthropic.claude-3-7-sonnet-20250219-v1:0' => 'Claude 3.7 Sonnet (inference profile)',
-			'amazon.nova-lite-v1:0'                        => 'Amazon Nova Lite',
-			'amazon.nova-pro-v1:0'                         => 'Amazon Nova Pro',
-			'amazon.titan-text-express-v1'                 => 'Amazon Titan Text Express',
-			'meta.llama3-8b-instruct-v1:0'                 => 'Meta Llama 3 8B',
-			'mistral.mistral-7b-instruct-v0:2'             => 'Mistral 7B',
-			'us.deepseek.r1-v1:0'                          => 'DeepSeek R1 (inference profile)',
+
+			/*
+			 * Only consulted when discovery fails, so it is ordered with the models most
+			 * likely to be usable first. Claude 3 Haiku led this list until its provider
+			 * retired it for accounts not already using it, which made the first entry the
+			 * one most likely to fail. Claude 3.7 Sonnet and Titan Text Express were removed
+			 * in 1.45.0: Bedrock answers both with "This model version has reached the end
+			 * of its life".
+			 */
+			'amazon.nova-lite-v1:0'                       => 'Amazon Nova Lite',
+			'amazon.nova-micro-v1:0'                      => 'Amazon Nova Micro',
+			'amazon.nova-pro-v1:0'                        => 'Amazon Nova Pro',
+			'us.anthropic.claude-haiku-4-5-20251001-v1:0' => 'Claude Haiku 4.5 (inference profile)',
+			'us.anthropic.claude-sonnet-5'                => 'Claude Sonnet 5 (inference profile)',
+			'us.anthropic.claude-opus-5-5'                => 'Claude Opus 5.5 (inference profile)',
+			'meta.llama3-8b-instruct-v1:0'                => 'Meta Llama 3 8B',
+			'mistral.mistral-7b-instruct-v0:2'            => 'Mistral 7B',
+			'us.deepseek.r1-v1:0'                         => 'DeepSeek R1 (inference profile)',
 		);
 	}
 
@@ -50,6 +64,51 @@ class AI_Chat_Bedrock_Models {
 			return false;
 		}
 		return (bool) preg_match( '/^[A-Za-z0-9][A-Za-z0-9._:\/-]*$/', $model_id );
+	}
+
+	/**
+	 * Whether a text model reads images as well as text.
+	 *
+	 * Bedrock reports input modalities per foundation model but not per inference profile, and
+	 * the cached catalog keeps only labels, so this goes by model family. The families were
+	 * checked with an image prompt in October 2026; Nova Micro, Titan, gpt-oss and the older
+	 * Llama and Mistral models answer "doesn't support image" and are left out.
+	 *
+	 * @param string $model_id Model or inference profile ID.
+	 * @return bool
+	 */
+	public static function accepts_images( $model_id ) {
+		$model_id = strtolower( (string) $model_id );
+		$patterns = array(
+			'/anthropic\.claude-(?:3|[a-z]+-[4-9]|[4-9]|fable)/',
+			'/amazon\.nova-(?:lite|pro|premier|2-lite|2-pro)/',
+			'/meta\.llama(?:3-2-(?:11|90)b|4)/',
+			'/mistral\.(?:pixtral|magistral|ministral-3|mistral-large-3)/',
+			'/google\.gemma-3/',
+			'/moonshotai\.kimi-k(?:2\.5|[3-9])/',
+			'/nvidia\.nemotron-nano-12b/',
+			'/openai\.gpt-(?:5\.[4-9]|[6-9])/',
+			'/qwen\.qwen3-vl/',
+			'/writer\.palmyra-vision/',
+			'/xai\.grok-(?:4\.[6-9]|[5-9])/',
+		);
+		$accepts  = false;
+		foreach ( $patterns as $pattern ) {
+			if ( preg_match( $pattern, $model_id ) ) {
+				$accepts = true;
+				break;
+			}
+		}
+
+		/**
+		 * Filters whether a text model is offered image input through the WordPress AI Client.
+		 *
+		 * @since 1.57.0
+		 *
+		 * @param bool   $accepts  Whether the model reads images.
+		 * @param string $model_id Model or inference profile ID.
+		 */
+		return (bool) apply_filters( 'ai_chat_bedrock_model_accepts_images', $accepts, $model_id );
 	}
 
 	/**
@@ -195,13 +254,24 @@ class AI_Chat_Bedrock_Models {
 		$label    = '' !== $provider ? $provider . ' ' . $name : $name;
 
 		if ( isset( $model['lifecycle'] ) && 'LEGACY' === $model['lifecycle'] ) {
-			$label .= ' (' . __( 'legacy', 'ai-chat-for-amazon-bedrock' ) . ')';
+			/* translators: %s: model name. AWS marks the model as legacy. */
+			$label = sprintf( _x( '%s (legacy)', 'model name, then that AWS marks it legacy', 'ai-chat-for-amazon-bedrock' ), $label );
 		}
 		return $label;
 	}
 
+	/**
+	 * Inference profile IDs that could serve a model, most local first.
+	 *
+	 * Geographic profiles keep requests inside one geography, so they win. Newer models are
+	 * often offered only through a global profile, and without it they never reached the
+	 * model list at all.
+	 *
+	 * @param string $model_id Foundation model ID.
+	 * @return array
+	 */
 	private static function profile_candidates( $model_id ) {
-		$prefixes   = array( 'us', 'eu', 'apac', 'ap', 'us-gov' );
+		$prefixes   = array( 'us', 'eu', 'apac', 'ap', 'jp', 'au', 'ca', 'us-gov', 'global' );
 		$candidates = array();
 		foreach ( $prefixes as $prefix ) {
 			$candidates[] = $prefix . '.' . $model_id;

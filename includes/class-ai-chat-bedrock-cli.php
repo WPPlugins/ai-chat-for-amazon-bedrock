@@ -37,13 +37,18 @@ class AI_Chat_Bedrock_CLI {
 	 * : Stop after this many batches. Defaults to no limit.
 	 *
 	 * [--force]
-	 * : Re-embed every item, even when its stored vector is current.
+	 * : Re-embed every item, even when its stored vector is current. The current vectors
+	 * keep answering questions until each item is replaced.
+	 *
+	 * [--create-index]
+	 * : With Amazon S3 Vectors, create the configured index first if it does not exist.
 	 *
 	 * ## EXAMPLES
 	 *
 	 *     wp ai-chat-bedrock index
 	 *     wp ai-chat-bedrock index --batch=20
 	 *     wp ai-chat-bedrock index --force
+	 *     wp ai-chat-bedrock index --create-index
 	 *
 	 * @param array $args       Positional arguments.
 	 * @param array $assoc_args Options.
@@ -57,13 +62,34 @@ class AI_Chat_Bedrock_CLI {
 		$max   = isset( $assoc_args['max'] ) ? max( 1, (int) $assoc_args['max'] ) : 0;
 		$force = ! empty( $assoc_args['force'] );
 
+		$options = get_option( 'ai_chat_bedrock_settings', array() );
+		$options = is_array( $options ) ? $options : array();
+		if ( 's3_vectors' === AI_Chat_Bedrock_Embeddings::store( $options ) ) {
+			$model = isset( $options['embedding_model_id'] ) ? (string) $options['embedding_model_id'] : '';
+			if ( ! empty( $assoc_args['create-index'] ) ) {
+				$created = AI_Chat_Bedrock_S3_Vectors::create_index( $model, $options );
+				if ( is_wp_error( $created ) && 'aicfab_s3v_ConflictException' !== $created->get_error_code() ) {
+					WP_CLI::error( $created->get_error_message() );
+				}
+			}
+			$index = AI_Chat_Bedrock_S3_Vectors::describe_index( $model, $options );
+			if ( is_wp_error( $index ) ) {
+				WP_CLI::error( $index->get_error_message() );
+			}
+			if ( ! empty( $index['problems'] ) ) {
+				WP_CLI::error( AI_Chat_Bedrock_Translation::sentences( ...$index['problems'] ) );
+			}
+		}
+
 		if ( $force ) {
-			$reset = AI_Chat_Bedrock_Embeddings::clear();
-			WP_CLI::log( sprintf( 'Cleared %d stored vectors.', (int) $reset ) );
+			// Forget what was indexed, not the vectors: answers keep working while they are replaced.
+			AI_Chat_Bedrock_Embeddings::reset();
+			WP_CLI::log( 'Every item will be embedded again.' );
 		}
 
 		$status = AI_Chat_Bedrock_Embeddings::status();
 		WP_CLI::log( sprintf( 'Model: %s', $status['model'] ) );
+		WP_CLI::log( sprintf( 'Store: %s', 's3_vectors' === $status['store'] ? 'Amazon S3 Vectors' : 'WordPress database' ) );
 		WP_CLI::log( sprintf( 'Pending: %d of %d published items.', (int) $status['pending'], (int) $status['total'] ) );
 
 		if ( $status['pending'] < 1 ) {
@@ -110,6 +136,9 @@ class AI_Chat_Bedrock_CLI {
 		WP_CLI::log( sprintf( 'Indexed %d, already current %d, failed %d.', $totals['indexed'], $totals['skipped'], $totals['failed'] ) );
 
 		if ( $totals['failed'] > 0 ) {
+			if ( ! empty( $counts['message'] ) ) {
+				WP_CLI::warning( $counts['message'] );
+			}
 			WP_CLI::warning( sprintf( 'Still pending: %d. Check the model access and IAM permissions.', (int) $final['pending'] ) );
 			return;
 		}
@@ -136,12 +165,13 @@ class AI_Chat_Bedrock_CLI {
 			array(
 				array(
 					'model'   => '' !== $status['model'] ? $status['model'] : 'off',
+					'store'   => $status['store'],
 					'total'   => (int) $status['total'],
 					'indexed' => (int) $status['indexed'],
 					'pending' => (int) $status['pending'],
 				),
 			),
-			array( 'model', 'total', 'indexed', 'pending' )
+			array( 'model', 'store', 'total', 'indexed', 'pending' )
 		);
 	}
 
@@ -194,13 +224,26 @@ class AI_Chat_Bedrock_CLI {
 	/**
 	 * Show Bedrock usage recorded by this plugin.
 	 *
+	 * When chat requests still failed after any fallback model in the window, the default per-day
+	 * mode prints a Failed requests line counting them by cause; with none recorded the line is
+	 * left out. It then ends with a Time to first text line for streamed answers: how
+	 * many were measured, their average in ms and the median band. Data that is missing or was
+	 * not measured reads unknown, never 0 ms.
+	 *
+	 * When Bedrock did not report complete token counts for some chat requests in the window, a
+	 * line directly after Total says how many, so the token totals read as a lower bound. With
+	 * none it is left out. Requests recorded before 1.74.1 were not classified and are not counted.
+	 *
 	 * ## OPTIONS
 	 *
 	 * [--days=<number>]
-	 * : Days to include, including today. Defaults to 7.
+	 * : Days to include, including today. Defaults to 7. The Time to first text line covers at
+	 * most 30 days, the retention period, and so does the Failed requests line.
 	 *
 	 * [--by-model]
-	 * : Break the totals down per model instead of per day.
+	 * : Break the totals down per model instead of per day. This mode leaves out the Time to
+	 * first text line and the Failed requests line, because latency and failures are not
+	 * recorded per model.
 	 *
 	 * ## EXAMPLES
 	 *
@@ -248,6 +291,115 @@ class AI_Chat_Bedrock_CLI {
 
 		$totals = AI_Chat_Bedrock_Usage::totals( $days );
 		WP_CLI::log( sprintf( 'Total: %d requests, %d input tokens, %d output tokens.', (int) $totals['requests'], (int) $totals['input_tokens'], (int) $totals['output_tokens'] ) );
+		// Only the unknown count is claimed. Days recorded before 1.74.1 were never classified, so
+		// no denominator is shown that would present them as measured.
+		$unknown = isset( $totals['usage_unknown_requests'] ) ? max( 0, (int) $totals['usage_unknown_requests'] ) : 0;
+		$unknown = min( $unknown, max( 0, (int) $totals['requests'] ) );
+		if ( $unknown > 0 ) {
+			WP_CLI::log( sprintf( 'Token usage unknown for %s in this window: Bedrock did not report complete token counts for them, so the token totals above are a lower bound.', 1 === $unknown ? '1 request' : $unknown . ' requests' ) );
+		}
+		if ( ! empty( $totals['cache_read_tokens'] ) || ! empty( $totals['cache_write_tokens'] ) ) {
+			WP_CLI::log( sprintf( 'Prompt cache: %d input tokens read, %d written.', (int) $totals['cache_read_tokens'], (int) $totals['cache_write_tokens'] ) );
+		}
+
+		// Failure and latency counters are kept for the retention period only, so the window is capped there.
+		$window = min( AI_Chat_Bedrock_Usage::RETENTION_DAYS, $days );
+		// Printed only when a failure was recorded, like the Prompt cache line.
+		$failure_line = self::failure_line( AI_Chat_Bedrock_Usage::failure_totals( $window ), $window );
+		if ( '' !== $failure_line ) {
+			WP_CLI::log( $failure_line );
+		}
+		WP_CLI::log( self::first_token_line( AI_Chat_Bedrock_Usage::first_token_summary( $window ), $window ) );
+	}
+
+	/**
+	 * One plain line counting chat requests that still failed after any fallback model.
+	 *
+	 * Categories follow AI_Chat_Bedrock_Usage::FAILURE_CATEGORIES with the dashboard's labels.
+	 * Zero, invalid and unknown counters are left out, and when nothing valid is recorded it
+	 * returns an empty string so the caller prints no line. It only ever holds category names
+	 * and counts.
+	 *
+	 * @param mixed $totals Result of AI_Chat_Bedrock_Usage::failure_totals().
+	 * @param int   $window Days the totals cover, 1..RETENTION_DAYS.
+	 * @return string
+	 */
+	private static function failure_line( $totals, $window ) {
+		$window = (int) $window;
+		$prefix = sprintf( 'Failed requests (%s): ', 1 === $window ? '1 day' : $window . ' days' );
+		$by     = is_array( $totals ) && isset( $totals['by_category'] ) && is_array( $totals['by_category'] ) ? $totals['by_category'] : array();
+
+		// Same labels as the dashboard.
+		$labels = array(
+			'throttled'     => 'throttled',
+			'access_denied' => 'access denied',
+			'validation'    => 'rejected',
+			'unavailable'   => 'unavailable',
+			'network'       => 'network',
+			'other'         => 'other',
+		);
+
+		$parts = array();
+		$total = 0;
+		foreach ( AI_Chat_Bedrock_Usage::FAILURE_CATEGORIES as $category ) {
+			if ( ! isset( $by[ $category ] ) || ! is_numeric( $by[ $category ] ) ) {
+				continue;
+			}
+			$count = (int) $by[ $category ];
+			if ( $count < 1 ) {
+				continue;
+			}
+			$label   = isset( $labels[ $category ] ) ? $labels[ $category ] : str_replace( '_', ' ', $category );
+			$parts[] = $label . ' ' . $count;
+			$total  += $count;
+		}
+
+		if ( empty( $parts ) ) {
+			return '';
+		}
+
+		return $prefix . sprintf( '%d after any fallback model: %s.', $total, implode( ', ', $parts ) );
+	}
+
+	/**
+	 * One plain line describing streamed time to first text, from first_token_summary().
+	 *
+	 * Data that is missing or was not measured reads unknown, never 0 ms or an empty band.
+	 *
+	 * @param mixed $summary Result of AI_Chat_Bedrock_Usage::first_token_summary().
+	 * @param int   $window  Days the summary covers, 1..RETENTION_DAYS.
+	 * @return string
+	 */
+	private static function first_token_line( $summary, $window ) {
+		$summary = is_array( $summary ) ? $summary : array();
+		$window  = (int) $window;
+		$prefix  = sprintf( 'Time to first text (streamed, %s): ', 1 === $window ? '1 day' : $window . ' days' );
+		$samples = isset( $summary['samples'] ) && is_numeric( $summary['samples'] ) ? (int) $summary['samples'] : 0;
+		$status  = isset( $summary['status'] ) ? $summary['status'] : '';
+
+		if ( 'measured' !== $status || $samples < 1 ) {
+			return $prefix . 'unknown, no streamed answers recorded.';
+		}
+
+		// Same bands as the dashboard.
+		$labels = array(
+			'lt1s'   => 'under 1 s',
+			'1to2s'  => '1 to 2 s',
+			'2to5s'  => '2 to 5 s',
+			'5to10s' => '5 to 10 s',
+			'gte10s' => '10 s and over',
+		);
+
+		// A sum dropped as invalid averages to 0, which is not a credible measurement.
+		$average = isset( $summary['average_ms'] ) && is_int( $summary['average_ms'] ) && $summary['average_ms'] > 0
+			? sprintf( 'average %d ms', $summary['average_ms'] )
+			: 'average unknown';
+
+		// Band counters dropped as invalid can leave a measured count without a median band.
+		$bucket = isset( $summary['median_bucket'] ) && is_string( $summary['median_bucket'] ) ? $summary['median_bucket'] : '';
+		$median = isset( $labels[ $bucket ] ) ? 'median ' . $labels[ $bucket ] : 'median unknown';
+
+		return $prefix . sprintf( '%s, %s, %s.', 1 === $samples ? '1 answer' : $samples . ' answers', $average, $median );
 	}
 
 	/**

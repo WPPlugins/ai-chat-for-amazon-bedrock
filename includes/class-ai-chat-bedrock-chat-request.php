@@ -52,6 +52,73 @@ class AI_Chat_Bedrock_Chat_Request {
 		return array_slice( array_values( array_filter( $list ) ), 0, self::MAX_SUGGESTIONS );
 	}
 
+	/**
+	 * The chat's color scheme: light, dark, or auto to follow the visitor's device.
+	 *
+	 * Light unless chosen otherwise. Until 1.54.0 the chat followed the device, so a visitor
+	 * in dark mode saw a dark panel on a light theme, which is what most themes are.
+	 *
+	 * @param mixed $value Saved or submitted value.
+	 * @return string
+	 */
+	public static function color_scheme( $value ) {
+		return in_array( $value, array( 'light', 'dark', 'auto' ), true ) ? $value : 'light';
+	}
+
+	/**
+	 * The chat's accent colour as #rrggbb, or empty for the default blue.
+	 *
+	 * @param mixed $value Stored or submitted value.
+	 * @return string
+	 */
+	public static function accent_color( $value ) {
+		$value = strtolower( trim( (string) $value ) );
+		if ( preg_match( '/^#([0-9a-f])([0-9a-f])([0-9a-f])$/', $value, $short ) ) {
+			$value = '#' . $short[1] . $short[1] . $short[2] . $short[2] . $short[3] . $short[3];
+		}
+		return preg_match( '/^#[0-9a-f]{6}$/', $value ) ? $value : '';
+	}
+
+	/**
+	 * Custom properties that give the chat the site's accent colour, with white text on it where
+	 * that reaches 4.5:1 and otherwise whichever of white and near-black contrasts more. Empty
+	 * when no colour is set.
+	 *
+	 * @param array $options Plugin settings.
+	 * @return string
+	 */
+	public static function accent_style( $options ) {
+		$accent = self::accent_color( is_array( $options ) && isset( $options['chat_accent_color'] ) ? $options['chat_accent_color'] : '' );
+		if ( '' === $accent ) {
+			return '';
+		}
+		$white = self::contrast( $accent, '#ffffff' );
+		$text  = $white >= 4.5 || $white >= self::contrast( $accent, '#0b101c' ) ? '#ffffff' : '#0b101c';
+		return '--aicfab-accent:' . $accent . ';--aicfab-user-bubble:' . $accent . ';--aicfab-accent-contrast:' . $text . ';--aicfab-launcher:' . $accent . ';--aicfab-launcher-text:' . $text . ';';
+	}
+
+	/**
+	 * WCAG contrast ratio of two #rrggbb colours.
+	 *
+	 * @param string $first  Colour.
+	 * @param string $second Colour.
+	 * @return float
+	 */
+	public static function contrast( $first, $second ) {
+		$luminance = function ( $hex ) {
+			$sum = 0.0;
+			foreach ( array( 0.2126, 0.7152, 0.0722 ) as $index => $weight ) {
+				$channel = hexdec( substr( $hex, 1 + 2 * $index, 2 ) ) / 255;
+				$sum    += $weight * ( $channel <= 0.04045 ? $channel / 12.92 : pow( ( $channel + 0.055 ) / 1.055, 2.4 ) );
+			}
+			return $sum;
+		};
+
+		$a = $luminance( $first );
+		$b = $luminance( $second );
+		return ( max( $a, $b ) + 0.05 ) / ( min( $a, $b ) + 0.05 );
+	}
+
 
 	const MAX_MESSAGE_CHARS = 4000;
 	const MAX_HISTORY_BYTES = 50000;
@@ -88,6 +155,26 @@ class AI_Chat_Bedrock_Chat_Request {
 			return new WP_Error( 'aicfab_message_too_long', __( 'Message exceeds the 4,000 character limit.', 'ai-chat-for-amazon-bedrock' ), array( 'status' => 413 ) );
 		}
 
+		/*
+		 * Retrieval below makes paid calls of its own (an embedding, a knowledge base query)
+		 * before the model is invoked, so a site over its daily cap stops here rather than
+		 * paying for context the model will never be asked about.
+		 */
+		if ( class_exists( 'AI_Chat_Bedrock_Usage' ) && AI_Chat_Bedrock_Usage::daily_limit_reached( $options ) ) {
+			return new WP_Error( 'aicfab_daily_limit', __( 'The daily Amazon Bedrock request limit for this site has been reached.', 'ai-chat-for-amazon-bedrock' ), array( 'status' => 429 ) );
+		}
+		// Each visitor's share of the day, so one cannot use it up for all. WeChat followers,
+		// who all arrive from WeChat's servers, have a limit of their own.
+		if ( empty( $options['_shared_client'] ) && class_exists( 'AI_Chat_Bedrock_Usage' ) && ! current_user_can( 'manage_options' ) ) {
+			$share = AI_Chat_Bedrock_Usage::visitor_daily_limit( $options );
+			if ( $share > 0 && AI_Chat_Bedrock_Security::daily_spent( 'chat' ) >= $share ) {
+				return new WP_Error( 'aicfab_visitor_daily_limit', __( 'You have asked as many questions as one visitor can today. Please come back tomorrow.', 'ai-chat-for-amazon-bedrock' ), array( 'status' => 429 ) );
+			}
+			if ( $share > 0 ) {
+				AI_Chat_Bedrock_Security::spend_daily( 'chat', 1 );
+			}
+		}
+
 		// A JSON API caller may send history as an array; accept it instead of casting it to "Array".
 		if ( is_array( $history_json ) ) {
 			$encoded      = wp_json_encode( $history_json );
@@ -109,6 +196,35 @@ class AI_Chat_Bedrock_Chat_Request {
 		}
 		$system = AI_Chat_Bedrock_Security::string_substr( $system, 0, 8000 );
 
+		// A short question in kanji reads as Chinese to a model, and one site answered Japanese
+		// visitors in Chinese. The page's language settles it.
+		$language      = isset( $options['_retrieval_language'] ) && class_exists( 'AI_Chat_Bedrock_Content' )
+			? AI_Chat_Bedrock_Content::language_name( $options['_retrieval_language'] )
+			: '';
+		$language_note = '' !== $language
+			/* translators: %s: language name, such as 日本語 or English. */
+			? sprintf( __( 'The visitor is reading this site in %s. Reply in that language unless their latest message is clearly written in another one.', 'ai-chat-for-amazon-bedrock' ), $language )
+			: '';
+
+		/**
+		 * The instruction that tells the model which language the visitor reads the site in.
+		 *
+		 * Return an empty string to leave the reply language to the system prompt.
+		 *
+		 * @param string $language_note Instruction, or an empty string when the language is unknown.
+		 * @param string $language      Language name.
+		 * @param array  $options       Chat settings.
+		 */
+		$language_note = (string) apply_filters( 'ai_chat_bedrock_language_instruction', $language_note, $language, $options );
+		if ( '' !== trim( $language_note ) ) {
+			$system = trim( $system . "\n\n" . sanitize_textarea_field( $language_note ) );
+		}
+		// Where a person can be reached, the model says so rather than guessing an answer.
+		if ( class_exists( 'AI_Chat_Bedrock_Leads' ) ) {
+			$handoff = AI_Chat_Bedrock_Leads::prompt_note( $options );
+			$system  = '' !== $handoff ? trim( $system . "\n\n" . $handoff ) : $system;
+		}
+
 		$messages = array(
 			array(
 				'role'    => 'system',
@@ -120,14 +236,38 @@ class AI_Chat_Bedrock_Chat_Request {
 		// it is the signal that the site is missing a page on the subject.
 		$grounded  = false;
 		$relevance = 0.0;
+		$weak      = false;
+		$sources   = array();
 		if ( class_exists( 'AI_Chat_Bedrock_Retrieval' ) ) {
-			$context = AI_Chat_Bedrock_Retrieval::context( $message, $options, $relevance );
+			$context = AI_Chat_Bedrock_Retrieval::context( $message, $options, $relevance, $weak, $sources );
 			if ( '' !== $context ) {
-				$grounded   = true;
+				// A page that only shares one word with the question does not answer it.
+				$grounded   = ! $weak;
 				$messages[] = array(
 					'role'    => 'system',
 					'content' => $context,
 				);
+			}
+		}
+
+		// Live prices, stock and the customer's own orders, when the store has turned them on.
+		$products = array();
+		if ( class_exists( 'AI_Chat_Bedrock_WooCommerce' ) ) {
+			$store = AI_Chat_Bedrock_WooCommerce::for_chat( $message, $options, $history );
+			foreach ( $store['messages'] as $content ) {
+				$messages[] = array(
+					'role'    => 'system',
+					'content' => $content,
+				);
+			}
+			$products = $store['products'];
+			$grounded = $grounded || $store['grounded'];
+			// The answer to an order question comes from the customer's orders. The passages
+			// stay, since a shipping or returns page can help, but links to whatever articles
+			// came nearest would read as the answer's sources. Nor is it a content gap.
+			if ( ! empty( $store['orders'] ) ) {
+				$sources  = array();
+				$grounded = true;
 			}
 		}
 
@@ -150,6 +290,10 @@ class AI_Chat_Bedrock_Chat_Request {
 			// that barely cleared the floor. Zero when keyword search supplied the passages,
 			// which return no score.
 			'relevance' => (float) $relevance,
+			// Links shown under the answer, only when the site has chosen to show them.
+			'sources'   => ! empty( $options['show_sources'] ) ? $sources : array(),
+			// Product cards shown under the answer.
+			'products'  => $products,
 		);
 	}
 
@@ -183,7 +327,7 @@ class AI_Chat_Bedrock_Chat_Request {
 			$encoded = '[]';
 		}
 		if ( strlen( $encoded ) > self::MAX_TOOL_BYTES ) {
-			$encoded = substr( $encoded, 0, self::MAX_TOOL_BYTES );
+			$encoded = AI_Chat_Bedrock_Security::truncate_bytes( $encoded, self::MAX_TOOL_BYTES );
 		}
 
 		$messages   = is_array( $messages ) ? $messages : array();

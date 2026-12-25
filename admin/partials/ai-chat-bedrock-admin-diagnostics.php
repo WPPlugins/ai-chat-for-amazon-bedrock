@@ -23,8 +23,15 @@ $aicfab_arn      = is_wp_error( $aicfab_identity ) ? '' : $aicfab_identity['arn'
 $aicfab_policy   = AI_Chat_Bedrock_Iam_Policy::for_site( get_option( 'ai_chat_bedrock_settings', array() ), $aicfab_account );
 $labels          = array(
 	'pass' => __( 'Pass', 'ai-chat-for-amazon-bedrock' ),
+	'off'  => __( 'Not in use', 'ai-chat-for-amazon-bedrock' ),
 	'warn' => __( 'Review', 'ai-chat-for-amazon-bedrock' ),
 	'fail' => __( 'Action required', 'ai-chat-for-amazon-bedrock' ),
+);
+$tones           = array(
+	'pass' => 'is-good',
+	'off'  => 'is-neutral',
+	'warn' => 'is-warn',
+	'fail' => 'is-bad',
 );
 ?>
 <div class="wrap">
@@ -48,7 +55,7 @@ $labels          = array(
 			<?php foreach ( $checks as $check ) : ?>
 				<tr data-check="<?php echo esc_attr( $check['id'] ); ?>">
 					<td><?php echo esc_html( $check['label'] ); ?></td>
-					<td class="aicfab-status aicfab-status-<?php echo esc_attr( $check['status'] ); ?>"><?php echo esc_html( isset( $labels[ $check['status'] ] ) ? $labels[ $check['status'] ] : $check['status'] ); ?></td>
+					<td class="aicfab-status aicfab-status-<?php echo esc_attr( $check['status'] ); ?>"><span class="aicfab-pill <?php echo esc_attr( isset( $tones[ $check['status'] ] ) ? $tones[ $check['status'] ] : 'is-neutral' ); ?>"><?php echo esc_html( isset( $labels[ $check['status'] ] ) ? $labels[ $check['status'] ] : $check['status'] ); ?></span></td>
 					<td><?php echo esc_html( $check['message'] ); ?></td>
 				</tr>
 			<?php endforeach; ?>
@@ -64,31 +71,42 @@ $labels          = array(
 			<code><?php echo esc_html( AI_Chat_Bedrock_Iam_Policy::display_identity( $aicfab_arn ) ); ?></code>
 		</p>
 	<?php else : ?>
-		<p class="notice notice-warning inline" style="padding:8px 12px">
+		<div class="notice notice-warning inline"><p>
 			<?php esc_html_e( 'The AWS identity could not be read, so the account ID below is a wildcard. Replace it with your account ID, or grant sts:GetCallerIdentity to have it filled in automatically.', 'ai-chat-for-amazon-bedrock' ); ?>
-		</p>
+		</p></div>
 	<?php endif; ?>
 
 	<p>
 		<label class="screen-reader-text" for="aicfab-iam-policy"><?php esc_html_e( 'IAM policy for this site', 'ai-chat-for-amazon-bedrock' ); ?></label>
-		<textarea id="aicfab-iam-policy" class="large-text code" rows="18" readonly><?php echo esc_textarea( AI_Chat_Bedrock_Iam_Policy::to_json( $aicfab_policy ) ); ?></textarea>
+		<textarea id="aicfab-iam-policy" class="large-text code aicfab-policy" rows="18" readonly><?php echo esc_textarea( AI_Chat_Bedrock_Iam_Policy::to_json( $aicfab_policy ) ); ?></textarea>
 	</p>
 	<p>
 		<button type="button" class="button" id="aicfab-copy-iam-policy" data-copied="<?php echo esc_attr__( 'Copied to the clipboard.', 'ai-chat-for-amazon-bedrock' ); ?>" data-manual="<?php echo esc_attr__( 'The policy is selected. Copy it with your keyboard.', 'ai-chat-for-amazon-bedrock' ); ?>"><?php esc_html_e( 'Copy policy', 'ai-chat-for-amazon-bedrock' ); ?></button>
 		<span id="aicfab-copy-iam-status" role="status"></span>
 	</p>
 	<p class="description">
-		<?php esc_html_e( 'Model access must also be requested in the Amazon Bedrock console for the region above. Permissions alone are not enough: an account without model access is refused even with a correct policy.', 'ai-chat-for-amazon-bedrock' ); ?>
+		<?php esc_html_e( 'Amazon Bedrock turns a model on for the AWS account the first time it is called. That first call subscribes to most third-party models through AWS Marketplace, which this policy does not allow, since the site needs it only once. The simplest way through is to open the model once in the Amazon Bedrock console playground, signed in as an administrator, in the region above. Anthropic models also ask for a one-time use case form there.', 'ai-chat-for-amazon-bedrock' ); ?>
 	</p>
 
 	<h2><?php esc_html_e( 'Common fixes', 'ai-chat-for-amazon-bedrock' ); ?></h2>
-	<ul>
+	<ul class="ul-disc">
 		<li><?php esc_html_e( 'AccessDeniedException: grant bedrock:InvokeModel for the exact model or inference profile ARN.', 'ai-chat-for-amazon-bedrock' ); ?></li>
-		<li><?php esc_html_e( 'ValidationException or model not found: confirm model access in the region and whether a cross-region inference profile ID is required.', 'ai-chat-for-amazon-bedrock' ); ?></li>
+		<li><?php esc_html_e( 'ValidationException or model not found: confirm the region offers the model and whether a cross-region inference profile ID is required.', 'ai-chat-for-amazon-bedrock' ); ?></li>
 		<li><?php esc_html_e( 'Chat works but streaming fails: bedrock:InvokeModelWithResponseStream is a separate action from bedrock:InvokeModel and has to be granted as well.', 'ai-chat-for-amazon-bedrock' ); ?></li>
 		<li><?php esc_html_e( 'Streaming unavailable: install the PHP cURL extension, or keep buffered responses.', 'ai-chat-for-amazon-bedrock' ); ?></li>
 		<li><?php esc_html_e( 'Using a cross-region inference profile: the underlying foundation model must be allowed in every region the profile routes to, not only the profile itself.', 'ai-chat-for-amazon-bedrock' ); ?></li>
 		<li><?php esc_html_e( 'Guardrail configured: bedrock:ApplyGuardrail is required on the guardrail in addition to the model permissions.', 'ai-chat-for-amazon-bedrock' ); ?></li>
 		<li><?php esc_html_e( 'Credentials not found: define wp-config.php constants or allow the server IAM role.', 'ai-chat-for-amazon-bedrock' ); ?></li>
 	</ul>
+
+	<h2><?php esc_html_e( 'Still stuck?', 'ai-chat-for-amazon-bedrock' ); ?></h2>
+	<p>
+		<?php
+		printf(
+			/* translators: %s: link to the plugin's support forum on WordPress.org. */
+			esc_html__( 'Ask in the %s. Include the checks above that did not pass, but never your keys or anything from the policy that you would not post in public.', 'ai-chat-for-amazon-bedrock' ),
+			'<a href="' . esc_url( AI_Chat_Bedrock_Review_Prompt::SUPPORT_URL ) . '" target="_blank" rel="noopener noreferrer">' . esc_html__( 'support forum on WordPress.org', 'ai-chat-for-amazon-bedrock' ) . '</a>'
+		);
+		?>
+	</p>
 </div>

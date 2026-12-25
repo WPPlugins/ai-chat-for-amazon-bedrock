@@ -69,7 +69,7 @@ class AI_Chat_Bedrock_Iam_Policy {
 	 * @return array
 	 */
 	public static function profile_prefixes() {
-		return array( 'us.', 'eu.', 'apac.', 'apne.', 'global.' );
+		return array( 'us.', 'eu.', 'apac.', 'apne.', 'jp.', 'au.', 'ca.', 'us-gov.', 'global.' );
 	}
 
 	/**
@@ -137,8 +137,9 @@ class AI_Chat_Bedrock_Iam_Policy {
 	 * Build the policy document for a configuration.
 	 *
 	 * Recognised keys: region, account, models, streaming, guardrail_id, prompt_id,
-	 * knowledge_base and agentcore. Everything except region and models is optional, and
-	 * an unset feature produces no statement for it.
+	 * knowledge_base, rerank, speech, s3_vectors (bucket, index, region), images (region, models) and agentcore.
+	 * Everything except region and models is optional, and an unset feature produces no
+	 * statement for it.
 	 *
 	 * @param array $config Configuration to build from.
 	 * @return array Policy document.
@@ -182,13 +183,47 @@ class AI_Chat_Bedrock_Iam_Policy {
 			);
 		}
 
+		// Image models live in their own region, so they get their own statement.
+		$image_models = isset( $config['images']['models'] ) ? (array) $config['images']['models'] : array();
+		if ( $image_models ) {
+			$image_region    = self::clean_region( ! empty( $config['images']['region'] ) ? $config['images']['region'] : $region );
+			$image_resources = array();
+			foreach ( $image_models as $model ) {
+				foreach ( self::model_resources( $model, $image_region, $account ) as $arn ) {
+					if ( ! in_array( $arn, $image_resources, true ) ) {
+						$image_resources[] = $arn;
+					}
+				}
+			}
+			if ( $image_resources ) {
+				$statements[] = array(
+					'Sid'      => 'AICFABGenerateAndEditImages',
+					'Effect'   => 'Allow',
+					'Action'   => array( 'bedrock:InvokeModel' ),
+					'Resource' => $image_resources,
+				);
+			}
+		}
+
 		// The model picker lists what the account can use. No resource-level scoping exists.
+		// Without ListInferenceProfiles the picker cannot offer models that are only
+		// reachable through a cross-Region or global profile.
 		$statements[] = array(
 			'Sid'      => 'AICFABListModelsForTheModelPicker',
 			'Effect'   => 'Allow',
-			'Action'   => array( 'bedrock:ListFoundationModels' ),
+			'Action'   => array( 'bedrock:ListFoundationModels', 'bedrock:ListInferenceProfiles' ),
 			'Resource' => '*',
 		);
+
+		// An Amazon Bedrock API key is only honoured for an identity allowed to use one.
+		if ( ! empty( $config['api_key'] ) ) {
+			$statements[] = array(
+				'Sid'      => 'AICFABUseBedrockApiKey',
+				'Effect'   => 'Allow',
+				'Action'   => array( 'bedrock:CallWithBearerToken' ),
+				'Resource' => '*',
+			);
+		}
 
 		$guardrail = self::clean_id( isset( $config['guardrail_id'] ) ? $config['guardrail_id'] : '' );
 		if ( '' !== $guardrail ) {
@@ -220,6 +255,47 @@ class AI_Chat_Bedrock_Iam_Policy {
 			);
 		}
 
+		// Rerank has no resource-level scope; the model itself is in the InvokeModel statement.
+		if ( ! empty( $config['rerank'] ) ) {
+			$statements[] = array(
+				'Sid'      => 'AICFABRerankRetrievedPassages',
+				'Effect'   => 'Allow',
+				'Action'   => array( 'bedrock:Rerank' ),
+				'Resource' => '*',
+			);
+		}
+
+		// Polly scopes SynthesizeSpeech only to lexicons, which the plugin does not use.
+		if ( ! empty( $config['speech'] ) ) {
+			$statements[] = array(
+				'Sid'      => 'AICFABReadAloudWithPolly',
+				'Effect'   => 'Allow',
+				'Action'   => array( 'polly:SynthesizeSpeech' ),
+				'Resource' => '*',
+			);
+		}
+
+		$bucket = isset( $config['s3_vectors']['bucket'] ) ? strtolower( (string) $config['s3_vectors']['bucket'] ) : '';
+		$index  = isset( $config['s3_vectors']['index'] ) ? strtolower( (string) $config['s3_vectors']['index'] ) : '';
+		if ( preg_match( '/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/', $bucket ) && preg_match( '/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/', $index ) ) {
+			$vector_region = self::clean_region( ! empty( $config['s3_vectors']['region'] ) ? $config['s3_vectors']['region'] : $region );
+			$bucket_arn    = sprintf( 'arn:aws:s3vectors:%s:%s:bucket/%s', $vector_region, $account, $bucket );
+			// QueryVectors with a metadata filter also needs GetVectors, and the search always filters by site.
+			$statements[] = array(
+				'Sid'      => 'AICFABUseS3VectorsIndex',
+				'Effect'   => 'Allow',
+				'Action'   => array( 's3vectors:PutVectors', 's3vectors:GetVectors', 's3vectors:QueryVectors', 's3vectors:DeleteVectors', 's3vectors:ListVectors', 's3vectors:GetIndex' ),
+				'Resource' => array( $bucket_arn . '/index/' . $index ),
+			);
+			// Only for the Create the index button; remove it once the index exists.
+			$statements[] = array(
+				'Sid'      => 'AICFABCreateS3VectorsIndex',
+				'Effect'   => 'Allow',
+				'Action'   => array( 's3vectors:CreateIndex' ),
+				'Resource' => array( $bucket_arn, $bucket_arn . '/index/' . $index ),
+			);
+		}
+
 		$gateways = array();
 		foreach ( (array) ( isset( $config['agentcore'] ) ? $config['agentcore'] : array() ) as $gateway_region ) {
 			$gateway_region = self::clean_region( $gateway_region );
@@ -245,6 +321,31 @@ class AI_Chat_Bedrock_Iam_Policy {
 	}
 
 	/**
+	 * Image models the site can call, and their region.
+	 *
+	 * Every generation model is included once one is chosen, because the WordPress AI Client
+	 * is offered all three: Stable Diffusion 3.5 Large is the one that edits an image. The
+	 * editing models are included when the Media Library actions are on.
+	 *
+	 * @param array $options Plugin settings.
+	 * @return array Array with region and models, or an empty array.
+	 */
+	private static function image_config( $options ) {
+		if ( ! class_exists( 'AI_Chat_Bedrock_Images' ) || ! AI_Chat_Bedrock_Images::enabled( $options ) ) {
+			return array();
+		}
+		$models = array_keys( AI_Chat_Bedrock_Images::models() );
+		if ( ! empty( $options['media_assistant'] ) ) {
+			$models[] = AI_Chat_Bedrock_Images::profile( AI_Chat_Bedrock_Images::REMOVE_BACKGROUND_MODEL );
+			$models[] = AI_Chat_Bedrock_Images::profile( AI_Chat_Bedrock_Images::UPSCALE_MODEL );
+		}
+		return array(
+			'region' => AI_Chat_Bedrock_Images::region(),
+			'models' => $models,
+		);
+	}
+
+	/**
 	 * The policy for the current site configuration.
 	 *
 	 * @param array  $options Plugin settings.
@@ -259,6 +360,10 @@ class AI_Chat_Bedrock_Iam_Policy {
 			isset( $options['fallback_model_id'] ) ? $options['fallback_model_id'] : '',
 			isset( $options['embedding_model_id'] ) ? $options['embedding_model_id'] : '',
 		);
+		$rerank = class_exists( 'AI_Chat_Bedrock_Retrieval' ) ? AI_Chat_Bedrock_Retrieval::rerank_model( $options ) : '';
+		if ( '' !== $rerank ) {
+			$models[] = $rerank;
+		}
 
 		// Profiles may pin their own model, and each one costs money too.
 		if ( class_exists( 'AI_Chat_Bedrock_Profiles' ) ) {
@@ -285,7 +390,16 @@ class AI_Chat_Bedrock_Iam_Policy {
 				'guardrail_id'   => isset( $options['guardrail_id'] ) ? $options['guardrail_id'] : '',
 				'prompt_id'      => isset( $options['prompt_id'] ) ? $options['prompt_id'] : '',
 				'knowledge_base' => isset( $options['knowledge_base_id'] ) ? $options['knowledge_base_id'] : '',
+				'rerank'         => '' !== $rerank,
+				'speech'         => class_exists( 'AI_Chat_Bedrock_Speech' ) && ( AI_Chat_Bedrock_Speech::replies_enabled( $options ) || AI_Chat_Bedrock_Speech::posts_enabled( $options ) ),
+				's3_vectors'     => isset( $options['vector_store'] ) && 's3_vectors' === $options['vector_store'] ? array(
+					'bucket' => isset( $options['s3_vectors_bucket'] ) ? $options['s3_vectors_bucket'] : '',
+					'index'  => isset( $options['s3_vectors_index'] ) ? $options['s3_vectors_index'] : '',
+					'region' => isset( $options['s3_vectors_region'] ) ? $options['s3_vectors_region'] : '',
+				) : array(),
 				'agentcore'      => $agentcore,
+				'images'         => self::image_config( $options ),
+				'api_key'        => class_exists( 'AI_Chat_Bedrock_AWS_Credentials' ) && null !== AI_Chat_Bedrock_AWS_Credentials::api_key( $options ),
 			)
 		);
 	}

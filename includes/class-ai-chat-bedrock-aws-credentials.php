@@ -11,6 +11,9 @@
  *
  * Sources 3-5 remove the need to store long-lived AWS keys in WordPress.
  *
+ * An Amazon Bedrock API key is resolved separately, because it is not a signing credential:
+ * it is sent as a bearer token and only Bedrock and Bedrock Runtime accept it. See api_key().
+ *
  * @package AI_Chat_Bedrock
  */
 
@@ -26,6 +29,23 @@ class AI_Chat_Bedrock_AWS_Credentials {
 	const ROLE_CACHE_MIN_TTL = 60;
 	const ROLE_CACHE_MAX_TTL = 900;
 	const ROLE_EXPIRY_BUFFER = 300;
+
+	/*
+	 * After no IAM role answered, how long before asking again. Off AWS, or on an instance
+	 * without a role, the metadata service never answers, and every request waited for it to
+	 * time out until credentials were entered: a front page with the chat, an admin screen,
+	 * a cron run. Saving the settings or running Diagnostics asks again at once.
+	 */
+	const ROLE_MISS_KEY = 'aicfab_role_credentials_miss';
+	const ROLE_MISS_TTL = 300;
+
+	/**
+	 * Whether no role answered earlier in this request, for sites without a persistent cache
+	 * where the transient is still read from the database each time.
+	 *
+	 * @var bool
+	 */
+	private static $role_missed = false;
 
 	/**
 	 * Resolve credentials for signing Bedrock requests.
@@ -58,18 +78,105 @@ class AI_Chat_Bedrock_AWS_Credentials {
 			return $cached;
 		}
 
-		foreach ( array( 'from_environment', 'from_container_role', 'from_instance_role' ) as $provider ) {
-			$credentials = self::{$provider}();
-			if ( null === $credentials ) {
-				continue;
-			}
-			if ( 'from_environment' !== $provider ) {
-				self::cache_role_credentials( $credentials );
-			}
+		$credentials = self::from_environment();
+		if ( null !== $credentials ) {
 			return $credentials;
 		}
 
+		if ( ! self::$role_missed && false !== get_transient( self::ROLE_MISS_KEY ) ) {
+			self::$role_missed = true;
+		}
+		if ( ! self::$role_missed ) {
+			foreach ( array( 'from_container_role', 'from_instance_role' ) as $provider ) {
+				$credentials = self::{$provider}();
+				if ( null !== $credentials ) {
+					self::cache_role_credentials( $credentials );
+					return $credentials;
+				}
+			}
+			self::$role_missed = true;
+			set_transient( self::ROLE_MISS_KEY, 1, self::ROLE_MISS_TTL );
+		}
+
 		return new WP_Error( 'aicfab_no_credentials', __( 'Amazon Bedrock credentials are not configured.', 'ai-chat-for-amazon-bedrock' ) );
+	}
+
+	/**
+	 * Resolve the Amazon Bedrock API key to use, if any.
+	 *
+	 * An API key is the quickest way to connect: one value, created in the Bedrock console,
+	 * with no IAM user or access key pair. Resolution order is the AI_CHAT_BEDROCK_API_KEY
+	 * constant, then the encrypted setting, then the key entered on Settings → Connectors
+	 * (WordPress 7.1 and later, also encrypted), then the AWS_BEARER_TOKEN_BEDROCK
+	 * environment variable the AWS SDKs read. The environment variable is ignored when access keys are
+	 * configured in wp-config.php or the settings, because a value the site owner entered for
+	 * this plugin should not be overridden by one the server happens to carry.
+	 *
+	 * @param array $options Plugin options.
+	 * @return array|null Array with key, source and temporary, or null.
+	 */
+	public static function api_key( $options = null ) {
+		if ( ! is_array( $options ) ) {
+			$options = get_option( 'ai_chat_bedrock_settings', array() );
+			$options = is_array( $options ) ? $options : array();
+		}
+
+		$candidates = array();
+		if ( defined( 'AI_CHAT_BEDROCK_API_KEY' ) ) {
+			$candidates['api_key_constant'] = (string) constant( 'AI_CHAT_BEDROCK_API_KEY' );
+		}
+		if ( ! empty( $options['bedrock_api_key'] ) ) {
+			$candidates['api_key_option'] = AI_Chat_Bedrock_Security::decrypt_secret( $options['bedrock_api_key'] );
+		}
+		if ( class_exists( 'AI_Chat_Bedrock_Core_AI' ) ) {
+			$candidates['api_key_connector'] = AI_Chat_Bedrock_Core_AI::connector_api_key();
+		}
+		$candidates['api_key_environment'] = self::env( 'AWS_BEARER_TOKEN_BEDROCK' );
+
+		foreach ( $candidates as $source => $value ) {
+			$key = self::clean_api_key( $value );
+			if ( '' === $key ) {
+				continue;
+			}
+			if ( 'api_key_environment' === $source && self::has_static_keys( $options ) ) {
+				return null;
+			}
+			return array(
+				'key'       => $key,
+				'source'    => $source,
+				'temporary' => 0 === strpos( $key, 'bedrock-api-key-' ),
+			);
+		}
+		return null;
+	}
+
+	/**
+	 * Normalise a pasted Amazon Bedrock API key.
+	 *
+	 * Long-term keys are base64 text and short-term keys are a prefixed, encoded presigned
+	 * URL, so both fit a token character set. A pasted "Bearer " prefix or surrounding
+	 * whitespace is removed. Anything else is rejected rather than sent in a header.
+	 *
+	 * @param string $value Raw value.
+	 * @return string Clean key, or an empty string.
+	 */
+	public static function clean_api_key( $value ) {
+		$value = trim( (string) $value );
+		$value = preg_replace( '/^Bearer\s+/i', '', $value );
+		if ( strlen( $value ) < 20 || strlen( $value ) > 8192 ) {
+			return '';
+		}
+		return 1 === preg_match( '/^[A-Za-z0-9+\/=._~:-]+$/', $value ) ? $value : '';
+	}
+
+	/**
+	 * Whether AWS access keys are configured in wp-config.php or the settings.
+	 *
+	 * @param array $options Plugin options.
+	 * @return bool
+	 */
+	public static function has_static_keys( $options ) {
+		return null !== self::from_constants() || null !== self::from_options( is_array( $options ) ? $options : array() );
 	}
 
 	/**
@@ -79,6 +186,16 @@ class AI_Chat_Bedrock_AWS_Credentials {
 	 * @return array
 	 */
 	public static function describe( $options = null ) {
+		$api_key = self::api_key( $options );
+		if ( null !== $api_key ) {
+			return array(
+				'configured' => true,
+				'source'     => $api_key['source'],
+				'temporary'  => $api_key['temporary'],
+				'message'    => self::source_label( $api_key['source'] ),
+			);
+		}
+
 		$credentials = self::resolve( $options );
 		if ( is_wp_error( $credentials ) ) {
 			return array(
@@ -116,20 +233,27 @@ class AI_Chat_Bedrock_AWS_Credentials {
 	 */
 	public static function source_label( $source ) {
 		$labels = array(
-			'constants'      => __( 'wp-config.php constants', 'ai-chat-for-amazon-bedrock' ),
-			'options'        => __( 'Encrypted WordPress settings', 'ai-chat-for-amazon-bedrock' ),
-			'environment'    => __( 'Server environment variables', 'ai-chat-for-amazon-bedrock' ),
-			'container_role' => __( 'ECS or EKS task role', 'ai-chat-for-amazon-bedrock' ),
-			'instance_role'  => __( 'EC2 instance role (IMDSv2)', 'ai-chat-for-amazon-bedrock' ),
+			'constants'           => __( 'wp-config.php constants', 'ai-chat-for-amazon-bedrock' ),
+			'options'             => __( 'Encrypted WordPress settings', 'ai-chat-for-amazon-bedrock' ),
+			'environment'         => __( 'Server environment variables', 'ai-chat-for-amazon-bedrock' ),
+			'container_role'      => __( 'ECS or EKS task role', 'ai-chat-for-amazon-bedrock' ),
+			'instance_role'       => __( 'EC2 instance role (IMDSv2)', 'ai-chat-for-amazon-bedrock' ),
+			'api_key_constant'    => __( 'Amazon Bedrock API key (wp-config.php constant)', 'ai-chat-for-amazon-bedrock' ),
+			'api_key_option'      => __( 'Amazon Bedrock API key (encrypted WordPress settings)', 'ai-chat-for-amazon-bedrock' ),
+			'api_key_connector'   => __( 'Amazon Bedrock API key (Settings > Connectors, encrypted)', 'ai-chat-for-amazon-bedrock' ),
+			'api_key_environment' => __( 'Amazon Bedrock API key (AWS_BEARER_TOKEN_BEDROCK)', 'ai-chat-for-amazon-bedrock' ),
 		);
 		return isset( $labels[ $source ] ) ? $labels[ $source ] : __( 'Unknown source', 'ai-chat-for-amazon-bedrock' );
 	}
 
 	/**
-	 * Discard cached role credentials.
+	 * Discard cached role credentials, and the record that no role answered, so the next
+	 * request asks the metadata service again.
 	 */
 	public static function flush_cache() {
 		delete_transient( self::ROLE_CACHE_KEY );
+		delete_transient( self::ROLE_MISS_KEY );
+		self::$role_missed = false;
 	}
 
 	private static function from_constants() {
